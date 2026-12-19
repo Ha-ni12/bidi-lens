@@ -3,7 +3,8 @@
  * Runs only where the user (or the "Auto-fix by default" option) enabled it:
  *  - mode "auto": fix the page once, then watch for added nodes and in-place
  *    text changes (SPAs, infinite scroll) and fix those subtrees.
- *  - mode "rtl": force the page direction right-to-left with one style rule.
+ *  - mode "rtl": force the page direction right-to-left with inline CSSOM
+ *    direction on <html>/<body> (not blocked by style-src CSP).
  *  - mode "off": do nothing.
  *
  * The per-site mode lives in chrome.storage.sync:
@@ -22,7 +23,6 @@
 
   var STORAGE_PREFIX = "bidi-lens:site:";
   var SETTINGS_KEY = "bidi-lens:settings";
-  var STYLE_ID = "bidi-lens-force-rtl";
   var DEBOUNCE_MS = 250;
 
   var state = {
@@ -30,7 +30,8 @@
     timer: null,
     pending: [],
     mode: null,
-    manual: false
+    manual: false,
+    rtlSaved: null
   };
 
   function siteBase() {
@@ -150,20 +151,46 @@
 
   /* ------------------------------------------------------------ rtl mode */
 
+  // Force RTL uses inline CSSOM styles on <html> and <body> instead of a
+  // <style> element, so it is not blocked by a page's style-src CSP and can
+  // be removed cleanly by restoring the previous inline values.
+  function rememberDirection(el) {
+    return {
+      value: el.style.getPropertyValue("direction"),
+      priority: el.style.getPropertyPriority("direction")
+    };
+  }
+
+  function restoreDirection(el, saved) {
+    if (saved && saved.value) el.style.setProperty("direction", saved.value, saved.priority);
+    else el.style.removeProperty("direction");
+  }
+
   function applyForceRtl() {
-    if (document.getElementById(STYLE_ID)) return true;
-    var root = document.head || document.documentElement;
-    if (!root) return false;
-    var style = document.createElement("style");
-    style.id = STYLE_ID;
-    style.textContent = "html, body { direction: rtl !important; }";
-    root.appendChild(style);
-    return true;
+    var html = document.documentElement;
+    if (!html) return;
+    if (!state.rtlSaved) {
+      state.rtlSaved = { html: rememberDirection(html), body: null };
+    }
+    html.style.setProperty("direction", "rtl", "important");
+
+    if (document.body) {
+      if (!state.rtlSaved.body) state.rtlSaved.body = rememberDirection(document.body);
+      document.body.style.setProperty("direction", "rtl", "important");
+      return;
+    }
+    // Very early document: apply to <body> as soon as it exists.
+    document.addEventListener("DOMContentLoaded", function () {
+      if (state.mode === "rtl") applyForceRtl();
+    }, { once: true });
   }
 
   function removeForceRtl() {
-    var style = document.getElementById(STYLE_ID);
-    if (style && style.parentNode) style.parentNode.removeChild(style);
+    var saved = state.rtlSaved;
+    if (!saved) return;
+    if (document.documentElement) restoreDirection(document.documentElement, saved.html);
+    if (document.body && saved.body) restoreDirection(document.body, saved.body);
+    state.rtlSaved = null;
   }
 
   /* ----------------------------------------------------------- mode switch */
@@ -182,12 +209,7 @@
     if (next === "auto") {
       startAuto();
     } else if (next === "rtl") {
-      if (!applyForceRtl()) {
-        // Very early document: apply once the root exists.
-        document.addEventListener("DOMContentLoaded", function () {
-          if (state.mode === "rtl") applyForceRtl();
-        }, { once: true });
-      }
+      applyForceRtl();
     }
 
     NS.autofix.started = next === "auto";

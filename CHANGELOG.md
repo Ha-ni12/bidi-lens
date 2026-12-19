@@ -21,7 +21,7 @@ First packaged release.
 - **Before / After** switch: flips the tab between the original DOM and the fixed DOM without reloading; the recorded diff survives closing and reopening the popup until the page reloads.
 - **Per-site mode**: Off / Auto-fix / Force RTL selector in the popup, stored in `chrome.storage.sync`, with narrow optional host permission per origin.
 - **Auto-fix**: scoped mutation observer for added nodes and in-place text changes (250 ms debounce), applied on load and on mode change.
-- **Force RTL**: applies `html, body { direction: rtl !important; }` via a `document_start` content script without rewriting text; switching Off removes it.
+- **Force RTL**: sets inline `direction: rtl !important` on `<html>`/`<body>` via a `document_start` content script (CSSOM, CSP-safe) without rewriting text; switching Off restores the previous inline values.
 - **Auto-fix by default**: optional global mode for all new http(s) sites; asks for the broad optional host permission only when ticked, removed when unticked, with per-site Off / Force RTL overrides.
 - Popup site bar shows the per-site mode and the global default; counts row keeps the Before / After switch.
 - English / Arabic popup with RTL layout, remembered choice, browser-language default.

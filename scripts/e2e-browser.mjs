@@ -958,7 +958,11 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     assert.equal(regRtl.cfg.mode, "rtl");
     assert.equal(siteRtl.runAt, "document_start", "rtl registration runs at document_start");
     assert.deepEqual(siteRtl.js, AUTO_FILES_LIST);
-    assert.equal(await page.cdp.eval(`!!document.getElementById("bidi-lens-force-rtl")`), true, "force RTL style added");
+    assert.equal(
+      await page.cdp.eval(`document.documentElement.style.getPropertyValue("direction") === "rtl" && document.body.style.getPropertyValue("direction") === "rtl"`),
+      true,
+      "force RTL inline direction applied to html and body"
+    );
 
     // The observer must be stopped: a node added now is not auto-fixed.
     await page.cdp.eval(`window.addLater()`);
@@ -979,12 +983,19 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     const regOff = await regInfo();
     assert.equal(regOff.regs.some((r) => r.id === SITE_SCRIPT_ID), false);
     assert.equal(regOff.cfg, null);
-    assert.equal(await page.cdp.eval(`!!document.getElementById("bidi-lens-force-rtl")`), false, "force RTL style removed");
+    assert.equal(
+      await page.cdp.eval(`document.documentElement.style.getPropertyValue("direction") === "" && document.body.style.getPropertyValue("direction") === ""`),
+      true,
+      "force RTL inline direction removed"
+    );
 
     await reloadPage();
     await sleep(700);
     assert.equal(await initialText(), ORIGINAL_INITIAL, "reload restores the original text");
-    assert.equal(await page.cdp.eval(`!!document.getElementById("bidi-lens-force-rtl")`), false);
+    assert.equal(
+      await page.cdp.eval(`document.documentElement.style.getPropertyValue("direction") === "" && document.body.style.getPropertyValue("direction") === ""`),
+      true
+    );
     await rescan(2);
     const afterOffReload = await modeState();
     assert.equal(afterOffReload.off, "true");
@@ -1154,13 +1165,15 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
       const directions = () => page.cdp.eval(`({
         html: getComputedStyle(document.documentElement).direction,
         body: getComputedStyle(document.body).direction,
-        style: !!document.getElementById("bidi-lens-force-rtl"),
+        htmlInline: document.documentElement.style.getPropertyValue("direction"),
+        bodyInline: document.body.style.getPropertyValue("direction"),
         token: document.getElementById("token").textContent
       })`);
       const before = await directions();
       assert.equal(before.html, "ltr");
       assert.equal(before.body, "ltr");
-      assert.equal(before.style, false);
+      assert.equal(before.htmlInline, "");
+      assert.equal(before.bodyInline, "");
 
       await popup.cdp.eval(`document.getElementById("modeRtl").click()`, { userGesture: true });
       const rtl = await poll(async () => {
@@ -1174,17 +1187,20 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
       const afterRtl = await directions();
       assert.equal(afterRtl.html, "rtl");
       assert.equal(afterRtl.body, "rtl");
-      assert.equal(afterRtl.style, true);
+      assert.equal(afterRtl.htmlInline, "rtl");
+      assert.equal(afterRtl.bodyInline, "rtl");
       assert.equal(afterRtl.token.includes("\u2066"), false, "Force RTL does not rewrite text");
 
       await page.cdp.eval(`location.reload()`);
       assert.ok(await poll(
-        () => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("token") && !!document.getElementById("bidi-lens-force-rtl")`),
+        () => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("token") && getComputedStyle(document.documentElement).direction === "rtl" && getComputedStyle(document.body).direction === "rtl"`),
         8000
       ), "force RTL should apply on page load");
       const reloadedRtl = await directions();
       assert.equal(reloadedRtl.html, "rtl");
       assert.equal(reloadedRtl.body, "rtl");
+      assert.equal(reloadedRtl.htmlInline, "rtl");
+      assert.equal(reloadedRtl.bodyInline, "rtl");
       assert.equal(reloadedRtl.token.includes("\u2066"), false);
 
       await popup.cdp.eval(`document.getElementById("scan").click()`);
@@ -1208,14 +1224,15 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
       const afterOff = await directions();
       assert.equal(afterOff.html, "ltr");
       assert.equal(afterOff.body, "ltr");
-      assert.equal(afterOff.style, false);
+      assert.equal(afterOff.htmlInline, "");
+      assert.equal(afterOff.bodyInline, "");
 
       await page.cdp.eval(`location.reload()`);
       await poll(() => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("token")`), 8000);
       await sleep(500);
       const afterReload = await directions();
       assert.equal(afterReload.html, "ltr");
-      assert.equal(afterReload.style, false);
+      assert.equal(afterReload.htmlInline, "");
 
       console.log("  ok  Force RTL on an LTR page: direction flips, survives reload, Off restores");
     } finally {
