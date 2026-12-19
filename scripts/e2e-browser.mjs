@@ -341,24 +341,30 @@ async function phaseDomFixer(port, server, browser) {
 
     const before = await pageFindings(cdp);
     const count = (list, rule) => list.filter((f) => f.rule === rule).length;
-    assert.equal(before.length, 8);
+    assert.equal(before.length, 9);
     assert.equal(count(before, "flipped-range"), 2);
     assert.equal(count(before, "unisolated-token"), 3);
+    assert.equal(count(before, "flipped-number"), 1);
     assert.equal(count(before, "bidi-controls"), 2);
     assert.equal(count(before, "bidi-override"), 1);
-    assert.equal(before.filter((f) => f.fixable).length, 7);
+    assert.equal(before.filter((f) => f.fixable).length, 6);
 
     const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
-    assert.equal(fixed.applied, 7);
-    assert.deepEqual(fixed.findings.map((f) => f.rule + ":" + (f.control || "")), ["bidi-override:RLO"]);
-    assert.equal(fixed.findings[0].fixable, false);
+    assert.equal(fixed.applied, 6);
+    assert.deepEqual(fixed.findings.map((f) => f.rule + ":" + (f.control || "")), [
+      "flipped-range:",
+      "bidi-override:RLO",
+      "flipped-range:"
+    ]);
+    assert.equal(fixed.findings.every((f) => f.fixable === false), true);
 
     const dom = JSON.parse(await cdp.eval(snapshot));
-    assert.ok(dom.tokens.includes("\u20661–9\u2069"), "range isolated in text");
     assert.ok(dom.tokens.includes("\u2066user@example.com\u2069"), "email isolated in text");
+    assert.ok(dom.tokens.includes("\u2066+90 555 123 4567\u2069"), "phone isolated in text");
+    assert.ok(dom.tokens.includes("1–9") && !dom.tokens.includes("\u20661–9\u2069"), "range left alone in text");
     assert.ok(dom.ph.includes("\u2066user@example.com\u2069"), "placeholder isolated");
     assert.ok(dom.alt.includes("\u2066example.org\u2069"), "alt isolated");
-    assert.ok(dom.ttl.includes("\u20661–9\u2069"), "title isolated");
+    assert.ok(dom.ttl.includes("1–9") && !dom.ttl.includes("\u2066"), "range left alone in title");
     assert.equal((dom.unclosed.match(/\u2066/g) || []).length, 1);
     assert.equal((dom.unclosed.match(/\u2069/g) || []).length, 1, "unclosed LRI got its PDI");
     assert.equal(dom.stray.includes("\u2069"), false, "stray PDI removed");
@@ -368,27 +374,31 @@ async function phaseDomFixer(port, server, browser) {
     // switching forward re-applies the same fixes, and the override stays.
     const stateAfter = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.getFixState())"));
     assert.equal(stateAfter.view, "after");
-    assert.equal(stateAfter.applied, 7);
+    assert.equal(stateAfter.applied, 6);
 
     const beforeView = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.setFixView('before'))"));
     assert.equal(beforeView.view, "before");
-    assert.equal(beforeView.findings.length, 8);
-    assert.equal(beforeView.findings.filter((f) => f.fixable).length, 7);
+    assert.equal(beforeView.findings.length, 9);
+    assert.equal(beforeView.findings.filter((f) => f.fixable).length, 6);
     assert.deepEqual(JSON.parse(await cdp.eval(snapshot)), original, "Before view restores the original DOM");
 
     const afterView = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.setFixView('after'))"));
     assert.equal(afterView.view, "after");
-    assert.deepEqual(afterView.findings.map((f) => f.rule + ":" + (f.control || "")), ["bidi-override:RLO"]);
+    assert.deepEqual(afterView.findings.map((f) => f.rule + ":" + (f.control || "")), [
+      "flipped-range:",
+      "bidi-override:RLO",
+      "flipped-range:"
+    ]);
     assert.deepEqual(JSON.parse(await cdp.eval(snapshot)), dom, "After view re-applies the same DOM");
 
-    // Second pass is a no-op; the override stays for a human, and the
-    // compare history survives so Before still works.
+    // Second pass is a no-op; the report-only ranges and the override stay
+    // for a human, and the compare history survives so Before still works.
     const again = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
     assert.equal(again.applied, 0);
-    assert.deepEqual(again.findings.map((f) => f.rule), ["bidi-override"]);
+    assert.deepEqual(again.findings.map((f) => f.rule), ["flipped-range", "bidi-override", "flipped-range"]);
     assert.equal(JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.getFixState())")).view, "after");
 
-    console.log("  ok  DOM fixer on fix-dom.html: 7 fixed in the live DOM, override kept, Before/After round-trips");
+    console.log("  ok  DOM fixer on fix-dom.html: 6 fixed in the live DOM, ranges and override kept, Before/After round-trips");
   } finally {
     cdp.close();
     await closeTarget(browser, target.id);
@@ -815,7 +825,7 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
 const AUTO_FILES_LIST = [
   "core/chars.js", "core/tokens.js", "core/controls.js", "core/rules.js", "core/dom.js", "autofix.js"
 ];
-const ORIGINAL_INITIAL = "المدة 1–9 دقائق. راسلنا على user@example.com";
+const ORIGINAL_INITIAL = "راسلنا على user@example.com أو +90 555 123 4567";
 const SITE_SCRIPT_ID = "bidi-lens-auto-http___127_0_0_1";
 const SITE_KEY = "bidi-lens:site:http://127.0.0.1";
 const SETTINGS_KEY = "bidi-lens:settings";
@@ -896,7 +906,8 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     assert.equal(regAuto.settings, null);
 
     const fixedText = await initialText();
-    assert.ok(fixedText.includes("\u20661–9\u2069"), "range isolated in the live page");
+    assert.ok(fixedText.includes("\u2066user@example.com\u2069"), "email isolated in the live page");
+    assert.ok(fixedText.includes("\u2066+90 555 123 4567\u2069"), "phone isolated in the live page");
     assert.ok(fixedText.includes("\u2066user@example.com\u2069"), "email isolated in the live page");
     assert.equal(await page.cdp.eval(`document.querySelectorAll("[data-bidi-lens]").length`), 0);
     assert.equal(await page.cdp.eval(`!!document.getElementById("bidi-lens-style")`), false);
@@ -917,7 +928,7 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     const changeFixed = await poll(
       () => page.cdp.eval(`(() => {
         const t = document.getElementById("initial").textContent;
-        return t.includes("\\u206610–20\\u2069") && t.includes("\\u2066other@example.com\\u2069");
+        return t.includes("\\u2066+90 555 123 4567\\u2069") && t.includes("\\u2066other@example.com\\u2069");
       })()`),
       5000
     );
@@ -940,7 +951,7 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
       () => page.cdp.eval(`(() => {
         const p = document.getElementById("initial");
         if (!p || document.readyState !== "complete") return false;
-        return p.textContent.includes("\\u20661–9\\u2069") && p.textContent.includes("\\u2066user@example.com\\u2069");
+        return p.textContent.includes("\\u2066+90 555 123 4567\\u2069") && p.textContent.includes("\\u2066user@example.com\\u2069");
       })()`),
       8000
     );
@@ -1017,14 +1028,14 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     assert.equal(regDefault.regs.some((r) => r.id === SITE_SCRIPT_ID), false, "no per-site script for a default site");
     assert.equal(regDefault.cfg, null);
     assert.equal(regDefault.settings.autoDefault, true);
-    assert.ok((await initialText()).includes("\u20661–9\u2069"), "default auto-fix applied to the open tab");
+    assert.ok((await initialText()).includes("\u2066+90 555 123 4567\u2069"), "default auto-fix applied to the open tab");
 
     // Reload with no per-site config: the global default script fixes the page.
     await reloadPage();
     const defaultOnLoad = await poll(
       () => page.cdp.eval(`(() => {
         const p = document.getElementById("initial");
-        return !!p && p.textContent.includes("\\u20661–9\\u2069");
+        return !!p && p.textContent.includes("\\u2066user@example.com\\u2069") && p.textContent.includes("\\u2066+90 555 123 4567\\u2069");
       })()`),
       8000
     );
@@ -1069,7 +1080,7 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     const explicitOnLoad = await poll(
       () => page.cdp.eval(`(() => {
         const p = document.getElementById("initial");
-        return !!p && p.textContent.includes("\\u20661–9\\u2069");
+        return !!p && p.textContent.includes("\\u2066user@example.com\\u2069") && p.textContent.includes("\\u2066+90 555 123 4567\\u2069");
       })()`),
       8000
     );
@@ -1124,7 +1135,7 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     assert.ok(await poll(
       () => page.cdp.eval(`(() => {
         const p = document.getElementById("initial");
-        return !!p && p.textContent.includes("\\u20661–9\\u2069");
+        return !!p && p.textContent.includes("\\u2066user@example.com\\u2069") && p.textContent.includes("\\u2066+90 555 123 4567\\u2069");
       })()`),
       8000
     ), "auto-fix by default should apply on load without a per-site config");

@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { BidiLens } from "./core/browser.js";
 import { lintHtml } from "./core/html.js";
 import { lintCss } from "./core/css.js";
 import { applyRuleConfig, fixSource } from "./core/fix.js";
+import { parseConfigText } from "./core/config.js";
 import { formatPretty } from "./format/pretty.js";
 import { formatJson } from "./format/json.js";
 
@@ -48,13 +48,15 @@ Rules:
   computed text-align of a rendered block.)
 
 Auto-fixed by --fix:
-  unisolated-token, flipped-range, flipped-number (wrapped in <bdi dir="ltr">
-  or LRI/PDI inside attributes), bidi-controls (closed or removed),
-  rtl-block-ltr and page-direction without dir (adds dir="rtl"), invalid-dir
-  (removed), physical-css (logical equivalents).
+  unisolated-token, flipped-number (wrapped in <bdi dir="ltr"> or LRI/PDI
+  inside attributes), bidi-controls (closed or removed), rtl-block-ltr and
+  page-direction without dir (adds dir="rtl"), invalid-dir (removed),
+  physical-css (logical equivalents).
 
-  Left for manual review: bidi-override, page-direction with an explicit
-  dir="ltr" on <html>, and rtl-text-align.
+  Left for manual review: bidi-override, flipped-range (with a neutral dash
+  the range follows the paragraph direction; isolating it to LTR is a
+  convention choice), page-direction with an explicit dir="ltr" on <html>,
+  and rtl-text-align.
 
 Examples:
   bidi-lens .
@@ -163,14 +165,6 @@ function parseArgs(argv) {
   return opts;
 }
 
-function normalizeRuleValue(value) {
-  const v = String(value).toLowerCase();
-  if (v === "off" || v === "0" || v === "false") return "off";
-  if (v === "warning" || v === "warn" || v === "1") return "warning";
-  if (v === "error" || v === "2") return "error";
-  return null;
-}
-
 function loadConfig(opts) {
   const file = opts.config
     ? path.resolve(opts.config)
@@ -180,51 +174,17 @@ function loadConfig(opts) {
     return { ignores: [], rules: {}, maxWarnings: -1, language: null };
   }
 
-  let data;
+  let text;
   try {
-    data = JSON.parse(fs.readFileSync(file, "utf8"));
+    text = fs.readFileSync(file, "utf8");
   } catch (err) {
     throw usageError(`Cannot read config ${file}: ${err.message}`);
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw usageError(`Config ${file} must be a JSON object`);
+  try {
+    return parseConfigText(text);
+  } catch (err) {
+    throw usageError(`Cannot read config ${file}: ${err.message}`);
   }
-
-  const ignores = Array.isArray(data.ignore) ? data.ignore.map(String) : [];
-  const rules = {};
-  if (data.rules && typeof data.rules === "object") {
-    for (const [rule, value] of Object.entries(data.rules)) {
-      const normalized = normalizeRuleValue(value);
-      if (!normalized) {
-        throw usageError(`Unknown severity for rule "${rule}": ${value}`);
-      }
-      if (!Object.prototype.hasOwnProperty.call(BidiLens.rules.RULE_META, rule)) {
-        throw usageError(
-          `Unknown rule "${rule}". Valid rules: ${Object.keys(BidiLens.rules.RULE_META).join(", ")}`
-        );
-      }
-      rules[rule] = normalized;
-    }
-  }
-
-  let language = null;
-  if (data.language != null) {
-    if (data.language !== "en" && data.language !== "ar") {
-      throw usageError(`language must be "en" or "ar", got "${data.language}"`);
-    }
-    language = data.language;
-  }
-
-  let maxWarnings = -1;
-  if (data.maxWarnings != null) {
-    const n = Number(data.maxWarnings);
-    if (!Number.isFinite(n) || n < -1) {
-      throw usageError("maxWarnings must be -1 or a non-negative number");
-    }
-    maxWarnings = n;
-  }
-
-  return { ignores, rules, maxWarnings, language };
 }
 
 function globToRegExp(glob) {

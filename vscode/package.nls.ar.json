@@ -1,0 +1,12 @@
+{
+  "displayName": "Bidi Lens",
+  "description": "مدقق اتجاه النص لملفات HTML وCSS: رموز بريد وروابط وأرقام هواتف بلا عزل، محارف تحكم غير متوازنة، اتجاه النطاقات، وإصلاحات سريعة آمنة.",
+  "command.fixAll": "إصلاح كل المشكلات الآمنة في هذا الملف",
+  "config.enable": "تفعيل تشخيصات Bidi Lens وإصلاحاتها السريعة لملفات HTML وCSS.",
+  "config.language": "لغة رسائل التشخيص وعناوين الإصلاحات السريعة.",
+  "config.language.auto": "اتّباع لغة عرض VS Code، ثم bidi-lens.config.json، ثم الإنجليزية.",
+  "config.language.en": "الإنجليزية",
+  "config.language.ar": "العربية",
+  "config.useConfigFile": "قراءة القواعد واللغة من bidi-lens.config.json في جذر مجلد العمل. إعدادات VS Code تتجاوز الملف لكل قاعدة.",
+  "config.rules": "درجة كل قاعدة: off أو warning أو error. تتجاوز bidi-lens.config.json. القواعد: page-direction، rtl-block-ltr، unisolated-token، flipped-range، flipped-number، bidi-controls، bidi-override، invalid-dir، physical-css."
+}

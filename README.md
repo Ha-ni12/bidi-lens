@@ -6,17 +6,18 @@ A content-level bidirectional text linter for Arabic, Persian, Urdu and other RT
 
 Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whether your **text still reads correctly** after it does: emails and URLs whose punctuation gets stolen by the paragraph, phone numbers that lose their leading `+` or digit-group order, unbalanced bidi controls, RTL blocks left inheriting LTR direction, and digit ranges whose direction depends on the dash (see the note under the rules table).
 
-It ships as two front ends over one shared rule engine:
+It ships as three front ends over one shared rule engine:
 
 - **CLI**: scans HTML and CSS files, **fixes what it finds** with `--fix` (or previews with `--fix-dry-run`), prints code frames, emits JSON, sets CI exit codes.
 - **Browser extension (Manifest V3)**: scans the live rendered DOM of the tab you are on, highlights findings in place, **fixes the page for that tab** with one click (even on sites you don't own), can **auto-fix chosen sites** on every visit, copies a JSON report.
+- **VS Code extension**: reports findings in the Problems panel for open HTML and CSS files, offers a Quick Fix for every safe fix, and can **fix all safe issues in a file** from the command palette or on save.
 
-No runtime dependencies. No build step. Node 20+ for the CLI; Chromium 105+ for the extension.
+No runtime dependencies. No build step. Node 20+ for the CLI; Chromium 105+ for the browser extension; VS Code 1.85+ for the VS Code extension.
 
 ```text
 tests/fixtures/rtl-tokens.html  6 findings
-     5:12    warning  flipped-range  The range "1–9" can display reversed in RTL text (the dash is neutral, so the numbers order right to left).
-              fix: Wrap it in <bdi dir="ltr">1–9</bdi>, or put U+2066 before it and U+2069 after it.
+     5:12    warning  flipped-range  The range “1–9” uses a neutral dash, so it follows the paragraph direction and reads right-to-left in RTL text.
+              fix: If you want left-to-right order, wrap it in <bdi dir="ltr">1–9</bdi>, or put U+2066 before it and U+2069 after it; otherwise leave it to follow the paragraph.
    5 │   <p>المدة 1–9 دقائق، والسعر 10–20 دولاراً. راسلنا على user@example.com أو +90 555 123 4567.</p>
      5:56    warning  unisolated-token  "user@example.com" is an LTR token inside RTL text; punctuation and line breaks can reorder it.
               fix: Wrap it in <bdi dir="ltr">user@example.com</bdi>, or put U+2066 before it and U+2069 after it.
@@ -32,17 +33,17 @@ tests/fixtures/rtl-tokens.html  6 findings
 | `page-direction` | error | CLI + DOM | `<html lang="ar">` (or `fa`, `ur`, ...) without `dir="rtl"` or `dir="auto"` | `dir="rtl"` on `<html>` | Both, when `dir` is missing (an explicit `dir="ltr"` is left alone) |
 | `rtl-block-ltr` | warning | CLI + DOM | A prose block that is majority RTL but inherits LTR | `dir="rtl"`, or `dir="auto"` for user content | Both, adds `dir="rtl"` |
 | `unisolated-token` | warning | CLI + DOM | Email, URL or bare domain inside RTL text with no isolate | `<bdi dir="ltr">` or LRI/PDI | Both |
-| `flipped-range` | warning | CLI + DOM | `1–9`, `10 — 20`, `3 - 5`, `1…9`: digits split by a neutral dash, so the range follows paragraph direction | `<bdi dir="ltr">1–9</bdi>` or LRI/PDI to pin LTR | Both, when LTR is the intended convention (see note below) |
+| `flipped-range` | warning | CLI + DOM | `1–9`, `10 — 20`, `3 - 5`, `1…9`: digits split by a neutral dash, so the range follows paragraph direction | `<bdi dir="ltr">1–9</bdi>` or LRI/PDI to pin LTR | No, report-only; isolate manually if LTR is intended (see note below) |
 | `flipped-number` | warning | CLI + DOM | `+90 555 123 4567` (leading `+`), space-separated digit groups | `<bdi dir="ltr">` or LRI/PDI | Both |
 | `bidi-controls` | error | CLI + DOM | Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF | Close or remove the control | Both (close unclosed controls at the end of the text, remove stray closers) |
 | `bidi-override` | warning | CLI + DOM | LRO/RLO in text (the Trojan Source class of visual reordering) | Remove it; use `<bdi>` or `dir` | No, manual review |
 | `invalid-dir` | warning | CLI + DOM | `dir="sideways"`, `dir=""` | `ltr`, `rtl` or `auto` | Both, removes the attribute (browsers ignore it anyway) |
-| `physical-css` | warning | CLI (CSS) | Physical `left`/`right` properties in an explicit RTL scope (`[dir="rtl"]`, `:dir(rtl)`, `[lang="ar"]`, ...) | Logical equivalents, e.g. `margin-inline-end` | CLI `--fix` only (the extension scans the DOM, not CSS files) |
-| `rtl-text-align` | warning | DOM only | Computed `text-align: left` on an RTL-majority block | `text-align: start` | Extension "Fix page" (inline `text-align: start`); CLI cannot see it |
+| `physical-css` | warning | CLI + VS Code | Physical `left`/`right` properties in an explicit RTL scope (`[dir="rtl"]`, `:dir(rtl)`, `[lang="ar"]`, ...) | Logical equivalents, e.g. `margin-inline-end` | CLI `--fix` and VS Code (the browser extension scans the DOM, not CSS files) |
+| `rtl-text-align` | warning | Browser extension | Computed `text-align: left` on an RTL-majority block | `text-align: start` | Browser "Fix page" (inline `text-align: start`); static scanners cannot see it |
 
-`rtl-text-align` needs computed style, so it only exists in the extension. Everything else is shared between both front ends.
+`rtl-text-align` needs computed style, so it only exists in the browser extension. Everything else is shared across all front ends (the VS Code extension uses the static CLI rules on HTML and CSS files). In the Auto-fixed column, "Both" means the CLI and the browser extension; the VS Code extension applies the same safe fixes from the shared core.
 
-**A note on ranges.** With a neutral dash, `1–9` follows the paragraph direction, so in Arabic RTL text it reads right-to-left — start on the right, matching `من 1 إلى 9`. Many Arabic readers expect exactly that, and Arabic Wikipedia renders date and year ranges this way. Isolating the range pins it to LTR (`1–9` visually left-to-right), matching how `1-9` with an ASCII hyphen renders. `flipped-range` therefore flags a convention choice rather than an unconditional bug: leave the range alone for RTL flow, or use the isolate when LTR is the intended convention (the auto-fix applies the LTR convention).
+**A note on ranges.** With a neutral dash, `1–9` follows the paragraph direction, so in Arabic RTL text it reads right-to-left — start on the right, matching `من 1 إلى 9`. Many Arabic readers expect exactly that, and Arabic Wikipedia renders date and year ranges this way. Isolating the range pins it to LTR (`1–9` visually left-to-right), matching how `1-9` with an ASCII hyphen renders. `flipped-range` therefore flags a convention choice rather than an unconditional bug: leave the range alone for RTL flow, or use the isolate when LTR is the intended convention. No fixer wraps ranges automatically; turn the rule off in config if you always want RTL flow.
 
 ## What counts as a bug (and what does not)
 
@@ -104,8 +105,9 @@ bidi-lens ar/ --fix --max-warnings 0   # fix, then fail if warnings remain
 
 What each fix does:
 
-- **Tokens and ranges in text** are wrapped in `<bdi dir="ltr">…</bdi>`.
-- **Tokens and ranges inside attribute values** (`placeholder`, `title`, `alt`) cannot hold tags, so they are wrapped with U+2066 / U+2069 (LRI / PDI).
+- **Tokens and digit groups in text** (emails, URLs, bare domains, phone numbers, space-separated digit groups) are wrapped in `<bdi dir="ltr">…</bdi>`.
+- **Tokens and digit groups inside attribute values** (`placeholder`, `title`, `alt`) cannot hold tags, so they are wrapped with U+2066 / U+2069 (LRI / PDI).
+- **`flipped-range` is never auto-fixed.** A neutral-dash range follows the paragraph direction; wrapping it is a convention choice. The rule is reported with a manual suggestion and left alone by `--fix`, the browser extension, and the VS Code extension.
 - **Unclosed controls** get their matching closer appended at the end of the text node (or attribute value); **stray closers** (PDI/PDF without an opener) are removed. Overrides (RLO/LRO) are never silently rewritten: a balanced override stays as a manual warning.
 - **`page-direction`** gets `dir="rtl"` on `<html>` when `dir` is missing. An explicit `dir="ltr"` on an Arabic page is left for a human, because a bilingual page can be deliberate.
 - **`rtl-block-ltr`** gets `dir="rtl"` on the block.
@@ -115,29 +117,31 @@ What each fix does:
 Fixes run in passes until nothing fixable remains (at most 5), because one fix can uncover the next: adding `dir="rtl"` to a block reveals the unisolated tokens inside it, and removing an invalid `dir` can turn a div into an RTL block that needs a direction. Files are only written when their content actually changes, and fixing an already-fixed file is a no-op.
 
 ```text
-tests/fixtures/rtl-tokens.html  6 fixes applied
-  fixed      flipped-range  wrap 1–9 in <bdi dir="ltr">
-  fixed      flipped-range  wrap 10–20 in <bdi dir="ltr">
+tests/fixtures/rtl-tokens.html  4 fixes applied, 2 findings
   fixed      unisolated-token  wrap user@example.com in <bdi dir="ltr">
   fixed      flipped-number  wrap +90 555 123 4567 in <bdi dir="ltr">
   fixed      unisolated-token  wrap https://example.org/pricing in <bdi dir="ltr">
   fixed      unisolated-token  wrap example.org in <bdi dir="ltr">
+     5:12    warning  flipped-range  The range “1–9” uses a neutral dash, so it follows the paragraph direction and reads right-to-left in RTL text.
+              fix: If you want left-to-right order, wrap it in <bdi dir="ltr">1–9</bdi>, or put U+2066 before it and U+2069 after it; otherwise leave it to follow the paragraph.
+     5:30    warning  flipped-range  The range “10–20” uses a neutral dash, so it follows the paragraph direction and reads right-to-left in RTL text.
+              fix: If you want left-to-right order, wrap it in <bdi dir="ltr">10–20</bdi>, or put U+2066 before it and U+2069 after it; otherwise leave it to follow the paragraph.
 
-✔ 6 issues fixed. No bidi issues found in 1 file.
+✖ 2 warnings in 1 file (scanned 1, 4 fixed)
 ```
 
 Before and after for one line (the paragraph inherits `dir="rtl"` from an Arabic page; on an LTR page the fixer first adds `dir="rtl"` to the `<p>`):
 
 ```html
 <!-- page is <html lang="ar" dir="rtl"> -->
-<!-- before: renders as "9–1" -->
-<p>المدة 1–9 دقائق. راسلنا على user@example.com</p>
+<!-- before: the phone can show its + on the wrong side and reorder its groups -->
+<p>راسلنا على user@example.com أو +90 555 123 4567.</p>
 
-<!-- after: renders as "1–9" -->
-<p>المدة <bdi dir="ltr">1–9</bdi> دقائق. راسلنا على <bdi dir="ltr">user@example.com</bdi></p>
+<!-- after -->
+<p>راسلنا على <bdi dir="ltr">user@example.com</bdi> أو <bdi dir="ltr">+90 555 123 4567</bdi>.</p>
 ```
 
-The range wrapper is what fixes the visible flip (`<bdi>` isolates, unlike a plain `<span dir="ltr">`, and `dir="ltr"` overrides `bdi`'s default `auto` because `1–9` has no strong character). The email wrapper is defensive: `user@example.com` already renders left-to-right in this sentence, but addresses that start or end with digits (or sit against punctuation and line breaks) can reorder without isolation, so the fixer wraps the whole class consistently.
+`<bdi dir="ltr">` isolates the token from the surrounding RTL paragraph, unlike a plain `<span dir="ltr">`, and `dir="ltr"` overrides `bdi`'s default `auto` because these tokens have no strong character of their own. The email wrapper is defensive: `user@example.com` already renders left-to-right in this sentence, but addresses that start or end with digits (or sit against punctuation and line breaks) can reorder without isolation, so the fixer wraps the whole class consistently. Ranges are left as written; their direction is a convention choice.
 
 Rules disabled in config (`"off"`) are not applied, and rules with a severity override keep that severity in the remaining report. `--fix-dry-run` prints the same list as `would fix` and never writes. Review the diff like any other codemod before committing.
 
@@ -161,10 +165,11 @@ Rule values: `"off"`, `"warning"`, `"error"` (also `"warn"` and the numeric ESLi
 
 ### Languages (English / Arabic)
 
-The report, fix descriptions, JSON messages and the extension popup are available in English and Arabic.
+The report, fix descriptions, JSON messages, the browser extension popup, and VS Code diagnostics are available in English and Arabic.
 
 - **CLI**: `bidi-lens ar/ --lang ar`, or set `"language": "ar"` in the config. The default is English. `--lang` overrides the config. Rule names, severities, JSON keys and option names stay in English so machine-readable output and CI scripts remain stable; only the human-readable `message`, `suggestion` and fix `description` are translated.
-- **Extension**: the popup has a language button (`ع` / `EN`) in the header. On first run it follows the browser language (Arabic browsers get Arabic), then remembers your choice in `localStorage`. Switching to Arabic flips the popup to RTL and translates the UI, the findings, the fix suggestions and the copied JSON.
+- **Browser extension**: the popup has a language button (`ع` / `EN`) in the header. On first run it follows the browser language (Arabic browsers get Arabic), then remembers your choice in `localStorage`. Switching to Arabic flips the popup to RTL and translates the UI, the findings, the fix suggestions and the copied JSON.
+- **VS Code**: `bidiLens.language` (`auto`, `en`, `ar`) localizes diagnostic messages and quick-fix titles. `auto` follows the VS Code display language, then `language` in `bidi-lens.config.json`, then English.
 
 Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخطاء`, `11 خطأً`), not a generic `n + s`.
 
@@ -183,8 +188,8 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
         {
           "rule": "flipped-range",
           "severity": "warning",
-          "message": "The range “1–9” can display reversed in RTL text (the dash is neutral, so the numbers order right to left).",
-          "suggestion": "Wrap it in <bdi dir=\"ltr\">1–9</bdi>, or put U+2066 before it and U+2069 after it.",
+          "message": "The range “1–9” uses a neutral dash, so it follows the paragraph direction and reads right-to-left in RTL text.",
+          "suggestion": "If you want left-to-right order, wrap it in <bdi dir=\"ltr\">1–9</bdi>, or put U+2066 before it and U+2069 after it; otherwise leave it to follow the paragraph.",
           "line": 5, "column": 12, "endColumn": 15,
           "text": "  <p>المدة 1–9 دقائق، ...",
           "token": "1–9"
@@ -196,6 +201,42 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
 ```
 
 CSS findings add a `selector` field naming the RTL-scoped selector. Control findings add `control` and `controlKind` (`unclosed`, `unmatched-close`, `override`). With `--fix` or `--fix-dry-run`, `summary.fixed` counts applied (or available) fixes and each result has a `fixes` array of `{ rule, description }`; `findings` then holds what remains. With `--lang ar`, only `message`, `suggestion` and fix `description` are Arabic; rule names, severities, JSON keys and `token` values stay stable.
+
+## VS Code extension
+
+### Install
+
+Download `bidi-lens-0.1.0.vsix` from the [v0.1.0 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.1.0) and install it:
+
+```sh
+code --install-extension bidi-lens-0.1.0.vsix
+```
+
+Or run **Extensions → … → Install from VSIX…** in VS Code. From a checkout, `npm run pack:vscode` builds `release/bidi-lens-<version>.vsix`. Marketplace publishing is a manual step for now.
+
+### What it does
+
+- **Diagnostics** in the Problems panel for open `.html`, `.htm`, `.xhtml` and `.css` documents (including unsaved buffers), using the same static rules as the CLI. Each diagnostic links to the rule table on the website.
+- **Quick Fix** lightbulb for every safe fix: wrap tokens in `<bdi dir="ltr">` (or U+2066/U+2069 in `placeholder`/`title`/`alt`), close or remove bidi controls, add `dir="rtl"` to RTL pages and blocks, remove invalid `dir`, and rewrite physical CSS in RTL scopes.
+- **Bidi Lens: Fix all safe issues in this file** in the command palette and editor context menu, or as the `source.fixAll.bidiLens` code action. `flipped-range` and bidi overrides are reported but never auto-changed.
+- **Fix on save** through VS Code's standard code-action setting:
+
+  ```json
+  { "editor.codeActionsOnSave": { "source.fixAll.bidiLens": "explicit" } }
+  ```
+
+### Settings
+
+| Setting | Default | Effect |
+|---|---|---|
+| `bidiLens.enable` | `true` | Turn diagnostics and quick fixes on or off. |
+| `bidiLens.language` | `auto` | `auto`, `en`, or `ar` for diagnostics and quick-fix titles. `auto` follows the VS Code display language, then `bidi-lens.config.json`, then English. |
+| `bidiLens.useConfigFile` | `true` | Read `bidi-lens.config.json` from the workspace folder root. |
+| `bidiLens.rules` | `{}` | Per-rule `off` / `warning` / `error`; overrides the config file per rule. |
+
+The extension watches `bidi-lens.config.json` and re-lints open documents when it changes. It runs locally, makes no network requests, and only edits a file when you apply a fix or enable fix on save.
+
+Scope: HTML and CSS files only (no JSX/TSX/Vue/Svelte, no inline `<style>`/`style=""` scanning), and no computed styles, so `rtl-text-align` stays browser-only. Diagnostics cover open documents; there is no workspace-wide scan. See [`vscode/README.md`](vscode/README.md) for the extension's own readme.
 
 ## Browser extension
 
@@ -210,14 +251,14 @@ CSS findings add a `selector` field naming the RTL-scoped selector. Control find
 
 - Injects the shared core files with `chrome.scripting` into the active tab, then runs the DOM scanner.
 - Lists findings in the popup with severity, rule, message and fix. Clicking a finding scrolls the page to it.
-- **Fix page** repairs the page in the current tab, for sites you don't own: tokens and ranges get U+2066 / U+2069 (LRI / PDI) around them in text and attributes, RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get inline `text-align: start`, unclosed controls are closed and stray ones removed. The popup then re-scans and lists whatever needs a human (for example overrides). Nothing is persisted: reloading the tab restores the original page.
+- **Fix page** repairs the page in the current tab, for sites you don't own: tokens (emails, URLs, phones, digit groups) get U+2066 / U+2069 (LRI / PDI) around them in text and attributes, RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get inline `text-align: start`, unclosed controls are closed and stray ones removed. Neutral-dash ranges are reported but left as written. The popup then re-scans and lists whatever needs a human (for example overrides). Nothing is persisted: reloading the tab restores the original page.
 - **Before / After** switch: once Fix page has recorded changes, a segmented control appears in the counts row. **Before** restores the original text, attributes and inline styles in place (no reload) and lists the original findings again; **After** re-applies the same fixes. The history lives in the tab's content-script world, so it survives closing and reopening the popup until the page reloads or auto-fix takes over. Auto-fix passes are not recorded, since the observer would immediately re-fix a reverted page.
 - **Site mode** (per site): a segmented control in the popup sets what Bidi Lens does on the current origin — **Off**, **Auto-fix**, or **Force RTL**. Choosing Auto-fix or Force RTL asks Chrome for access to that site only (optional host permission), stores `{ mode }` in `chrome.storage.sync` and registers a small content script for that origin:
   - **Auto-fix** fixes the open page immediately. On later visits the page is fixed as it loads, and a mutation observer keeps fixing added nodes and in-place text changes (SPAs, infinite scroll) with a 250 ms debounce, scanning only the changed subtrees. Its pass is not recorded in the Before / After history because the observer would immediately re-fix a reverted page.
   - **Force RTL** sets `direction: rtl !important` inline on `<html>` and `<body>` through the CSSOM (so a page's `style-src` CSP cannot block it) without rewriting any text, and its content script runs at `document_start` so the page does not flash left-to-right. Elements with their own explicit `dir` (code blocks, embedded widgets) keep it. Switching Off restores the previous inline values.
   - **Off** stops the observer or removes the forced direction on the open tab, removes the stored mode, unregisters the script and drops the narrow site permission. Fixes already applied to the open tab stay until you reload.
 - **Auto-fix by default** (global, off by default): a checkbox in the popup turns automatic fixing on for every new http(s) site. Enabling it asks for the broad optional host permission (`http://*/*`, `https://*/*`) and registers one content script for all http(s) sites; sites without a stored mode then use Auto-fix, while a per-site **Off** or **Force RTL** overrides the default. Turning it off removes the broad grant and the global script; explicit per-site modes keep working when their narrow origins survive, otherwise Chrome is asked for those origins in the same click and any that are still denied are cleaned up. If you revoke the broad access in Chrome's extension settings, the next popup open turns the setting back off.
-- Language button in the header: switches the popup between English and Arabic (RTL layout), persists the choice, and follows the browser language on first run. In Arabic, code fragments inside messages and fix suggestions are isolated with `<bdi dir="ltr">` so tags and ranges keep their order.
+- Language button in the header: switches the popup between English and Arabic (RTL layout), persists the choice, and follows the browser language on first run. In Arabic, code fragments inside messages and fix suggestions are isolated with `<bdi dir="ltr">` so tags and code fragments keep their order.
 - The popup follows the portfolio design system on a near-black canvas with hairline borders, monospace metadata, system fonts only, light theme via `prefers-color-scheme`, reduced-motion support, and a palette drawn from the logo (blue `#0052cc` / light blue `#5aa9ff`, green `#00c853` / `#00e676`). Rounded corners come from a transparent viewport with a rounded `.app` surface.
 - Highlights findings in the page: text-level findings use the CSS Custom Highlight API (amber for warnings, red for errors), element-level findings get an outline.
 - **Copy JSON** puts `{ page: { title, url }, findings }` on the clipboard.
@@ -237,13 +278,14 @@ Server-rendered source and the rendered DOM disagree more often than they should
 
 ## Limitations
 
-- **`dir` is only read from markup.** CSS `direction` / `unicode-bidi` that changes a block's direction without a `dir` attribute is visible only to the extension.
+- **`dir` is only read from markup.** CSS `direction` / `unicode-bidi` that changes a block's direction without a `dir` attribute is visible only to the browser extension.
 - **The HTML parser is tolerant, not spec-complete.** It handles comments, raw-text elements (`script`, `style`, `textarea`, ...), void elements, implicit closing of `p`/`li`/table cells, and named/numeric entities. Malformed nesting may shift a reported line or miss a construct. The DOM mode is the accurate mode.
-- **Autofix is mechanical and scoped.** `--fix` repairs the rules listed in the table and nothing else. Overrides, an explicit `dir="ltr"` on `<html>`, computed `text-align`, and anything generated by JavaScript are left for a human. Review the diff like any codemod before committing.
+- **Autofix is mechanical and scoped.** `--fix` repairs the rules listed in the table and nothing else. Overrides, neutral-dash ranges, an explicit `dir="ltr"` on `<html>`, computed `text-align`, and anything generated by JavaScript are left for a human. Review the diff like any codemod before committing.
 - **"Fix page" is per-tab and temporary.** It changes the live DOM of the current tab only; other visitors and the site's source are untouched, reloading restores the original page, and a framework that re-renders text can undo it (click Fix page again, or turn on Auto-fix for the site). The Before / After switch replays the recorded fix session; it does not undo edits the page itself made after fixing. It cannot change external CSS files; it fixes alignment by setting inline `text-align: start`.
 - **Auto-fix and Force RTL cover the top frame only.** Registered content scripts run in the main frame; text inside iframes and shadow DOM is not scanned. Auto-fix cannot edit external CSS files, and switching a site to Off or Force RTL does not undo fixes already applied to the open tab until you reload.
 - **Force RTL is a blunt direction switch, not a bidi fix.** It sets `direction: rtl` on `html` and `body`; blocks that pin their own `direction`/`dir`, and token-level issues (ranges, unisolated emails, controls), are unaffected. Use Auto-fix or Fix page for those. "Auto-fix by default" grants access to all http(s) sites until you turn it off or revoke it in Chrome's settings; per-site modes keep the narrow grant model.
-- **No JSX/TSX/Vue/Svelte/MDX parsing.** HTML and CSS files only. Rendered component libraries are covered by the extension.
+- **No JSX/TSX/Vue/Svelte/MDX parsing.** HTML and CSS files only. Rendered component libraries are covered by the browser extension; the VS Code extension handles static HTML and CSS documents.
+- **VS Code diagnostics cover open documents only.** There is no workspace scan, and inline `<style>` blocks or `style=""` attributes are not scanned. `rtl-text-align` needs computed styles and stays in the browser extension.
 - **The CSS rule is intentionally narrow.** Only explicitly RTL-scoped selectors are checked. Common at-rules (`@media`, `@supports`, `@layer`, ...) are traversed; `@keyframes` is skipped, and rules nested inside a selector are not resolved against their parent selector.
 - **Heuristic token detection.** Bare domains require a known TLD list. Email, URL, international phone and digit-group patterns are intentionally conservative, but unusual copy can still slip through or be flagged. Use config to silence a rule that does not suit your content.
 
@@ -251,20 +293,23 @@ Server-rendered source and the rendered DOM disagree more often than they should
 
 ```sh
 npm run pack:extension   # validate extension/ and build release/bidi-lens-extension-<version>.zip
-npm run release          # extension zip + npm tarball (release/bidi-lens-<version>.tgz)
+npm run pack:vscode      # stage the shared core and build release/bidi-lens-<version>.vsix
+npm run release          # extension zip + VS Code VSIX + npm tarball
 ```
 
-- The extension zip is the Chrome Web Store upload (or unzip / Load unpacked for a local install). It contains only runtime files; the icon SVG sources are left out.
+- The browser extension zip is the Chrome Web Store upload (or unzip / Load unpacked for a local install). It contains only runtime files; the icon SVG sources are left out.
+- The VS Code VSIX bundles the shared core under `vscode/vendor/` (generated and git-ignored) and is attached to the GitHub release.
 - The packager fails if the manifest version differs from `package.json`, the manifest description exceeds 132 characters, or the manifest / popup references a missing file.
 - Store listing copy and permission justifications live in `STORE_LISTING.md`; the privacy policy is `PRIVACY.md`; history is in `CHANGELOG.md`.
-- Nothing is published automatically: `npm publish` and the Chrome Web Store upload are manual steps. `release/` is git-ignored.
+- Nothing is published automatically: `npm publish`, the Chrome Web Store upload, and VS Code Marketplace publishing are manual steps. `release/` is git-ignored.
 
 ## Development
 
 ```sh
-npm test          # unit + CLI tests (node:test, no dependencies)
-npm run self      # dogfood: lint the extension's own HTML
-npm run e2e       # real-browser check (see below)
+npm test             # unit + CLI tests (node:test, no dependencies)
+npm run self         # dogfood: lint the extension's own HTML
+npm run e2e          # real-browser check (see below)
+npm run test:vscode  # real VS Code extension-host check (temp profile; needs `code` on PATH or VSCODE_BIN)
 ```
 
 Zero runtime dependencies; `node:test` is the only test framework.
@@ -278,6 +323,7 @@ src/core/browser.js     loads the shared classic scripts for Node
 src/core/html.js        tolerant HTML tokenizer/tree, direction resolution, raw offsets, HTML fixes
 src/core/css.js         RTL-scoped CSS physical-property scanner and fixes
 src/core/fix.js         edit application, multi-pass fixing, rule config filtering
+src/core/config.js      shared bidi-lens.config.json parser (CLI + VS Code)
 src/format/pretty.js    terminal output with code frames and fix lists
 src/format/json.js      JSON report
 extension/core/*.js     shared rule engine (classic scripts, no build step)
@@ -292,9 +338,17 @@ extension/popup.*       popup UI
 extension/icons/        icon sources (icon.svg, icon-small.svg) and PNG exports
                         16/32 = simplified toolbar variant, 48/64/128 = full artwork
 extension/manifest.json MV3 manifest
+vscode/                 VS Code extension (CommonJS entry + pure adapter + manifest)
+  package.json          manifest: commands, settings, activation events, NLS
+  extension.cjs         activation, diagnostics, code actions, commands
+  adapter.cjs           pure finding -> diagnostic/quick-fix conversion (unit-tested)
+  test/runTests.cjs     integration checks run inside the VS Code extension host
+  vendor/               generated at pack/test time (git-ignored): shared core as ESM
 tests/                  node:test suites and fixtures
 scripts/e2e-browser.mjs browser end-to-end check
 scripts/pack-extension.mjs  validates extension/ and builds the release zip (zero deps)
+scripts/pack-vscode.mjs     stages the shared core and builds the VSIX
+scripts/test-vscode.mjs     launches VS Code with temp profile dirs and runs the integration checks
 docs/                   static project website (English + Arabic), served by GitHub Pages from /docs
 release/                generated artifacts (git-ignored)
 ```
@@ -314,9 +368,11 @@ The test uses a temporary copy of `extension/` with test-only additions: a tiny 
 
 Browsers: the script looks for Playwright's Chromium, system Chromium, or Chrome for Testing (`CHROME_PATH` overrides). Branded Chrome 137+ ignores `--load-extension` on the command line, so it cannot run the extension phase; manual unpacked loading in `chrome://extensions` still works.
 
+`npm run test:vscode` stages the extension and launches the installed VS Code with temporary `--user-data-dir` and `--extensions-dir` folders, so your own profile is never touched. `vscode/test/runTests.cjs` runs in the real extension host and checks diagnostics on an HTML fixture, Quick Fix application, fix-all, fix on save via `source.fixAll.bidiLens`, rule settings and the enable toggle, Arabic localization, `bidi-lens.config.json` reading and watching, CSS diagnostics and fix-all, and that unsupported files stay untouched. The test host writes a JSONL report and the runner requires a done marker, so a CLI that returns before the tests finish cannot be mistaken for a pass. The checks also guard against VS Code's HTML auto-closing-tags hook injecting a stray closing tag after an edit.
+
 ## Prior art
 
-- [`BiDi`](https://chromewebstore.google.com/detail/bidi/maeehdhikmgcanijjfbfpmjboekddcdm) ([ekrako/bidi](https://github.com/ekrako/bidi), MIT): per-site direction switcher (`None` / `Auto` / `Full RTL`) that sets direction on RTL-majority elements. Bidi Lens covers the overlapping per-site Auto-fix / Force RTL modes but is a linter and conservative autofixer first: findings and reports, token-level bidi fixes (isolates, ranges, controls, overrides), a Before / After diff, Arabic UI, and a CLI for CI.
+- [`BiDi`](https://chromewebstore.google.com/detail/bidi/maeehdhikmgcanijjfbfpmjboekddcdm) ([ekrako/bidi](https://github.com/ekrako/bidi), MIT): per-site direction switcher (`None` / `Auto` / `Full RTL`) that sets direction on RTL-majority elements. Bidi Lens covers the overlapping per-site Auto-fix / Force RTL modes but is a linter and conservative autofixer first: findings and reports, token-level bidi fixes (isolates, controls, overrides), range direction reporting, a Before / After diff, Arabic UI, and a CLI and VS Code extension for editors and CI.
 - [`rtl-lint`](https://www.npmjs.com/package/rtl-lint): CSS/Tailwind physical properties, `dir`, icons.
 - [`bidi-guard`](https://www.npmjs.com/package/bidi-guard): CSS/structure rules for React, Next, Vue, Svelte, Tailwind, with autofix.
 - `rtlcheck`: Playwright-based layout/overflow audit.

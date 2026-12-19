@@ -156,7 +156,7 @@ test("--lang ar localizes the report and the JSON output", () => {
   assert.equal(pretty.status, 0);
   assert.match(pretty.stdout, /الملاحظات: 6/);
   assert.match(pretty.stdout, /النطاق «1–9»/);
-  assert.match(pretty.stdout, /الإصلاح: ضع حوله <bdi dir="ltr">1–9<\/bdi>/);
+  assert.match(pretty.stdout, /الإصلاح: إن أردت ترتيبه من اليسار إلى اليمين فضع حوله <bdi dir="ltr">1–9<\/bdi>/);
   assert.match(pretty.stdout, /6 تحذيرات في ملف واحد/);
 
   const json = JSON.parse(run([fixture("rtl-tokens.html"), "--lang=ar", "--json"]).stdout);
@@ -205,5 +205,5 @@ test("pretty output includes a code frame for the finding line", () => {
   const result = run([fixture("rtl-tokens.html"), "--no-color"]);
   assert.match(result.stdout, /5:12\s+warning\s+flipped-range/);
   assert.match(result.stdout, /5 │.*1–9/);
-  assert.match(result.stdout, /fix: Wrap it in <bdi dir="ltr">1–9<\/bdi>/);
+  assert.match(result.stdout, /fix: If you want left-to-right order, wrap it in <bdi dir="ltr">1–9<\/bdi>/);
 });

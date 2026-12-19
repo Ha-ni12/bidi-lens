@@ -5,7 +5,7 @@
 <title>Bidi Lens auto-fix e2e</title>
 </head>
 <body>
-  <p id="initial">المدة 1–9 دقائق. راسلنا على user@example.com</p>
+  <p id="initial">راسلنا على user@example.com أو +90 555 123 4567</p>
   <div id="dynamic"></div>
   <script>
     window.addLater = function () {
@@ -16,7 +16,7 @@
     };
     window.changeLater = function () {
       var node = document.getElementById("initial").firstChild;
-      node.nodeValue = "المدة 10–20 دقيقة. راسلنا على other@example.com";
+      node.nodeValue = "راسلنا على other@example.com أو +90 555 123 4567";
     };
     window.addAttrLater = function () {
       var input = document.createElement("input");

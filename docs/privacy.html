@@ -48,7 +48,7 @@
           </p>
         </div>
 
-        <div class="grid grid-2">
+        <div class="grid grid-3">
           <article class="card">
             <span class="tag tag-green">CLI</span>
             <h3>Command-line tool</h3>
@@ -56,7 +56,15 @@
               pass <code>--fix</code>. It makes no network requests.</p>
           </article>
           <article class="card">
-            <span class="tag tag-green">Extension</span>
+            <span class="tag tag-green">VS Code</span>
+            <h3>VS Code extension</h3>
+            <p>The VS Code extension lints HTML and CSS documents open in your editor and applies fixes only
+              when you invoke a Quick Fix, run Fix all, or enable fix on save. It reads
+              <code>bidi-lens.config.json</code> from your workspace and stores its own settings in VS Code's
+              settings. It makes no network requests and sends no code, diagnostics, or telemetry anywhere.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-green">Browser</span>
             <h3>Browser extension</h3>
             <p>Scanning, Fix page, the per-site modes (Auto-fix, Force RTL), and Auto-fix by default run
               entirely in your browser. Page content, URLs, and findings are never sent anywhere.</p>
@@ -82,6 +90,7 @@
 
         <p class="credit-note" style="margin-top: 16px;">
           The only output that leaves the browser is what you explicitly copy with <strong>Copy JSON</strong>.
+          The CLI and the VS Code extension never send anything anywhere.
           Questions about this policy: Hani Al-Shalal,
           <a href="mailto:hani12122001@gmail.com">hani12122001@gmail.com</a>.
         </p>

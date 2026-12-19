@@ -8,6 +8,15 @@ analytics, no telemetry, and no network request to any third-party server.
 The command-line tool reads the HTML and CSS files you point it at and writes
 fixed files only when you pass `--fix`. It makes no network requests.
 
+## VS Code extension
+
+The VS Code extension lints HTML and CSS documents open in your editor and
+applies fixes only when you invoke a Quick Fix, run "Fix all safe issues in this
+file", or enable fix on save. It reads `bidi-lens.config.json` from your
+workspace folder and stores its own settings (`bidiLens.*`) in VS Code's
+settings. It makes no network requests and sends no code, diagnostics, or
+telemetry anywhere.
+
 ## Browser extension
 
 - Scanning, **Fix page**, the per-site modes (**Auto-fix**, **Force RTL**), and

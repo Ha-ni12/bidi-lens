@@ -530,7 +530,11 @@ function surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, inAttribute) {
     return null;
   }
 
-  if (f.rule === "unisolated-token" || f.rule === "flipped-range" || f.rule === "flipped-number") {
+  // flipped-range is reported only: with a neutral dash the range follows the
+  // paragraph direction, which is the natural reading order in RTL text.
+  // Pinning it to LTR is a convention choice for the author, not a safe
+  // automatic fix.
+  if (f.rule === "unisolated-token" || f.rule === "flipped-number") {
     const raw = source.slice(rawStart, rawEnd);
     if (inAttribute) {
       return {

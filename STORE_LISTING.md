@@ -13,9 +13,9 @@
 | Homepage / support | https://ha-ni12.github.io/bidi-lens/ · https://github.com/Ha-ni12/bidi-lens |
 | Privacy policy | https://ha-ni12.github.io/bidi-lens/privacy.html |
 
-## Summary (manifest description, 113/132 chars)
+## Summary (manifest description, 125/132 chars)
 
-Find and fix bidi bugs: flipped ranges, unisolated emails, unbalanced controls. Scan, fix, or force RTL per site.
+Find and fix bidi bugs: unisolated emails and phones, unbalanced controls, range direction. Scan, fix, or force RTL per site.
 
 ## Detailed description
 
@@ -23,13 +23,13 @@ Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Persian, Urdu 
 
 **Scan page** checks the live rendered page and lists every finding with severity, rule, message, and the exact fix. Click a finding to scroll to it; text is highlighted in place and blocks get an outline.
 
-**Fix page** repairs the page in the current tab: tokens and ranges are wrapped with Unicode isolates (U+2066 / U+2069), RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get `text-align: start`, unclosed controls are closed and stray ones removed. Overrides (RLO/LRO) are left for manual review. A **Before / After** switch then flips the page between the original and fixed states in place, without reloading, so you can compare; nothing is persisted, and reloading the tab restores the original page.
+**Fix page** repairs the page in the current tab: tokens (emails, URLs, phones, digit groups) are wrapped with Unicode isolates (U+2066 / U+2069), RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get `text-align: start`, unclosed controls are closed and stray ones removed. Overrides (RLO/LRO) and neutral-dash ranges are left for manual review. A **Before / After** switch then flips the page between the original and fixed states in place, without reloading, so you can compare; nothing is persisted, and reloading the tab restores the original page.
 
 **Per-site mode** — choose what Bidi Lens does on each site: **Off**, **Auto-fix**, or **Force RTL**. Auto-fix fixes the page immediately, then keeps fixing new content as it appears (single-page apps, infinite scroll). Force RTL switches the whole page direction right-to-left without rewriting any text, applied at page start so there is no left-to-right flash. The mode is remembered per site and synced by Chrome. Choosing Auto-fix or Force RTL asks for access to that site only; Off removes the stored setting, the registration, and the site access.
 
 **Auto-fix by default** (optional) applies Auto-fix to every new http(s) site without opening the popup, while per-site Off or Force RTL still overrides it. It is off by default and asks for access to all http(s) sites only when you tick it; unticking it removes that access.
 
-**Why Bidi Lens instead of a direction toggle?** A direction toggle only flips alignment. Bidi Lens finds the actual bidi bugs — unisolated emails and URLs, phone numbers that lose their shape, ranges whose direction depends on the dash, unbalanced control characters, overrides, wrong `dir`, left-aligned RTL blocks — explains each one, fixes it conservatively, and lets you flip between Before and After to verify. It never auto-changes RLO/LRO overrides or an explicit `dir="ltr"` on `<html>`. The same rule engine ships as a zero-dependency CLI for CI, and the popup is fully bilingual English/Arabic.
+**Why Bidi Lens instead of a direction toggle?** A direction toggle only flips alignment. Bidi Lens finds the actual bidi bugs — unisolated emails and URLs, phone numbers that lose their shape, ranges whose direction depends on the dash, unbalanced control characters, overrides, wrong `dir`, left-aligned RTL blocks — explains each one, fixes it conservatively, and lets you flip between Before and After to verify. It never auto-changes RLO/LRO overrides, neutral-dash ranges, or an explicit `dir="ltr"` on `<html>`. The same rule engine ships as a zero-dependency CLI for CI and a VS Code extension, and the popup is fully bilingual English/Arabic.
 
 **English and Arabic** interface with a full RTL layout; the choice is remembered.
 
@@ -61,7 +61,7 @@ Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Persian, Urdu 
 Where Bidi Lens differs (verified in this repo):
 
 - **Findings and reports** for 9 DOM rules (10 with CLI `physical-css`): rule, severity, message, fix, selector, click-to-scroll, Copy JSON. BiDi has no linter output.
-- **Token-level bidi fixes** BiDi does not attempt: LRI/PDI isolation of emails/URLs/phones/ranges, flipped range/number detection, unclosed/stray controls, invalid `dir`, `rtl-text-align`, with precision guards (UAX #9 W7, date/time groups, lone labels, containers with their own `dir`).
+- **Token-level bidi fixes** BiDi does not attempt: LRI/PDI isolation of emails/URLs/phones/digit groups, range direction and flipped-number reporting, unclosed/stray controls, invalid `dir`, `rtl-text-align`, with precision guards (UAX #9 W7, date/time groups, lone labels, containers with their own `dir`).
 - **Conservative autofix + verification**: overrides (RLO/LRO) and explicit `dir="ltr"` on `<html>` are never auto-changed; multi-pass until stable; Before / After diff after Fix page.
 - **CLI + CI**: `bidi-lens` scans HTML/CSS source, `--fix`, JSON, exit codes, EN/AR output.
 - **Arabic UI**: popup is English/Arabic with RTL layout and `<bdi>` isolation for code fragments; BiDi's extension UI is English-only.
@@ -70,8 +70,8 @@ Where Bidi Lens differs (verified in this repo):
 
 ## Submission checklist
 
-- [ ] `npm test`, `npm run e2e`, `npm run self` pass
-- [ ] `npm run release` built the zip and tarball
+- [ ] `npm test`, `npm run e2e`, `npm run test:vscode`, `npm run self` pass
+- [ ] `npm run release` built the zip, VSIX, and tarball
 - [ ] Load `release/bidi-lens-extension-0.1.0.zip` (or `extension/`) unpacked in Chrome/Chromium and smoke-test
 - [ ] Screenshots captured
 - [ ] Privacy policy hosted and URL pasted into the dashboard

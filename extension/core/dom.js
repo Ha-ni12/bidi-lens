@@ -166,7 +166,8 @@
       var f = result[i];
       var excerpt = text.slice(Math.max(0, f.index - 20), f.index + f.length + 20).trim();
       var fix = null;
-      if (f.rule === "unisolated-token" || f.rule === "flipped-range" || f.rule === "flipped-number") {
+      // flipped-range is report-only: RTL flow is a valid reading order.
+      if (f.rule === "unisolated-token" || f.rule === "flipped-number") {
         fix = { kind: "text", node: node, start: f.index, end: f.index + f.length, action: "isolate" };
       } else if (f.rule === "bidi-controls") {
         fix = {
@@ -227,7 +228,7 @@
         for (var r = 0; r < result.length; r++) {
           var f = result[r];
           var fix = null;
-          if (f.rule === "unisolated-token" || f.rule === "flipped-range" || f.rule === "flipped-number") {
+          if (f.rule === "unisolated-token" || f.rule === "flipped-number") {
             fix = { kind: "attr", el: el, attr: name, start: f.index, end: f.index + f.length, action: "isolate" };
           } else if (f.rule === "bidi-controls") {
             fix = {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bidi Lens — اكتشف أخطاء اتجاه النص وأصلحها</title>
-  <meta name="description" content="‏Bidi Lens مدقق وإصلاح آمن للنص ثنائي الاتجاه في الصفحات العربية والفارسية والأردية وغيرها. إضافة متصفح وأداة سطر أوامر: رموز بلا عزل، أرقام هواتف تفقد شكلها، محارف تحكم غير متوازنة، وإصلاحات آمنة.">
+  <meta name="description" content="‏Bidi Lens مدقق وإصلاح آمن للنص ثنائي الاتجاه في الصفحات العربية والفارسية والأردية وغيرها. إضافة متصفح وإضافة VS Code وأداة سطر أوامر: رموز بلا عزل، أرقام هواتف تفقد شكلها، محارف تحكم غير متوازنة، وإصلاحات آمنة.">
   <meta name="theme-color" content="#08090a">
   <link rel="canonical" href="https://ha-ni12.github.io/bidi-lens/ar/">
   <link rel="alternate" hreflang="en" href="https://ha-ni12.github.io/bidi-lens/">
@@ -15,7 +15,7 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ar_AR">
   <meta property="og:title" content="Bidi Lens — اكتشف أخطاء اتجاه النص وأصلحها">
-  <meta property="og:description" content="مدقق وإصلاح آمن للنص ثنائي الاتجاه. إضافة متصفح وأداة سطر أوامر بلا اعتماديات.">
+  <meta property="og:description" content="مدقق وإصلاح آمن للنص ثنائي الاتجاه. إضافة متصفح وإضافة VS Code وأداة سطر أوامر بلا اعتماديات.">
   <meta property="og:url" content="https://ha-ni12.github.io/bidi-lens/ar/">
   <meta property="og:image" content="https://ha-ni12.github.io/bidi-lens/assets/popup-findings-ar.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -200,9 +200,9 @@
           <p class="kicker">كيف تعمل</p>
           <h2>افحص الصفحة. أصلح ما هو آمن. تحقق مما تغيّر.</h2>
           <p class="section-lead">
-            محرك قواعد واحد يشغّل الواجهتين: إضافة <bdi dir="ltr">Manifest V3</bdi> تقرأ <bdi dir="ltr">DOM</bdi>
-            الحي، وأداة <bdi dir="ltr">Node</bdi> لسطر الأوامر تفحص ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi>.
-            بلا اعتماديات وقت التشغيل وبلا خطوة بناء.
+            محرك قواعد واحد يشغّل الواجهات الثلاث: إضافة <bdi dir="ltr">Manifest V3</bdi> تقرأ <bdi dir="ltr">DOM</bdi>
+            الحي، وأداة <bdi dir="ltr">Node</bdi> لسطر الأوامر تفحص ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi>،
+            وإضافة <bdi dir="ltr">VS Code</bdi> تعرض الملاحظات في لوحة المشكلات. بلا اعتماديات وقت التشغيل وبلا خطوة بناء.
           </p>
         </div>
 
@@ -210,7 +210,7 @@
           <article class="step">
             <span class="step-num" aria-hidden="true">01</span>
             <h3>افحص الصفحة المعروضة</h3>
-            <p>تحقن الإضافة النواة المشتركة في التبويب النشط، وتقرأ الاتجاه المحسوب والظهور، وتحل
+            <p>تحقن إضافة المتصفح النواة المشتركة في التبويب النشط، وتقرأ الاتجاه المحسوب والظهور، وتحل
               <code>dir="auto"</code>، وتبلغ فقط عما يُعرض فعلاً — لا العناصر المخفية ولا السكربتات ولا
               الأنماط.</p>
           </article>
@@ -226,8 +226,9 @@
             <h3>أصلح بأمان</h3>
             <p>يغلّف «إصلاح الصفحة» الرموز بـ <bdi dir="ltr">U+2066/U+2069</bdi>، ويضيف
               <code>dir="rtl"</code> حيث ينقص، ويضبط <code>text-align: start</code> ضمنياً، ويغلق محارف
-              التحكم غير المغلقة ويزيل الزائدة. تبقى محارف التجاوز و<code>dir="ltr"</code> الصريح على
-              <code>&lt;html&gt;</code> للمراجعة اليدوية. تتكرر التمريرات حتى الاستقرار.</p>
+              التحكم غير المغلقة ويزيل الزائدة. تبقى النطاقات ذات الشرطة المحايدة ومحارف التجاوز
+              و<code>dir="ltr"</code> الصريح على <code>&lt;html&gt;</code> للمراجعة اليدوية. تتكرر
+              التمريرات حتى الاستقرار.</p>
           </article>
           <article class="step">
             <span class="step-num" aria-hidden="true">04</span>
@@ -246,10 +247,12 @@
           </article>
           <article class="step">
             <span class="step-num" aria-hidden="true">06</span>
-            <h3>خذ المحرك نفسه إلى <bdi dir="ltr">CI</bdi></h3>
+            <h3>خذ المحرك نفسه إلى محررك و<bdi dir="ltr">CI</bdi></h3>
             <p>تفحص الأداة ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> بالقواعد نفسها،
               وتعاين الإصلاحات بـ <code>--fix-dry-run</code>، وتعيد الكتابة بـ <code>--fix</code>، وتُخرج
-              <bdi dir="ltr">JSON</bdi>، وتضبط رموز الخروج، وتطبع بالإنجليزية أو العربية.</p>
+              <bdi dir="ltr">JSON</bdi>، وتضبط رموز الخروج، وتطبع بالإنجليزية أو العربية. وتجلب إضافة
+              <bdi dir="ltr">VS Code</bdi> التشخيصات والإصلاحات السريعة و«إصلاح الكل» والإصلاح عند الحفظ
+              إلى ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> المفتوحة.</p>
           </article>
         </div>
 
@@ -323,7 +326,7 @@
                 <td><span class="sev sev-warning">تحذير</span></td>
                 <td><bdi dir="ltr">CLI + DOM</bdi></td>
                 <td><code>1–9</code>، <code>10 — 20</code>، <code>3 - 5</code>، <code>1…9</code>: أرقام يفصل بينها محرف محايد، فيتبع النطاق اتجاه الفقرة</td>
-                <td>تغليف بعزل لتثبيته من اليسار إلى اليمين (استخدمه إذا كان هذا هو الاتجاه المقصود)</td>
+                <td>لا: يُبلَّغ عنه فقط. اعزله بنفسك إن أردت ترتيبه من اليسار إلى اليمين</td>
               </tr>
               <tr>
                 <td><code>flipped-number</code></td>
@@ -356,14 +359,14 @@
               <tr>
                 <td><code>physical-css</code></td>
                 <td><span class="sev sev-warning">تحذير</span></td>
-                <td><bdi dir="ltr">CLI (CSS)</bdi></td>
+                <td><bdi dir="ltr">CLI + VS Code</bdi></td>
                 <td>خصائص <code>left</code>/<code>right</code> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi> صريح</td>
-                <td>مقابل منطقي مثل <code>margin-inline-end</code></td>
+                <td>مقابل منطقي مثل <code>margin-inline-end</code> (في <bdi dir="ltr">CLI</bdi> وإضافة <bdi dir="ltr">VS Code</bdi>)</td>
               </tr>
               <tr>
                 <td><code>rtl-text-align</code></td>
                 <td><span class="sev sev-warning">تحذير</span></td>
-                <td><bdi dir="ltr">DOM</bdi> فقط</td>
+                <td>إضافة المتصفح</td>
                 <td><code>text-align: left</code> المحسوبة على كتلة معظمها <bdi dir="ltr">RTL</bdi></td>
                 <td><code>text-align: start</code> ضمنياً</td>
               </tr>
@@ -371,10 +374,11 @@
           </table>
         </div>
         <p class="table-note">
-          <code>rtl-text-align</code> يحتاج الأنماط المحسوبة لذا يوجد في الإضافة فقط.
-          و<code>physical-css</code> يقرأ أوراق الأنماط لذا يوجد في <bdi dir="ltr">CLI</bdi> فقط. أما
-          الباقي فمشترك بين الواجهتين. و<code>flipped-range</code> مسألة اتفاق اتجاه لا خطأ دائم: اترك
-          النطاق ليتدفق مع <bdi dir="ltr">RTL</bdi>، أو اعزله ليثبت على <bdi dir="ltr">LTR</bdi>.
+          <code>rtl-text-align</code> يحتاج الأنماط المحسوبة لذا يوجد في إضافة المتصفح فقط.
+          و<code>physical-css</code> يقرأ أوراق الأنماط لذا يتوفر في <bdi dir="ltr">CLI</bdi> وإضافة
+          <bdi dir="ltr">VS Code</bdi>. أما الباقي فمشترك بين الواجهات الثلاث. و<code>flipped-range</code>
+          مسألة اتفاق اتجاه لا خطأ دائم: اترك النطاق ليتدفق مع <bdi dir="ltr">RTL</bdi>، أو اعزله ليثبت
+          على <bdi dir="ltr">LTR</bdi>. يُبلَّغ عنه فقط ولا يغيّره أي إصلاح تلقائي.
         </p>
       </div>
     </section>
@@ -398,14 +402,14 @@
             <p>أدوات مثل <a href="https://github.com/ekrako/bidi"><bdi dir="ltr">BiDi</bdi></a> تضبط الصفحة
               أو العنصر على <bdi dir="ltr">RTL</bdi> وتتذكر الاختيار لكل موقع. هذا مفيد عندما يكون الموقع
               كله <bdi dir="ltr">RTL</bdi>. لكنها لا تبلغ عن ملاحظات <bdi dir="ltr">bidi</bdi> ولا تعزل
-              الرموز ولا تكشف النطاقات أو محارف التحكم المنعكسة ولا تقارن قبل وبعد ولا تقدم أداة سطر أوامر.</p>
+              الرموز ولا تبلغ عن اتجاه النطاقات أو محارف التحكم ولا تقارن قبل وبعد ولا تقدم أداة سطر أوامر.</p>
           </article>
           <article class="card">
             <span class="tag">مدققات CSS والبنية</span>
             <h3>للتخطيط والمكوّنات</h3>
             <p><a href="https://www.npmjs.com/package/rtl-lint"><bdi dir="ltr">rtl-lint</bdi></a> و<a href="https://www.npmjs.com/package/bidi-guard"><bdi dir="ltr">bidi-guard</bdi></a>
               تكشفان الخصائص الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi> وعكس الأيقونات وبنية
-              <bdi dir="ltr">JSX</bdi>. لكنهما لا تقرآن النص المعروض، فيبقى النطاق المنعكس
+              <bdi dir="ltr">JSX</bdi>. لكنهما لا تقرآن النص المعروض، فيبقى النطاق ذو الشرطة المحايدة
               <bdi dir="ltr">1–9</bdi> أو البريد غير المعزول غير مرئي.</p>
           </article>
           <article class="card">
@@ -413,8 +417,8 @@
             <h3>لطبقة النص</h3>
             <p>عشر قواعد على <bdi dir="ltr">DOM</bdi> الحي وملفات المصدر، وإصلاحات آمنة مع فرق
               قبل/بعد، ووضعا إصلاح تلقائي وفرض <bdi dir="ltr">RTL</bdi> لكل موقع، وواجهة عربية/إنجليزية،
-              وأداة <bdi dir="ltr">CLI</bdi> بلا اعتماديات لـ <bdi dir="ltr">CI</bdi>. تكمّل مدققات
-              التخطيط ولا تكررها.</p>
+              وأداة <bdi dir="ltr">CLI</bdi> بلا اعتماديات لـ <bdi dir="ltr">CI</bdi>، وإضافة
+              <bdi dir="ltr">VS Code</bdi>. تكمّل مدققات التخطيط ولا تكررها.</p>
           </article>
         </div>
 
@@ -457,7 +461,7 @@
                 <td>خصائص <bdi dir="ltr">CSS</bdi> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi></td>
                 <td><span class="no">لا</span></td>
                 <td><span class="yes">نعم</span></td>
-                <td class="ours"><span class="yes">نعم</span> — في <bdi dir="ltr">CLI</bdi></td>
+                <td class="ours"><span class="yes">نعم</span> — في <bdi dir="ltr">CLI</bdi> وإضافة <bdi dir="ltr">VS Code</bdi></td>
               </tr>
               <tr>
                 <td>أداة <bdi dir="ltr">CLI</bdi> + <bdi dir="ltr">JSON</bdi> + رموز خروج لـ <bdi dir="ltr">CI</bdi></td>
@@ -469,7 +473,7 @@
                 <td>واجهة ومخرجات بالعربية</td>
                 <td><span class="no">ليست أولويتها</span></td>
                 <td><span class="no">ليست أولويتها</span></td>
-                <td class="ours"><span class="yes">نعم</span> — النافذة و<bdi dir="ltr">CLI</bdi> بتخطيط <bdi dir="ltr">RTL</bdi></td>
+                <td class="ours"><span class="yes">نعم</span> — النافذة و<bdi dir="ltr">CLI</bdi> ورسائل <bdi dir="ltr">VS Code</bdi>، بتخطيط <bdi dir="ltr">RTL</bdi></td>
               </tr>
               <tr>
                 <td>لا وصول للمواقع عند التثبيت</td>
@@ -498,10 +502,10 @@
       <div class="wrap">
         <div class="section-head">
           <p class="kicker">ابدأ الآن</p>
-          <h2>ثبّت الإضافة، أو شغّل <bdi dir="ltr">CLI</bdi> في <bdi dir="ltr">CI</bdi>.</h2>
+          <h2>ثبّت إضافة <bdi dir="ltr">VS Code</bdi> أو إضافة المتصفح، أو شغّل <bdi dir="ltr">CLI</bdi> في <bdi dir="ltr">CI</bdi>.</h2>
           <p class="section-lead">
             الإصدار 0.1.0 متاح من مستودع <bdi dir="ltr">GitHub</bdi> وملفات الإصدار. لم يُنشر شيء بعد على
-            <bdi dir="ltr">Chrome Web Store</bdi> أو <bdi dir="ltr">npm</bdi>.
+            <bdi dir="ltr">Chrome Web Store</bdi> أو <bdi dir="ltr">VS Code Marketplace</bdi> أو <bdi dir="ltr">npm</bdi>.
           </p>
         </div>
 
@@ -524,6 +528,23 @@
             </ol>
             <div class="install-actions">
               <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-extension-0.1.0.zip">نزّل <bdi dir="ltr">.zip</bdi></a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">كل الإصدارات</a>
+            </div>
+          </article>
+
+          <article class="install-card">
+            <h3>
+              <span aria-hidden="true" style="font-family: var(--mono); color: var(--accent-hi); direction: ltr;">&lt;/&gt;</span>
+              إضافة <bdi dir="ltr">VS Code</bdi>
+            </h3>
+            <p><bdi dir="ltr">VS Code 1.85+</bdi>. تشخيصات في لوحة المشكلات لملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> المفتوحة، وإصلاحات سريعة، و«إصلاح الكل»، وإصلاح اختياري عند الحفظ.</p>
+            <ol>
+              <li>نزّل <code>bidi-lens-0.1.0.vsix</code> من الإصدار.</li>
+              <li>شغّل <code>code --install-extension bidi-lens-0.1.0.vsix</code>، أو في <bdi dir="ltr">VS Code</bdi> اختر <strong>Extensions ← … ← Install from VSIX…</strong>.</li>
+              <li>افتح ملف <bdi dir="ltr">HTML</bdi> أو <bdi dir="ltr">CSS</bdi>. استخدم المصباح للإصلاحات السريعة، أو شغّل <strong>Bidi Lens: Fix all safe issues in this file</strong>. للإصلاح عند الحفظ اضبط <code>editor.codeActionsOnSave</code> على <code>source.fixAll.bidiLens</code>.</li>
+            </ol>
+            <div class="install-actions">
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-0.1.0.vsix">نزّل <bdi dir="ltr">.vsix</bdi></a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">كل الإصدارات</a>
             </div>
           </article>
@@ -554,7 +575,8 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
           <span class="dot" aria-hidden="true"></span>
           <span>
             <strong>محلي بالكامل.</strong> بلا تحليلات وبلا طلبات شبكة وبلا أذونات عند التثبيت. يُطلب
-            الوصول إلى الموقع فقط للأوضاع التي تختارها، والبيانات المخزنة الوحيدة هي إعداداتك.
+            الوصول إلى الموقع فقط للأوضاع التي تختارها، والبيانات المخزنة الوحيدة هي إعداداتك. وتعمل
+            إضافة <bdi dir="ltr">VS Code</bdi> على جهازك كذلك ولا تقرأ سوى إعدادات مساحة العمل.
             <a href="privacy.html">اقرأ سياسة الخصوصية</a>.
           </span>
         </div>
@@ -591,27 +613,32 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
             <p>لا. فرض <bdi dir="ltr">RTL</bdi> مفتاح اتجاه مباشر: يضبط
               <code>direction: rtl !important</code> ضمنياً على <code>&lt;html&gt;</code> و<code>&lt;body&gt;</code>
               عبر <bdi dir="ltr">CSSOM</bdi> دون إعادة كتابة أي نص. العناصر التي لها <code>dir</code> صريح
-              تحتفظ به. لا يصلح أخطاء الرموز مثل النطاقات المنعكسة أو البريد غير المعزول؛ استخدم الإصلاح
-              التلقائي أو إصلاح الصفحة لها.</p>
+              تحتفظ به. لا يصلح مشكلات الرموز مثل النطاقات ذات الشرطة المحايدة أو البريد غير المعزول؛ استخدم
+              الإصلاح التلقائي أو إصلاح الصفحة لها.</p>
           </details>
           <details>
-            <summary>هل يعمل داخل <bdi dir="ltr">iframes</bdi> و<bdi dir="ltr">shadow DOM</bdi>؟</summary>
+            <summary>هل تعمل إضافة المتصفح داخل <bdi dir="ltr">iframes</bdi> و<bdi dir="ltr">shadow DOM</bdi>؟</summary>
             <p>الإصلاح التلقائي وفرض <bdi dir="ltr">RTL</bdi> ومراقب الطفرات تعمل في الإطار الرئيسي فقط؛
               لا يفحص سكربت المحتوى النص داخل <bdi dir="ltr">iframes</bdi> و<bdi dir="ltr">shadow DOM</bdi>.
               النافذة تفحص المستند الرئيسي للتبويب النشط.</p>
           </details>
           <details>
-            <summary>ماذا تخزّن الإضافة؟</summary>
+            <summary>ماذا تخزّن إضافة المتصفح؟</summary>
             <p>إعداداتك فقط: لغة النافذة في <code>localStorage</code>، وأوضاع المواقع و«إصلاح تلقائي
               افتراضياً» في <code>chrome.storage.sync</code>. لا محتوى صفحات ولا روابط ولا ملاحظات. الشيء
               الوحيد الذي يغادر المتصفح هو ما تنسخه بنفسك عبر «نسخ <bdi dir="ltr">JSON</bdi>».</p>
           </details>
           <details>
+            <summary>هل توجد إضافة لـ <bdi dir="ltr">VS Code</bdi>؟</summary>
+            <p>نعم. تعرض الملاحظات في لوحة المشكلات لملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> المفتوحة بالقواعد الثابتة نفسها التي تستخدمها أداة <bdi dir="ltr">CLI</bdi>، وتقدم إصلاحات سريعة و«إصلاح الكل»، ويمكنها الإصلاح عند الحفظ عبر <code>source.fixAll.bidiLens</code>، وتقرأ <code>bidi-lens.config.json</code>، وتتحدث الإنجليزية والعربية. لا تحلل <bdi dir="ltr">JSX</bdi> أو <bdi dir="ltr">Vue</bdi> أو <bdi dir="ltr">Svelte</bdi> ولا ترى الأنماط المحسوبة، لذا تبقى <code>rtl-text-align</code> في إضافة المتصفح. ثبّت ملف <code>.vsix</code> من الإصدار أو ابنه بـ <code>npm run pack:vscode</code>.</p>
+          </details>
+          <details>
             <summary>لماذا بلا اعتماديات؟</summary>
             <p>محرك القواعد سكربتات كلاسيكية عادية على مساحة أسماء مشتركة، فتعمل الملفات نفسها في
-              <bdi dir="ltr">Node</bdi> وداخل سكربتات المحتوى بلا أداة تجميع. <bdi dir="ltr">CLI</bdi>
-              يحتاج <bdi dir="ltr">Node 20+</bdi> والإضافة تحتاج <bdi dir="ltr">Chromium 105+</bdi>. لا
-              خطوة بناء ولا اعتماديات وقت تشغيل لتدقيقها.</p>
+              <bdi dir="ltr">Node</bdi> وداخل سكربتات المحتوى وفي إضافة <bdi dir="ltr">VS Code</bdi> بلا
+              أداة تجميع. <bdi dir="ltr">CLI</bdi> يحتاج <bdi dir="ltr">Node 20+</bdi>، وإضافة المتصفح
+              تحتاج <bdi dir="ltr">Chromium 105+</bdi>، وإضافة <bdi dir="ltr">VS Code</bdi> تحتاج
+              <bdi dir="ltr">VS Code 1.85+</bdi>. لا خطوة بناء ولا اعتماديات وقت تشغيل لتدقيقها.</p>
           </details>
         </div>
       </div>

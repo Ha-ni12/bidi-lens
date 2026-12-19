@@ -1,0 +1,108 @@
+{
+  "name": "bidi-lens",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "ha-ni12",
+  "license": "MIT",
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "keywords": [
+    "rtl",
+    "bidi",
+    "arabic",
+    "persian",
+    "urdu",
+    "linter",
+    "i18n",
+    "html",
+    "css"
+  ],
+  "main": "./extension.cjs",
+  "activationEvents": [
+    "onLanguage:html",
+    "onLanguage:css",
+    "onCommand:bidiLens.fixAll",
+    "onCommand:bidiLens.applyFix"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "bidiLens.fixAll",
+        "title": "%command.fixAll%",
+        "category": "Bidi Lens"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "bidiLens.fixAll",
+          "when": "editorLangId == html || editorLangId == css || resourceExtname == .html || resourceExtname == .htm || resourceExtname == .xhtml || resourceExtname == .css",
+          "group": "1_modification"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Bidi Lens",
+      "properties": {
+        "bidiLens.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.enable%"
+        },
+        "bidiLens.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "ar"
+          ],
+          "enumDescriptions": [
+            "%config.language.auto%",
+            "%config.language.en%",
+            "%config.language.ar%"
+          ],
+          "default": "auto",
+          "description": "%config.language%"
+        },
+        "bidiLens.useConfigFile": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.useConfigFile%"
+        },
+        "bidiLens.rules": {
+          "type": "object",
+          "default": {},
+          "description": "%config.rules%",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "off",
+              "warning",
+              "error"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ha-ni12/bidi-lens.git"
+  },
+  "homepage": "https://ha-ni12.github.io/bidi-lens/",
+  "bugs": {
+    "url": "https://github.com/Ha-ni12/bidi-lens/issues"
+  }
+}

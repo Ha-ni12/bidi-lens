@@ -1,0 +1,12 @@
+{
+  "displayName": "Bidi Lens",
+  "description": "Content-level bidi linter for HTML and CSS: unisolated emails, URLs and phone numbers, unbalanced controls, range direction, and safe quick fixes.",
+  "command.fixAll": "Fix all safe issues in this file",
+  "config.enable": "Enable Bidi Lens diagnostics and quick fixes for HTML and CSS files.",
+  "config.language": "Language for diagnostic messages and quick-fix titles.",
+  "config.language.auto": "Follow the VS Code display language, then bidi-lens.config.json, then English.",
+  "config.language.en": "English",
+  "config.language.ar": "Arabic",
+  "config.useConfigFile": "Read rules and language from bidi-lens.config.json in the workspace folder root. VS Code settings override the file per rule.",
+  "config.rules": "Per-rule severity: off, warning, or error. Overrides bidi-lens.config.json. Rules: page-direction, rtl-block-ltr, unisolated-token, flipped-range, flipped-number, bidi-controls, bidi-override, invalid-dir, physical-css."
+}

@@ -1,7 +1,7 @@
 {
   "name": "bidi-lens",
   "version": "0.1.0",
-  "description": "Content-level bidi linter for RTL text: flipped ranges, unisolated emails and phones, unbalanced controls. CLI plus browser extension.",
+  "description": "Content-level bidi linter for RTL text: unisolated emails and phones, range direction, unbalanced controls. CLI, browser extension, and VS Code extension.",
   "type": "module",
   "bin": {
     "bidi-lens": "bin/bidi-lens.js"
@@ -15,10 +15,12 @@
   ],
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
+    "test:vscode": "node scripts/test-vscode.mjs",
     "e2e": "node scripts/e2e-browser.mjs",
     "self": "node bin/bidi-lens.js extension --no-color",
     "pack:extension": "node scripts/pack-extension.mjs",
-    "release": "node scripts/pack-extension.mjs && npm pack --pack-destination release"
+    "pack:vscode": "node scripts/pack-vscode.mjs",
+    "release": "node scripts/pack-extension.mjs && node scripts/pack-vscode.mjs && npm pack --pack-destination release"
   },
   "engines": {
     "node": ">=20"
@@ -32,7 +34,8 @@
     "linter",
     "i18n",
     "accessibility",
-    "browser-extension"
+    "browser-extension",
+    "vscode-extension"
   ],
   "license": "MIT",
   "author": "Hani Al-Shalal",

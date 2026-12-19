@@ -853,7 +853,7 @@ tbody tr:hover { background: var(--surface-2); }
 
 .install-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -908,8 +908,11 @@ tbody tr:hover { background: var(--surface-2); }
   min-width: 0;
   max-width: 100%;
   /* Code is always LTR, including on the Arabic page, so the copy button
-   * sits at the top-right and never overlaps the start of a command. */
+   * sits at the top-right and never overlaps the start of a command. The
+   * 68px gutter lives on the wrapper, not on the scrolling <pre>, so a long
+   * line clips before the button instead of running underneath it. */
   direction: ltr;
+  padding-inline-end: 68px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg);
@@ -919,7 +922,6 @@ tbody tr:hover { background: var(--surface-2); }
 .code-block pre {
   margin: 0;
   padding: 14px 16px;
-  padding-inline-end: 68px;
   overflow-x: auto;
   font: 12.5px/1.75 var(--mono);
   color: var(--ink-2);
@@ -930,7 +932,8 @@ tbody tr:hover { background: var(--surface-2); }
 
 .code-block code {
   font-size: inherit;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .copy-btn {
@@ -1146,6 +1149,7 @@ html[lang="ar"] .grad { background-image: linear-gradient(260deg, var(--accent-h
   .hero-shot-ar { inset-inline-start: 4%; }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps, .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .install-grid { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nav-links { gap: 0; }
   .nav-links a { padding-inline: 8px; font-size: 12.5px; }

@@ -70,6 +70,10 @@
       "cli.inFiles": "in {files}",
       "cli.extraFixed": ", {n} fixed",
       "cli.extraAvailable": ", {n} fixable",
+      "vscode.fixAll": "Fix all safe issues in this file",
+      "vscode.fixed": "Bidi Lens: fixed {n} issue(s).",
+      "vscode.noFixes": "Bidi Lens: no safe fixes to apply.",
+      "vscode.configError": "Bidi Lens: ignoring {file}: {message}",
 
       "rule.page-direction": "The page language is \"{lang}\", but {detail} The page renders left-to-right.",
       "rule.page-direction.dirMissing": "no dir is set on <html>.",
@@ -78,7 +82,8 @@
       "rule.rtl-block-ltr": "This block is mostly right-to-left but inherits left-to-right direction.",
       "rule.rtl-block-ltr.suggestion": "Add dir=\"rtl\" for fixed content, or dir=\"auto\" for user-generated text.",
       "rule.unisolated-token": "\u201c{token}\u201d is an LTR token inside RTL text; punctuation and line breaks can reorder it.",
-      "rule.flipped-range": "The range \u201c{token}\u201d can display reversed in RTL text (the dash is neutral, so the numbers order right to left).",
+      "rule.flipped-range": "The range \u201c{token}\u201d uses a neutral dash, so it follows the paragraph direction and reads right-to-left in RTL text.",
+      "rule.flipped-range.suggestion": "If you want left-to-right order, wrap it in <bdi dir=\"ltr\">{token}</bdi>, or put U+2066 before it and U+2069 after it; otherwise leave it to follow the paragraph.",
       "rule.flipped-number": "\u201c{token}\u201d can display with its groups or leading + reversed in RTL text.",
       "rule.token.suggestion": "Wrap it in <bdi dir=\"ltr\">{token}</bdi>, or put U+2066 before it and U+2069 after it.",
       "rule.bidi-controls.unclosed": "Unclosed {control}: the control never ends, so text after it can be reordered.",
@@ -166,6 +171,10 @@
       "cli.inFiles": "في {files}",
       "cli.extraFixed": "، الإصلاحات المطبقة: {n}",
       "cli.extraAvailable": "، الإصلاحات المتاحة: {n}",
+      "vscode.fixAll": "إصلاح كل المشكلات الآمنة في هذا الملف",
+      "vscode.fixed": "Bidi Lens: عدد الإصلاحات المطبقة: {n}.",
+      "vscode.noFixes": "Bidi Lens: لا توجد إصلاحات آمنة قابلة للتطبيق.",
+      "vscode.configError": "Bidi Lens: تم تجاهل {file}: {message}",
 
       "rule.page-direction": "لغة الصفحة هي \u00ab{lang}\u00bb، لكن {detail} لذلك تُعرض الصفحة من اليسار إلى اليمين.",
       "rule.page-direction.dirMissing": "سمة dir غير موجودة على <html>.",
@@ -174,7 +183,8 @@
       "rule.rtl-block-ltr": "هذه الكتلة معظم نصها من اليمين إلى اليسار لكنها ترث اتجاهاً من اليسار إلى اليمين.",
       "rule.rtl-block-ltr.suggestion": "أضف dir=\"rtl\" للمحتوى الثابت، أو dir=\"auto\" للنص الذي يكتبه المستخدمون.",
       "rule.unisolated-token": "\u00ab{token}\u00bb رمز باتجاه من اليسار إلى اليمين داخل نص من اليمين إلى اليسار؛ قد تعيد علامات الترقيم وفواصل الأسطر ترتيبه.",
-      "rule.flipped-range": "النطاق \u00ab{token}\u00bb قد يظهر معكوساً في النص من اليمين إلى اليسار (الشرطة محايدة الاتجاه، فيرتّب الرقمان من اليمين إلى اليسار).",
+      "rule.flipped-range": "النطاق «{token}» يستخدم شرطة محايدة الاتجاه، لذا يتبع اتجاه الفقرة؛ في النص من اليمين إلى اليسار يُقرأ من اليمين إلى اليسار (البداية على اليمين).",
+      "rule.flipped-range.suggestion": "إن أردت ترتيبه من اليسار إلى اليمين فضع حوله <bdi dir=\"ltr\">{token}</bdi>، أو ضع U+2066 قبله وU+2069 بعده؛ وإلا فاتركه ليتبع اتجاه الفقرة.",
       "rule.flipped-number": "\u00ab{token}\u00bb قد تظهر مجموعاته أو إشارة + في أوله معكوسة داخل النص من اليمين إلى اليسار.",
       "rule.token.suggestion": "ضع حوله <bdi dir=\"ltr\">{token}</bdi>، أو ضع U+2066 قبله وU+2069 بعده.",
       "rule.bidi-controls.unclosed": "محرف التحكم {control} غير مغلق: لا ينتهي، لذا قد يُعاد ترتيب النص بعده.",
@@ -290,8 +300,12 @@
           message: t(lang, "rule.rtl-block-ltr"),
           suggestion: t(lang, "rule.rtl-block-ltr.suggestion")
         };
-      case "unisolated-token":
       case "flipped-range":
+        return {
+          message: t(lang, "rule.flipped-range", { token: token }),
+          suggestion: t(lang, "rule.flipped-range.suggestion", { token: token })
+        };
+      case "unisolated-token":
       case "flipped-number":
         return {
           message: t(lang, "rule." + f.rule, { token: token }),

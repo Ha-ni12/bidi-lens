@@ -17,7 +17,7 @@
     "page-direction": { severity: "error", label: "Page direction" },
     "rtl-block-ltr": { severity: "warning", label: "RTL block in LTR context" },
     "unisolated-token": { severity: "warning", label: "Unisolated LTR token" },
-    "flipped-range": { severity: "warning", label: "Numeric range can flip" },
+    "flipped-range": { severity: "warning", label: "Range follows paragraph direction" },
     "flipped-number": { severity: "warning", label: "Number sequence can flip" },
     "bidi-controls": { severity: "error", label: "Unbalanced bidi controls" },
     "bidi-override": { severity: "warning", label: "Bidi override control" },
@@ -127,8 +127,8 @@
             "flipped-range",
             t.start,
             t.value.length,
-            "The range \u201c" + t.value + "\u201d can display reversed in RTL text (the dash is neutral, so the numbers order right to left).",
-            "Wrap it in <bdi dir=\"ltr\">" + t.value + "</bdi>, or put U+2066 before it and U+2069 after it.",
+            "The range \u201c" + t.value + "\u201d uses a neutral dash, so it follows the paragraph direction and reads right-to-left in RTL text.",
+            "If you want left-to-right order, wrap it in <bdi dir=\"ltr\">" + t.value + "</bdi>, or put U+2066 before it and U+2069 after it; otherwise leave it to follow the paragraph.",
             t.value
           ));
         } else if (t.type === "email" || t.type === "url" || t.type === "domain") {

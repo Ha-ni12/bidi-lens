@@ -115,11 +115,16 @@ test("UI and CLI strings exist in both languages", () => {
     "sev.error", "sev.warning", "langSwitch", "err.offLimits", "err.noTab", "err.clipboard",
     "cli.fixLabel", "cli.atLabel", "cli.headingFixesApplied", "cli.headingFixesAvailable",
     "cli.headingFindings", "cli.clean", "cli.cleanFixed", "cli.cleanAvailable",
-    "cli.scanned", "cli.inFiles", "cli.extraFixed", "cli.extraAvailable"
+    "cli.scanned", "cli.inFiles", "cli.extraFixed", "cli.extraAvailable",
+    "vscode.fixAll", "vscode.fixed", "vscode.noFixes", "vscode.configError"
   ];
+  const params = {
+    n: 1, fixed: "1 issue", remaining: "1 finding", files: "1 file",
+    file: "bidi-lens.config.json", message: "bad JSON"
+  };
   for (const key of keys) {
-    const en = i18n.t("en", key, { n: 1, fixed: "1 issue", remaining: "1 finding", files: "1 file" });
-    const ar = i18n.t("ar", key, { n: 1, fixed: "1 issue", remaining: "1 finding", files: "ملف واحد" });
+    const en = i18n.t("en", key, params);
+    const ar = i18n.t("ar", key, { ...params, files: "ملف واحد" });
     assert.notEqual(en, key, `en ${key}`);
     assert.notEqual(ar, key, `ar ${key}`);
     assert.match(ar, AR, `ar ${key} is Arabic`);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bidi Lens — find and fix bidi bugs in RTL text</title>
-  <meta name="description" content="Bidi Lens is a zero-dependency bidi linter and safe autofixer for Arabic, Persian, Urdu and other RTL text. Browser extension + CLI: find unisolated emails and URLs, phone numbers that lose their shape, unbalanced controls, and fix them safely.">
+  <meta name="description" content="Bidi Lens is a zero-dependency bidi linter and safe autofixer for Arabic, Persian, Urdu and other RTL text. Browser extension, VS Code extension + CLI: find unisolated emails and URLs, phone numbers that lose their shape, unbalanced controls, and fix them safely.">
   <meta name="theme-color" content="#08090a">
   <link rel="canonical" href="https://ha-ni12.github.io/bidi-lens/">
   <link rel="alternate" hreflang="en" href="https://ha-ni12.github.io/bidi-lens/">
@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="styles.css">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Bidi Lens — find and fix bidi bugs in RTL text">
-  <meta property="og:description" content="A zero-dependency linter and safe autofixer for bidirectional text. Browser extension + CLI.">
+  <meta property="og:description" content="A zero-dependency linter and safe autofixer for bidirectional text. Browser extension, VS Code extension + CLI.">
   <meta property="og:url" content="https://ha-ni12.github.io/bidi-lens/">
   <meta property="og:image" content="https://ha-ni12.github.io/bidi-lens/assets/popup-findings-en.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -58,7 +58,7 @@
             that inherit the wrong direction — then fixes them in the live page or in your source files.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#install">Install the extension</a>
+            <a class="btn btn-primary" href="#install">Install Bidi Lens</a>
             <a class="btn" href="#install">Try the CLI</a>
             <a class="btn btn-ghost" href="https://github.com/Ha-ni12/bidi-lens">View source</a>
           </div>
@@ -198,8 +198,9 @@
           <p class="kicker">How it works</p>
           <h2>Scan the page. Fix what is safe. Verify what changed.</h2>
           <p class="section-lead">
-            One shared rule engine powers both front ends: a Manifest V3 browser extension that reads the
-            live DOM, and a Node CLI that scans HTML and CSS files. No runtime dependencies, no build step.
+            One shared rule engine powers all three front ends: a Manifest V3 browser extension that reads
+            the live DOM, a Node CLI that scans HTML and CSS files, and a VS Code extension that reports
+            findings in the Problems panel. No runtime dependencies, no build step.
           </p>
         </div>
 
@@ -207,7 +208,7 @@
           <article class="step">
             <span class="step-num" aria-hidden="true">01</span>
             <h3>Scan the rendered page</h3>
-            <p>The extension injects the shared core into the active tab, reads computed direction and
+            <p>The browser extension injects the shared core into the active tab, reads computed direction and
               visibility, resolves <code>dir="auto"</code>, and reports only what actually renders — not
               hidden nodes, scripts or styles.</p>
           </article>
@@ -223,8 +224,8 @@
             <h3>Fix safely</h3>
             <p>Fix page wraps tokens with U+2066/U+2069, adds <code>dir="rtl"</code> where it is missing,
               sets inline <code>text-align: start</code>, closes unclosed controls and removes stray
-              closers. Overrides and an explicit <code>dir="ltr"</code> on <code>&lt;html&gt;</code> stay
-              for a human. Passes repeat until stable.</p>
+              closers. Neutral-dash ranges, overrides and an explicit <code>dir="ltr"</code> on
+              <code>&lt;html&gt;</code> stay for a human. Passes repeat until stable.</p>
           </article>
           <article class="step">
             <span class="step-num" aria-hidden="true">04</span>
@@ -243,10 +244,11 @@
           </article>
           <article class="step">
             <span class="step-num" aria-hidden="true">06</span>
-            <h3>Take the same engine to CI</h3>
+            <h3>Take the same engine to your editor and CI</h3>
             <p>The CLI scans HTML and CSS files with the same rules, previews fixes with
               <code>--fix-dry-run</code>, rewrites with <code>--fix</code>, emits JSON, sets exit codes,
-              and prints in English or Arabic.</p>
+              and prints in English or Arabic. The VS Code extension brings diagnostics, Quick Fixes,
+              Fix all and optional fix on save to open HTML and CSS files.</p>
           </article>
         </div>
 
@@ -320,7 +322,7 @@
                 <td><span class="sev sev-warning">warning</span></td>
                 <td>CLI + DOM</td>
                 <td><code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code>: digits split by a neutral dash, so the range follows paragraph direction</td>
-                <td>Wraps in an isolate to pin it left-to-right (use when LTR is the intended convention)</td>
+                <td>No: reported only. Isolate it manually if you want LTR order</td>
               </tr>
               <tr>
                 <td><code>flipped-number</code></td>
@@ -353,14 +355,14 @@
               <tr>
                 <td><code>physical-css</code></td>
                 <td><span class="sev sev-warning">warning</span></td>
-                <td>CLI (CSS)</td>
+                <td>CLI + VS Code</td>
                 <td>Physical <code>left</code>/<code>right</code> properties in an explicit RTL scope</td>
-                <td>Logical equivalent, e.g. <code>margin-inline-end</code></td>
+                <td>Logical equivalent, e.g. <code>margin-inline-end</code> (CLI <code>--fix</code>, VS Code)</td>
               </tr>
               <tr>
                 <td><code>rtl-text-align</code></td>
                 <td><span class="sev sev-warning">warning</span></td>
-                <td>DOM only</td>
+                <td>Browser extension</td>
                 <td>Computed <code>text-align: left</code> on an RTL-majority block</td>
                 <td>Inline <code>text-align: start</code></td>
               </tr>
@@ -368,10 +370,11 @@
           </table>
         </div>
         <p class="table-note">
-          <code>rtl-text-align</code> needs computed style, so it exists only in the extension.
-          <code>physical-css</code> reads stylesheets, so it exists only in the CLI. Everything else is
-          shared between both front ends. <code>flipped-range</code> is a direction convention rather than
-          an unconditional bug: leave the range alone for RTL flow, or isolate it for LTR.
+          <code>rtl-text-align</code> needs computed style, so it exists only in the browser extension.
+          <code>physical-css</code> reads stylesheets, so it is available in the CLI and the VS Code
+          extension. Everything else is shared across all three front ends. <code>flipped-range</code> is
+          a direction convention rather than an unconditional bug: leave the range alone for RTL flow, or
+          isolate it for LTR. It is reported only and never auto-fixed.
         </p>
       </div>
     </section>
@@ -394,7 +397,7 @@
             <h3>Built for flipping, not diagnosing</h3>
             <p>Tools like <a href="https://github.com/ekrako/bidi">BiDi</a> set a page or element to RTL and
               remember the choice per site. That is useful when a whole site is RTL. They do not report
-              bidi findings, isolate tokens, detect flipped ranges or controls, compare before and after,
+              bidi findings, isolate tokens, flag range direction or controls, compare before and after,
               or ship a CLI.</p>
           </article>
           <article class="card">
@@ -403,14 +406,14 @@
             <p><a href="https://www.npmjs.com/package/rtl-lint">rtl-lint</a> and
               <a href="https://www.npmjs.com/package/bidi-guard">bidi-guard</a> catch physical properties
               in RTL scopes, icon mirroring and JSX structure. They do not read the rendered text, so a
-              flipped <code>1–9</code> or an unisolated email stays invisible.</p>
+              neutral-dash range or an unisolated email stays invisible.</p>
           </article>
           <article class="card">
             <span class="tag tag-green">Bidi Lens</span>
             <h3>Built for the text layer</h3>
             <p>Ten rules over the live DOM and source files, safe autofixes with a Before / After diff,
-              per-site Auto-fix and Force RTL, an English/Arabic interface, and a zero-dependency CLI for
-              CI. It complements layout linters instead of duplicating them.</p>
+              per-site Auto-fix and Force RTL, an English/Arabic interface, a zero-dependency CLI for CI,
+              and a VS Code extension. It complements layout linters instead of duplicating them.</p>
           </article>
         </div>
 
@@ -453,7 +456,7 @@
                 <td>Physical CSS in RTL scopes</td>
                 <td><span class="no">No</span></td>
                 <td><span class="yes">Yes</span></td>
-                <td class="ours"><span class="yes">Yes</span> — CLI</td>
+                <td class="ours"><span class="yes">Yes</span> — CLI and VS Code</td>
               </tr>
               <tr>
                 <td>CLI + JSON + CI exit codes</td>
@@ -465,7 +468,7 @@
                 <td>Arabic interface and Arabic output</td>
                 <td><span class="no">Not its focus</span></td>
                 <td><span class="no">Not its focus</span></td>
-                <td class="ours"><span class="yes">Yes</span> — popup and CLI, RTL layout</td>
+                <td class="ours"><span class="yes">Yes</span> — popup, CLI and VS Code, RTL layout</td>
               </tr>
               <tr>
                 <td>No host access at install</td>
@@ -493,10 +496,10 @@
       <div class="wrap">
         <div class="section-head">
           <p class="kicker">Get started</p>
-          <h2>Install the extension, or run the CLI in CI.</h2>
+          <h2>Install for VS Code or the browser, or run the CLI in CI.</h2>
           <p class="section-lead">
             Version 0.1.0 is available from the GitHub repository and its release assets. Nothing is
-            published to the Chrome Web Store or npm yet.
+            published to the Chrome Web Store, the VS Code Marketplace or npm yet.
           </p>
         </div>
 
@@ -514,6 +517,23 @@
             </ol>
             <div class="install-actions">
               <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-extension-0.1.0.zip">Download .zip</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
+            </div>
+          </article>
+
+          <article class="install-card">
+            <h3>
+              <span aria-hidden="true" style="font-family: var(--mono); color: var(--accent-hi);">&lt;/&gt;</span>
+              VS Code extension
+            </h3>
+            <p>VS Code 1.85+. Diagnostics in the Problems panel for open HTML and CSS files, Quick Fixes, Fix all, and optional fix on save.</p>
+            <ol>
+              <li>Download <code>bidi-lens-0.1.0.vsix</code> from the release.</li>
+              <li>Run <code>code --install-extension bidi-lens-0.1.0.vsix</code>, or in VS Code choose <strong>Extensions → … → Install from VSIX…</strong>.</li>
+              <li>Open an HTML or CSS file. Use the lightbulb for Quick Fixes, or run <strong>Bidi Lens: Fix all safe issues in this file</strong>. For fix on save, set <code>editor.codeActionsOnSave</code> to <code>source.fixAll.bidiLens</code>.</li>
+            </ol>
+            <div class="install-actions">
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-0.1.0.vsix">Download .vsix</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
             </div>
           </article>
@@ -544,7 +564,8 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
           <span>
             <strong>Local only.</strong> No analytics, no network requests, nothing granted at install.
             Site access is requested only for the modes you choose, and the only stored data is your own
-            settings. <a href="privacy.html">Read the privacy policy</a>.
+            settings. The VS Code extension runs locally too and only reads your workspace config.
+            <a href="privacy.html">Read the privacy policy</a>.
           </span>
         </div>
       </div>
@@ -569,19 +590,23 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
           </details>
           <details>
             <summary>Is Force RTL the same as Auto-fix?</summary>
-            <p>No. Force RTL is a blunt direction switch: it sets inline <code>direction: rtl !important</code> on <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code> through the CSSOM, without rewriting any text. Elements with their own explicit <code>dir</code> keep it. It does not fix token-level bugs such as flipped ranges or unisolated emails; use Auto-fix or Fix page for those.</p>
+            <p>No. Force RTL is a blunt direction switch: it sets inline <code>direction: rtl !important</code> on <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code> through the CSSOM, without rewriting any text. Elements with their own explicit <code>dir</code> keep it. It does not fix token-level issues such as neutral-dash ranges or unisolated emails; use Auto-fix or Fix page for those.</p>
           </details>
           <details>
-            <summary>Does it work inside iframes and shadow DOM?</summary>
+            <summary>Does the browser extension work inside iframes and shadow DOM?</summary>
             <p>Auto-fix, Force RTL and the mutation observer run in the top frame only; text inside iframes and shadow DOM is not scanned by the content script. The popup scans the main document of the active tab.</p>
           </details>
           <details>
-            <summary>What does the extension store?</summary>
+            <summary>What does the browser extension store?</summary>
             <p>Only your own settings: the popup language in <code>localStorage</code>, and the per-site modes plus the Auto-fix by default flag in <code>chrome.storage.sync</code>. No page content, no URLs, no findings. The only thing that leaves the browser is what you explicitly copy with Copy JSON.</p>
           </details>
           <details>
+            <summary>Is there a VS Code extension?</summary>
+            <p>Yes. It reports findings in the Problems panel for open HTML and CSS files using the same static rules as the CLI, offers Quick Fixes and <strong>Fix all</strong>, can fix on save through <code>source.fixAll.bidiLens</code>, reads <code>bidi-lens.config.json</code>, and speaks English and Arabic. It does not parse JSX, Vue or Svelte and cannot see computed styles, so <code>rtl-text-align</code> stays in the browser extension. Install the <code>.vsix</code> from the release or build it with <code>npm run pack:vscode</code>.</p>
+          </details>
+          <details>
             <summary>Why zero dependencies?</summary>
-            <p>The rule engine is plain classic scripts attached to one shared namespace, so the same files run in Node and inside the extension's content scripts without a bundler. The CLI needs Node 20+; the extension needs Chromium 105+. There is no build step and no runtime dependency to audit.</p>
+            <p>The rule engine is plain classic scripts attached to one shared namespace, so the same files run in Node, inside the browser extension's content scripts, and in the VS Code extension without a bundler. The CLI needs Node 20+, the browser extension needs Chromium 105+, and the VS Code extension needs VS Code 1.85+. There is no build step and no runtime dependency to audit.</p>
           </details>
         </div>
       </div>
