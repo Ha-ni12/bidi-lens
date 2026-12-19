@@ -58,7 +58,14 @@ The rules are deliberately narrow so that a clean report means something:
 
 ## CLI
 
-Not published to npm yet. Run from a checkout, or install it globally with `npm link`.
+Once published:
+
+```sh
+npm install -g bidi-lens     # global CLI
+npx bidi-lens .              # or run without installing
+```
+
+From a checkout, run `node bin/bidi-lens.js [paths...] [options]` (or `npm link` to get the `bidi-lens` binary).
 
 ```sh
 node bin/bidi-lens.js [paths...] [options]
@@ -230,6 +237,18 @@ Server-rendered source and the rendered DOM disagree more often than they should
 - **The CSS rule is intentionally narrow.** Only explicitly RTL-scoped selectors are checked. Common at-rules (`@media`, `@supports`, `@layer`, ...) are traversed; `@keyframes` is skipped, and rules nested inside a selector are not resolved against their parent selector.
 - **Heuristic token detection.** Bare domains require a known TLD list. Email, URL, international phone and digit-group patterns are intentionally conservative, but unusual copy can still slip through or be flagged. Use config to silence a rule that does not suit your content.
 
+## Packaging & release
+
+```sh
+npm run pack:extension   # validate extension/ and build release/bidi-lens-extension-<version>.zip
+npm run release          # extension zip + npm tarball (release/bidi-lens-<version>.tgz)
+```
+
+- The extension zip is the Chrome Web Store upload (or unzip / Load unpacked for a local install). It contains only runtime files; the icon SVG sources are left out.
+- The packager fails if the manifest version differs from `package.json`, the manifest description exceeds 132 characters, or the manifest / popup references a missing file.
+- Store listing copy and permission justifications live in `STORE_LISTING.md`; the privacy policy is `PRIVACY.md`; history is in `CHANGELOG.md`.
+- Nothing is published automatically: `npm publish` and the Chrome Web Store upload are manual steps. `release/` is git-ignored.
+
 ## Development
 
 ```sh
@@ -265,6 +284,8 @@ extension/icons/        icon sources (icon.svg, icon-small.svg) and PNG exports
 extension/manifest.json MV3 manifest
 tests/                  node:test suites and fixtures
 scripts/e2e-browser.mjs browser end-to-end check
+scripts/pack-extension.mjs  validates extension/ and builds the release zip (zero deps)
+release/                generated artifacts (git-ignored)
 ```
 
 The rule engine is plain classic scripts attached to `globalThis.BidiLens`, so the same files are injected into pages by the extension and imported by Node without a bundler.

@@ -16,7 +16,9 @@
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
     "e2e": "node scripts/e2e-browser.mjs",
-    "self": "node bin/bidi-lens.js extension --no-color"
+    "self": "node bin/bidi-lens.js extension --no-color",
+    "pack:extension": "node scripts/pack-extension.mjs",
+    "release": "node scripts/pack-extension.mjs && npm pack --pack-destination release"
   },
   "engines": {
     "node": ">=20"
