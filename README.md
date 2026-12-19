@@ -112,15 +112,18 @@ tests/fixtures/rtl-tokens.html  6 fixes applied
 ✔ 6 issues fixed. No bidi issues found in 1 file.
 ```
 
-Before and after for one line:
+Before and after for one line (the paragraph inherits `dir="rtl"` from an Arabic page; on an LTR page the fixer first adds `dir="rtl"` to the `<p>`):
 
 ```html
-<!-- before -->
+<!-- page is <html lang="ar" dir="rtl"> -->
+<!-- before: renders as "9–1" -->
 <p>المدة 1–9 دقائق. راسلنا على user@example.com</p>
 
-<!-- after -->
+<!-- after: renders as "1–9" -->
 <p>المدة <bdi dir="ltr">1–9</bdi> دقائق. راسلنا على <bdi dir="ltr">user@example.com</bdi></p>
 ```
+
+The range wrapper is what fixes the visible flip (`<bdi>` isolates, unlike a plain `<span dir="ltr">`, and `dir="ltr"` overrides `bdi`'s default `auto` because `1–9` has no strong character). The email wrapper is defensive: `user@example.com` already renders left-to-right in this sentence, but addresses that start or end with digits (or sit against punctuation and line breaks) can reorder without isolation, so the fixer wraps the whole class consistently.
 
 Rules disabled in config (`"off"`) are not applied, and rules with a severity override keep that severity in the remaining report. `--fix-dry-run` prints the same list as `would fix` and never writes. Review the diff like any other codemod before committing.
 
