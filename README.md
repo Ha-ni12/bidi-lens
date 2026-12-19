@@ -6,7 +6,7 @@ Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whethe
 
 It ships as two front ends over one shared rule engine:
 
-- **CLI**: scans HTML and CSS files, prints code frames, emits JSON, sets CI exit codes.
+- **CLI**: scans HTML and CSS files, **fixes what it finds** with `--fix` (or previews with `--fix-dry-run`), prints code frames, emits JSON, sets CI exit codes.
 - **Browser extension (Manifest V3)**: scans the live rendered DOM of the tab you are on, highlights findings in place, copies a JSON report.
 
 No runtime dependencies. No build step. Node 20+ for the CLI; Chromium 105+ for the extension.
@@ -25,18 +25,18 @@ tests/fixtures/rtl-tokens.html  6 findings
 
 ## Rules
 
-| Rule | Severity | Where | What it catches | Fix |
-|---|---|---|---|---|
-| `page-direction` | error | CLI + DOM | `<html lang="ar">` (or `he`, `fa`, `ur`, ...) without `dir="rtl"` or `dir="auto"` | `dir="rtl"` on `<html>` |
-| `rtl-block-ltr` | warning | CLI + DOM | A prose block that is majority RTL but inherits LTR | `dir="rtl"`, or `dir="auto"` for user content |
-| `unisolated-token` | warning | CLI + DOM | Email, URL or bare domain inside RTL text with no isolate | `<bdi dir="ltr">` or LRI/PDI |
-| `flipped-range` | warning | CLI + DOM | `1–9`, `10 — 20`, `3 - 5`, `1…9`: digits split by a neutral | `<bdi dir="ltr">1–9</bdi>` or LRI/PDI |
-| `flipped-number` | warning | CLI + DOM | `+90 555 123 4567` (leading `+`), space-separated digit groups | `<bdi dir="ltr">` or LRI/PDI |
-| `bidi-controls` | error | CLI + DOM | Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF | Close or remove the control |
-| `bidi-override` | warning | CLI + DOM | LRO/RLO in text (the Trojan Source class of visual reordering) | Remove it; use `<bdi>` or `dir` |
-| `invalid-dir` | warning | CLI + DOM | `dir="sideways"`, `dir=""` | `ltr`, `rtl` or `auto` |
-| `physical-css` | warning | CLI (CSS) | Physical `left`/`right` properties in an explicit RTL scope (`[dir="rtl"]`, `:dir(rtl)`, `[lang="ar"]`, ...) | Logical equivalents, e.g. `margin-inline-end` |
-| `rtl-text-align` | warning | DOM only | Computed `text-align: left` on an RTL-majority block | `text-align: start` |
+| Rule | Severity | Where | What it catches | Fix | Auto-fixed by `--fix` |
+|---|---|---|---|---|---|
+| `page-direction` | error | CLI + DOM | `<html lang="ar">` (or `he`, `fa`, `ur`, ...) without `dir="rtl"` or `dir="auto"` | `dir="rtl"` on `<html>` | Yes, when `dir` is missing (an explicit `dir="ltr"` is left alone) |
+| `rtl-block-ltr` | warning | CLI + DOM | A prose block that is majority RTL but inherits LTR | `dir="rtl"`, or `dir="auto"` for user content | Yes, adds `dir="rtl"` |
+| `unisolated-token` | warning | CLI + DOM | Email, URL or bare domain inside RTL text with no isolate | `<bdi dir="ltr">` or LRI/PDI | Yes |
+| `flipped-range` | warning | CLI + DOM | `1–9`, `10 — 20`, `3 - 5`, `1…9`: digits split by a neutral | `<bdi dir="ltr">1–9</bdi>` or LRI/PDI | Yes |
+| `flipped-number` | warning | CLI + DOM | `+90 555 123 4567` (leading `+`), space-separated digit groups | `<bdi dir="ltr">` or LRI/PDI | Yes |
+| `bidi-controls` | error | CLI + DOM | Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF | Close or remove the control | Yes (closes unclosed controls at the end of the text, removes stray closers) |
+| `bidi-override` | warning | CLI + DOM | LRO/RLO in text (the Trojan Source class of visual reordering) | Remove it; use `<bdi>` or `dir` | No, manual review |
+| `invalid-dir` | warning | CLI + DOM | `dir="sideways"`, `dir=""` | `ltr`, `rtl` or `auto` | Yes, removes the attribute (browsers ignore it anyway) |
+| `physical-css` | warning | CLI (CSS) | Physical `left`/`right` properties in an explicit RTL scope (`[dir="rtl"]`, `:dir(rtl)`, `[lang="ar"]`, ...) | Logical equivalents, e.g. `margin-inline-end` | Yes |
+| `rtl-text-align` | warning | DOM only | Computed `text-align: left` on an RTL-majority block | `text-align: start` | No (computed style; not visible in static source) |
 
 `rtl-text-align` needs computed style, so it only exists in the extension. Everything else is shared between both front ends.
 
@@ -66,6 +66,8 @@ Paths can be files or directories. Directories are walked recursively for `.html
 
 | Option | Effect |
 |---|---|
+| `--fix` | Rewrite files in place with every safe fix, then re-scan and report what is left |
+| `--fix-dry-run` | Show the fixes that `--fix` would apply, without writing anything |
 | `--json` | Machine-readable report (see below) |
 | `--quiet` | List only errors; counts still include warnings |
 | `--max-warnings <n>` | Exit 1 when warnings exceed `n` (`-1` disables) |
@@ -74,7 +76,53 @@ Paths can be files or directories. Directories are walked recursively for `.html
 | `--no-color` / `--color` | Force plain output or force ANSI colors (also honors `NO_COLOR` and TTY detection) |
 | `-h`, `--help` / `-v`, `--version` | Help / version |
 
-Exit codes: `0` clean (or within the warning budget), `1` lint failure, `2` usage, config or I/O error.
+Exit codes are based on the findings that **remain** after fixing: `0` clean (or within the warning budget), `1` lint failure, `2` usage, config or I/O error.
+
+### Autofix
+
+`--fix` repairs the source instead of only describing the problem:
+
+```sh
+bidi-lens ar/ --fix              # rewrite files
+bidi-lens ar/ --fix-dry-run      # preview: "would fix ..."
+bidi-lens ar/ --fix --max-warnings 0   # fix, then fail if warnings remain
+```
+
+What each fix does:
+
+- **Tokens and ranges in text** are wrapped in `<bdi dir="ltr">…</bdi>`.
+- **Tokens and ranges inside attribute values** (`placeholder`, `title`, `alt`) cannot hold tags, so they are wrapped with U+2066 / U+2069 (LRI / PDI).
+- **Unclosed controls** get their matching closer appended at the end of the text node (or attribute value); **stray closers** (PDI/PDF without an opener) are removed. Overrides (RLO/LRO) are never silently rewritten: a balanced override stays as a manual warning.
+- **`page-direction`** gets `dir="rtl"` on `<html>` when `dir` is missing. An explicit `dir="ltr"` on an Arabic page is left for a human, because a bilingual page can be deliberate.
+- **`rtl-block-ltr`** gets `dir="rtl"` on the block.
+- **`invalid-dir`** removes the attribute; browsers ignore invalid `dir` values, so nothing visual changes.
+- **`physical-css`** replaces the property or value with its logical equivalent (`margin-left` → `margin-inline-end`, `text-align: left` → `text-align: end`, `float: right` → `float: inline-start`, `left` → `inset-inline-end`, ...).
+
+Fixes run in passes until nothing fixable remains (at most 5), because one fix can uncover the next: adding `dir="rtl"` to a block reveals the unisolated tokens inside it, and removing an invalid `dir` can turn a div into an RTL block that needs a direction. Files are only written when their content actually changes, and fixing an already-fixed file is a no-op.
+
+```text
+tests/fixtures/rtl-tokens.html  6 fixes applied
+  fixed      flipped-range  wrap 1–9 in <bdi dir="ltr">
+  fixed      flipped-range  wrap 10–20 in <bdi dir="ltr">
+  fixed      unisolated-token  wrap user@example.com in <bdi dir="ltr">
+  fixed      flipped-number  wrap +90 555 123 4567 in <bdi dir="ltr">
+  fixed      unisolated-token  wrap https://onyxyem.com/pricing in <bdi dir="ltr">
+  fixed      unisolated-token  wrap onyxyem.com in <bdi dir="ltr">
+
+✔ 6 issues fixed. No bidi issues found in 1 file.
+```
+
+Before and after for one line:
+
+```html
+<!-- before -->
+<p>المدة 1–9 دقائق. راسلنا على user@example.com</p>
+
+<!-- after -->
+<p>المدة <bdi dir="ltr">1–9</bdi> دقائق. راسلنا على <bdi dir="ltr">user@example.com</bdi></p>
+```
+
+Rules disabled in config (`"off"`) are not applied, and rules with a severity override keep that severity in the remaining report. `--fix-dry-run` prints the same list as `would fix` and never writes. Review the diff like any other codemod before committing.
 
 ### Configuration
 
@@ -99,10 +147,11 @@ Rule values: `"off"`, `"warning"`, `"error"` (also `"warn"` and the numeric ESLi
 {
   "tool": "bidi-lens",
   "version": "0.1.0",
-  "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6 },
+  "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6, "fixed": 0 },
   "results": [
     {
       "file": "tests/fixtures/rtl-tokens.html",
+      "fixes": [],
       "findings": [
         {
           "rule": "flipped-range",
@@ -119,7 +168,7 @@ Rule values: `"off"`, `"warning"`, `"error"` (also `"warn"` and the numeric ESLi
 }
 ```
 
-CSS findings add a `selector` field naming the RTL-scoped selector.
+CSS findings add a `selector` field naming the RTL-scoped selector. Control findings add `control` and `controlKind` (`unclosed`, `unmatched-close`, `override`). With `--fix` or `--fix-dry-run`, `summary.fixed` counts applied (or available) fixes and each result has a `fixes` array of `{ rule, description }`; `findings` then holds what remains.
 
 ## Browser extension
 
@@ -150,12 +199,11 @@ Server-rendered source and the rendered DOM disagree more often than they should
 
 ## Limitations
 
-- **The HTML parser is tolerant, not spec-complete.** It handles comments, raw-text elements (`script`, `style`, `textarea`, ...), void elements, implicit closing of `p`/`li`/table cells, and named/numeric entities. Malformed nesting may shift a reported line or miss a construct. The DOM mode is the accurate mode.
-- **Entity offsets are approximate.** Positions are mapped from decoded text back to the source offset, so a token on a line full of entities can report a slightly shifted column. Line numbers remain correct.
 - **`dir` is only read from markup.** CSS `direction` / `unicode-bidi` that changes a block's direction without a `dir` attribute is visible only to the extension.
+- **The HTML parser is tolerant, not spec-complete.** It handles comments, raw-text elements (`script`, `style`, `textarea`, ...), void elements, implicit closing of `p`/`li`/table cells, and named/numeric entities. Malformed nesting may shift a reported line or miss a construct. The DOM mode is the accurate mode.
+- **Autofix is mechanical and scoped.** `--fix` repairs the rules listed in the table and nothing else. Overrides, an explicit `dir="ltr"` on `<html>`, computed `text-align`, and anything generated by JavaScript are left for a human. Review the diff like any codemod before committing.
 - **No JSX/TSX/Vue/Svelte/MDX parsing.** HTML and CSS files only. Rendered component libraries are covered by the extension.
 - **The CSS rule is intentionally narrow.** Only explicitly RTL-scoped selectors are checked. Common at-rules (`@media`, `@supports`, `@layer`, ...) are traversed; `@keyframes` is skipped, and rules nested inside a selector are not resolved against their parent selector.
-- **No autofix.** Suggestions are printed; the edit is yours.
 - **Heuristic token detection.** Bare domains require a known TLD list. Email, URL, international phone and digit-group patterns are intentionally conservative, but unusual copy can still slip through or be flagged. Use config to silence a rule that does not suit your content.
 
 ## Development
@@ -174,9 +222,10 @@ Zero runtime dependencies; `node:test` is the only test framework.
 bin/bidi-lens.js        CLI entry point
 src/cli.js              argument parsing, discovery, config, exit codes
 src/core/browser.js     loads the shared classic scripts for Node
-src/core/html.js        tolerant HTML tokenizer/tree, direction resolution, source mapping
-src/core/css.js         RTL-scoped CSS physical-property scanner
-src/format/pretty.js    terminal output with code frames
+src/core/html.js        tolerant HTML tokenizer/tree, direction resolution, raw offsets, HTML fixes
+src/core/css.js         RTL-scoped CSS physical-property scanner and fixes
+src/core/fix.js         edit application, multi-pass fixing, rule config filtering
+src/format/pretty.js    terminal output with code frames and fix lists
 src/format/json.js      JSON report
 extension/core/*.js     shared rule engine (classic scripts, no build step)
   chars.js              script detection, direction helpers, control names

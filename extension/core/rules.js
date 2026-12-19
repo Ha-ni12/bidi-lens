@@ -26,9 +26,9 @@
     "rtl-text-align": { severity: "warning", label: "Left-aligned RTL text" }
   };
 
-  function make(rule, index, length, message, suggestion, tokenValue) {
+  function make(rule, index, length, message, suggestion, tokenValue, extra) {
     var meta = RULE_META[rule] || { severity: "warning", label: rule };
-    return {
+    var finding = {
       rule: rule,
       severity: meta.severity,
       message: message,
@@ -37,6 +37,10 @@
       length: length,
       token: tokenValue || null
     };
+    if (extra) {
+      for (var key in extra) finding[key] = extra[key];
+    }
+    return finding;
   }
 
   function closeFor(control) {
@@ -61,7 +65,9 @@
           issue.index,
           1,
           "A " + issue.control + " override can visually reorder text without changing the characters.",
-          "Remove the override unless it is required. Use <bdi> or dir=\"rtl\" / dir=\"ltr\" instead."
+          "Remove the override unless it is required. Use <bdi> or dir=\"rtl\" / dir=\"ltr\" instead.",
+          null,
+          { control: issue.control, controlKind: "override" }
         ));
       } else if (issue.kind === "unclosed") {
         out.push(make(
@@ -69,7 +75,9 @@
           issue.index,
           1,
           "Unclosed " + issue.control + ": the control never ends, so text after it can be reordered.",
-          "Close it with " + closeFor(issue.control) + "."
+          "Close it with " + closeFor(issue.control) + ".",
+          null,
+          { control: issue.control, controlKind: "unclosed" }
         ));
       } else {
         out.push(make(
@@ -77,7 +85,9 @@
           issue.index,
           1,
           issue.control + " without a matching opening control.",
-          "Remove it, or add the matching opener before the intended span."
+          "Remove it, or add the matching opener before the intended span.",
+          null,
+          { control: issue.control, controlKind: "unmatched-close" }
         ));
       }
     }

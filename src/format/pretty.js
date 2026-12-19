@@ -15,27 +15,48 @@ function severityPaint(color, severity, text) {
   return paint(color, "33", text);
 }
 
+function plural(count, singular, pluralForm) {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
 export function formatPretty(results, options = {}) {
   const color = options.color !== false;
   const quiet = !!options.quiet;
+  const dryRun = !!options.dryRun;
   const version = options.version || "";
   const lines = [];
   let errors = 0;
   let warnings = 0;
+  let fixed = 0;
   let filesWithFindings = 0;
 
   for (const result of results) {
     const visible = result.findings.filter((f) => !quiet || f.severity === "error");
+    const fixes = result.fixes || [];
     errors += result.findings.filter((f) => f.severity === "error").length;
     warnings += result.findings.filter((f) => f.severity === "warning").length;
-    if (!visible.length) continue;
-    filesWithFindings++;
+    fixed += fixes.length;
+    if (visible.length) filesWithFindings++;
+    if (!visible.length && !fixes.length) continue;
 
     lines.push("");
+    const headingParts = [];
+    if (fixes.length) {
+      headingParts.push(`${plural(fixes.length, "fix", "fixes")} ${dryRun ? "available" : "applied"}`);
+    }
+    if (visible.length) headingParts.push(plural(visible.length, "finding", "findings"));
     lines.push(
       paint(color, "1", result.file) +
-      paint(color, "2", `  ${visible.length} finding${visible.length === 1 ? "" : "s"}`)
+      paint(color, "2", `  ${headingParts.join(", ")}`)
     );
+
+    for (const fix of fixes) {
+      const status = dryRun ? "would fix" : "fixed";
+      lines.push(
+        `  ${paint(color, "32", status.padEnd(9))}  ` +
+        `${paint(color, "36", fix.rule)}  ${fix.description}`
+      );
+    }
 
     for (const f of visible) {
       const where = `${String(f.line).padStart(4)}:${String(f.column).padEnd(4)}`;
@@ -70,15 +91,28 @@ export function formatPretty(results, options = {}) {
   const total = errors + warnings;
   lines.push("");
   if (total === 0) {
-    lines.push(paint(color, "32", `\u2714 No bidi issues found in ${results.length} file${results.length === 1 ? "" : "s"}.`));
+    if (fixed > 0) {
+      const what = dryRun
+        ? `${plural(fixed, "fix", "fixes")} available`
+        : `${plural(fixed, "issue", "issues")} fixed`;
+      lines.push(
+        paint(color, "32", `\u2714 ${what}.`) +
+        paint(color, "2", ` No bidi issues found in ${plural(results.length, "file", "files")}.`)
+      );
+    } else {
+      lines.push(paint(color, "32", `\u2714 No bidi issues found in ${plural(results.length, "file", "files")}.`));
+    }
   } else {
     const parts = [];
-    if (errors) parts.push(`${errors} error${errors === 1 ? "" : "s"}`);
-    if (warnings) parts.push(`${warnings} warning${warnings === 1 ? "" : "s"}`);
+    if (errors) parts.push(plural(errors, "error", "errors"));
+    if (warnings) parts.push(plural(warnings, "warning", "warnings"));
     const label = filesWithFindings === 1 ? "file" : "files";
+    const extra = fixed
+      ? `, ${fixed} ${dryRun ? "fixable" : "fixed"}`
+      : "";
     lines.push(
       paint(color, errors ? "31;1" : "33", `\u2716 ${parts.join(", ")}`) +
-      paint(color, "2", ` in ${filesWithFindings} ${label} (scanned ${results.length})`)
+      paint(color, "2", ` in ${filesWithFindings} ${label} (scanned ${results.length}${extra})`)
     );
   }
   if (version) lines.push(paint(color, "2", `bidi-lens ${version}`));

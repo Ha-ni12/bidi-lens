@@ -61,22 +61,56 @@ function isNameStart(ch) {
   return /[A-Za-z]/.test(ch);
 }
 
-function decodeEntities(text) {
-  return text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, function (match, body) {
+// Decodes character references and keeps a map from every decoded code unit
+// back to its raw offset. Findings and fixes use the raw offsets, so a token
+// next to entities like &ndash; still points at the exact source characters.
+function decodeEntitiesWithMap(raw) {
+  const map = [];
+  let out = "";
+  let last = 0;
+  const re = /&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g;
+  let match;
+
+  function appendRaw(text, rawStart) {
+    for (let k = 0; k < text.length; k++) map.push(rawStart + k);
+    out += text;
+  }
+
+  while ((match = re.exec(raw))) {
+    appendRaw(raw.slice(last, match.index), last);
+
+    const body = match[1];
+    let replacement = null;
     if (body[0] === "#") {
       const hex = body[1] === "x" || body[1] === "X";
       const code = parseInt(hex ? body.slice(2) : body.slice(1), hex ? 16 : 10);
-      if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return match;
-      try {
-        return String.fromCodePoint(code);
-      } catch {
-        return match;
+      if (Number.isFinite(code) && code >= 0 && code <= 0x10ffff) {
+        try {
+          replacement = String.fromCodePoint(code);
+        } catch {
+          replacement = null;
+        }
       }
+    } else if (Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, body)) {
+      replacement = NAMED_ENTITIES[body];
     }
-    return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, body)
-      ? NAMED_ENTITIES[body]
-      : match;
-  });
+
+    if (replacement === null) {
+      appendRaw(match[0], match.index);
+    } else {
+      for (let k = 0; k < replacement.length; k++) map.push(match.index);
+      out += replacement;
+    }
+    last = match.index + match[0].length;
+  }
+
+  appendRaw(raw.slice(last), last);
+  map.push(raw.length);
+  return { text: out, map };
+}
+
+function decodeEntities(text) {
+  return decodeEntitiesWithMap(text).text;
 }
 
 function computeLineStarts(source) {
@@ -436,10 +470,88 @@ function nearestBlock(node) {
   return null;
 }
 
-function toFinding(f, source, lineStarts, index, token) {
+function findTagEnd(source, start) {
+  let quote = null;
+  for (let i = start; i < source.length; i++) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === ">") {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function closeControlFor(control) {
+  return control === "LRE" || control === "RLE" || control === "LRO" || control === "RLO"
+    ? "\u202c"
+    : "\u2069";
+}
+
+function addDirFix(source, tagStart, tag) {
+  const end = findTagEnd(source, tagStart);
+  if (end === -1) return null;
+  const at = source[end - 1] === "/" ? end - 1 : end;
+  return {
+    start: at,
+    end: at,
+    replacement: " dir=\"rtl\"",
+    description: `add dir="rtl" to <${tag}>`
+  };
+}
+
+// A fix for a finding inside a text surface (text node or attribute value).
+// rawStart/rawEnd delimit the offending token or control in the source;
+// surfaceEnd is where an unclosed control should be closed.
+function surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, inAttribute) {
+  if (f.rule === "bidi-controls") {
+    if (f.controlKind === "unclosed") {
+      return {
+        start: surfaceEnd,
+        end: surfaceEnd,
+        replacement: closeControlFor(f.control),
+        description: `close ${f.control} at the end of the text`
+      };
+    }
+    if (f.controlKind === "unmatched-close") {
+      return {
+        start: rawStart,
+        end: rawEnd,
+        replacement: "",
+        description: `remove stray ${f.control}`
+      };
+    }
+    return null;
+  }
+
+  if (f.rule === "unisolated-token" || f.rule === "flipped-range" || f.rule === "flipped-number") {
+    const raw = source.slice(rawStart, rawEnd);
+    if (inAttribute) {
+      return {
+        start: rawStart,
+        end: rawEnd,
+        replacement: "\u2066" + raw + "\u2069",
+        description: `isolate ${raw} with U+2066/U+2069`
+      };
+    }
+    return {
+      start: rawStart,
+      end: rawEnd,
+      replacement: "<bdi dir=\"ltr\">" + raw + "</bdi>",
+      description: `wrap ${raw} in <bdi dir="ltr">`
+    };
+  }
+
+  return null;
+}
+
+function toFinding(f, source, lineStarts, index, extra) {
   const pos = positionAt(lineStarts, Math.max(0, Math.min(index, source.length)));
   const lineText = lineAt(source, lineStarts, pos.line);
-  return {
+  const finding = {
     rule: f.rule,
     severity: f.severity,
     message: f.message,
@@ -448,8 +560,16 @@ function toFinding(f, source, lineStarts, index, token) {
     column: pos.column,
     endColumn: pos.column + (f.length || 0),
     text: lineText,
-    token: token || f.token || null
+    token: (extra && extra.token) || f.token || null
   };
+  if (f.control) {
+    finding.control = f.control;
+    finding.controlKind = f.controlKind;
+  }
+  if (extra && extra.fix) {
+    Object.defineProperty(finding, "_fix", { value: extra.fix, enumerable: false });
+  }
+  return finding;
 }
 
 function lintHtml(source, options = {}) {
@@ -464,19 +584,23 @@ function lintHtml(source, options = {}) {
   let pageError = false;
   if (html) {
     const lang = attrValue(html, "lang");
-    const dir = String(attrValue(html, "dir") || "").toLowerCase();
+    const dirAttr = getAttr(html, "dir");
+    const dir = String(dirAttr ? dirAttr.value || "" : "").toLowerCase();
     if (lang && chars.isRTLScriptLang(lang) && dir !== "rtl" && dir !== "auto") {
       pageError = true;
       const detail = dir === "ltr"
         ? "dir=\"ltr\" is set on <html>."
         : "no dir is set on <html>.";
+      // Only the missing-dir case is fixed automatically. An explicit
+      // dir="ltr" on an Arabic page may be deliberate; leave it to a human.
+      const fix = dirAttr ? null : addDirFix(source, html.start, "html");
       findings.push(toFinding({
         rule: "page-direction",
         severity: "error",
         message: `The page language is "${lang}", but ${detail} The page renders left-to-right.`,
         suggestion: "Set dir=\"rtl\" on <html>.",
         length: 0
-      }, source, lineStarts, html.start));
+      }, source, lineStarts, html.start, { fix }));
     }
   }
 
@@ -500,6 +624,10 @@ function lintHtml(source, options = {}) {
       if (dirAttr) {
         const value = String(dirAttr.value || "").toLowerCase();
         if (value !== "ltr" && value !== "rtl" && value !== "auto") {
+          // Browsers ignore an invalid dir value, so removing the attribute
+          // changes nothing visually; it just makes the source honest.
+          let removeStart = dirAttr.start;
+          while (removeStart > node.start && /\s/.test(source[removeStart - 1])) removeStart--;
           findings.push(toFinding({
             rule: "invalid-dir",
             severity: "warning",
@@ -508,23 +636,38 @@ function lintHtml(source, options = {}) {
               : `dir="${dirAttr.value}" is not a valid direction.`,
             suggestion: "Use dir=\"ltr\", dir=\"rtl\", or dir=\"auto\".",
             length: 0
-          }, source, lineStarts, dirAttr.start));
+          }, source, lineStarts, dirAttr.start, {
+            fix: {
+              start: removeStart,
+              end: dirAttr.end,
+              replacement: "",
+              description: dirAttr.value == null
+                ? "remove the empty dir attribute"
+                : `remove invalid dir="${dirAttr.value}"`
+            }
+          }));
         }
       }
 
       for (let a = 0; a < TEXT_ATTRS.length; a++) {
         const attr = getAttr(node, TEXT_ATTRS[a]);
         if (!attr || !attr.value) continue;
-        const text = decodeEntities(attr.value);
+        const decoded = decodeEntitiesWithMap(attr.value);
         const result = rules.evaluateTextSurface({
-          text,
+          text: decoded.text,
           dir: node._dir || "ltr",
           kind: "attr"
         });
+        const base = attr.valueStart;
+        const surfaceEnd = base + attr.value.length;
         for (let r = 0; r < result.length; r++) {
           const f = result[r];
-          findings.push(toFinding(f, source, lineStarts,
-            attr.valueStart + f.index, f.token));
+          const rawStart = base + decoded.map[f.index];
+          const rawEnd = base + decoded.map[f.index + (f.length || 0)];
+          findings.push(toFinding(f, source, lineStarts, rawStart, {
+            token: f.token,
+            fix: surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, true)
+          }));
         }
       }
     }
@@ -536,7 +679,8 @@ function lintHtml(source, options = {}) {
         hasHiddenAncestor(parent);
 
       if (!skipped) {
-        const text = decodeEntities(node.text);
+        const decoded = decodeEntitiesWithMap(node.text);
+        const text = decoded.text;
         const block = nearestBlock(parent);
         const result = rules.evaluateTextSurface({
           text,
@@ -544,10 +688,15 @@ function lintHtml(source, options = {}) {
           kind: isCodeLike(parent) ? "code" : "inline",
           blockHasRTL: blockHasRTL(block)
         });
+        const surfaceEnd = node.start + node.text.length;
         for (let r = 0; r < result.length; r++) {
           const f = result[r];
-          findings.push(toFinding(f, source, lineStarts,
-            node.start + f.index, f.token));
+          const rawStart = node.start + decoded.map[f.index];
+          const rawEnd = node.start + decoded.map[f.index + (f.length || 0)];
+          findings.push(toFinding(f, source, lineStarts, rawStart, {
+            token: f.token,
+            fix: surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, false)
+          }));
         }
 
         if (!pageError) {
@@ -578,7 +727,9 @@ function lintHtml(source, options = {}) {
         explicitAncestor: !!block._explicitAncestor
       });
       for (let r = 0; r < result.length; r++) {
-        findings.push(toFinding(result[r], source, lineStarts, block.start));
+        findings.push(toFinding(result[r], source, lineStarts, block.start, {
+          fix: addDirFix(source, block.start, block.tag)
+        }));
       }
     }
   }
@@ -587,4 +738,4 @@ function lintHtml(source, options = {}) {
   return findings;
 }
 
-export { lintHtml, parse, decodeEntities };
+export { lintHtml, parse, decodeEntities, decodeEntitiesWithMap };

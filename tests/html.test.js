@@ -131,6 +131,16 @@ test("a container is not judged by children that set their own dir", () => {
   assert.deepEqual(lintHtml(html), []);
 });
 
+test("columns point at the raw source even after entities", () => {
+  const source = `<html lang="ar" dir="rtl"><body>\n<p>راسلنا &amp; user@example.com</p>\n</body></html>`;
+  const findings = lintHtml(source);
+  assert.equal(findings.length, 1);
+  const f = findings[0];
+  assert.equal(f.token, "user@example.com");
+  assert.equal(f.column, 17);
+  assert.equal(f.text.slice(f.column - 1, f.column - 1 + f.token.length), f.token);
+});
+
 test("decodeEntities handles named, decimal and hex references", () => {
   assert.equal(decodeEntities("&amp; &lt; &gt; &quot; &apos; &nbsp;"), "& < > \" ' \u00a0");
   assert.equal(decodeEntities("&#x2066;x&#x2069; &#8211; &ndash;"), "\u2066x\u2069 – –");

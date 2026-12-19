@@ -129,10 +129,10 @@ function findMatchingBrace(source, open, end) {
   return end;
 }
 
-function makeFinding(rule, message, suggestion, source, lineStarts, index, selector) {
+function makeFinding(rule, message, suggestion, source, lineStarts, index, selector, fix) {
   const meta = rules.RULE_META[rule] || { severity: "warning" };
   const pos = positionAt(lineStarts, index);
-  return {
+  const finding = {
     rule,
     severity: meta.severity,
     message,
@@ -144,6 +144,8 @@ function makeFinding(rule, message, suggestion, source, lineStarts, index, selec
     token: null,
     selector: selector || null
   };
+  if (fix) Object.defineProperty(finding, "_fix", { value: fix, enumerable: false });
+  return finding;
 }
 
 function handleDeclaration(text, offset, selector, source, lineStarts, findings) {
@@ -162,7 +164,13 @@ function handleDeclaration(text, offset, selector, source, lineStarts, findings)
       "physical-css",
       `\`${prop}\` is pinned to a physical side. In an RTL scope, \`${logical}\` follows the reading direction.`,
       `Use \`${logical}\`.`,
-      source, lineStarts, propIndex, selector
+      source, lineStarts, propIndex, selector,
+      {
+        start: propIndex,
+        end: propIndex + rawProp.length,
+        replacement: logical,
+        description: `replace \`${prop}\` with \`${logical}\``
+      }
     ));
     return;
   }
@@ -172,11 +180,20 @@ function handleDeclaration(text, offset, selector, source, lineStarts, findings)
   const first = value.toLowerCase().match(/^(left|right)\b/);
   if (!first) return;
   const logicalValue = values[first[1]];
+  let valueAt = colon + 1;
+  while (valueAt < text.length && /\s/.test(text[valueAt])) valueAt++;
+  const valueIndex = offset + valueAt;
   findings.push(makeFinding(
     "physical-css",
     `\`${prop}: ${first[1]}\` is pinned to a physical side. In an RTL scope, use the logical side.`,
     `Use \`${prop}: ${logicalValue}\`.`,
-    source, lineStarts, propIndex, selector
+    source, lineStarts, propIndex, selector,
+    {
+      start: valueIndex,
+      end: valueIndex + first[1].length,
+      replacement: logicalValue,
+      description: `replace \`${prop}: ${first[1]}\` with \`${prop}: ${logicalValue}\``
+    }
   ));
 }
 

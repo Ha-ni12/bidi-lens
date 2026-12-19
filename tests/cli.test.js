@@ -53,7 +53,7 @@ test("--json emits machine-readable findings", () => {
   assert.equal(result.status, 0);
   const report = JSON.parse(result.stdout);
   assert.equal(report.tool, "bidi-lens");
-  assert.deepEqual(report.summary, { files: 2, errors: 0, warnings: 6, total: 6 });
+  assert.deepEqual(report.summary, { files: 2, errors: 0, warnings: 6, total: 6, fixed: 0 });
   const tokens = report.results.find((r) => r.file === "tests/fixtures/rtl-tokens.html");
   const clean = report.results.find((r) => r.file === "tests/fixtures/clean.html");
   assert.equal(tokens.findings.length, 6);
@@ -126,7 +126,7 @@ test("config file can disable or re-grade rules", () => {
   assert.equal(downgraded.status, 1);
   const report = JSON.parse(downgraded.stdout);
   assert.equal(report.results[0].findings[0].severity, "warning");
-  assert.deepEqual(report.summary, { files: 1, errors: 0, warnings: 1, total: 1 });
+  assert.deepEqual(report.summary, { files: 1, errors: 0, warnings: 1, total: 1, fixed: 0 });
 });
 
 test("usage errors exit 2", () => {

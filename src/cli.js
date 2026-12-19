@@ -4,6 +4,7 @@ import process from "node:process";
 import { BidiLens } from "./core/browser.js";
 import { lintHtml } from "./core/html.js";
 import { lintCss } from "./core/css.js";
+import { applyRuleConfig, fixSource } from "./core/fix.js";
 import { formatPretty } from "./format/pretty.js";
 import { formatJson } from "./format/json.js";
 
@@ -26,6 +27,8 @@ Usage:
   bidi-lens [paths...] [options]
 
 Options:
+  --fix                rewrite files, applying every safe fix
+  --fix-dry-run        show what --fix would change, without writing
   --json               machine-readable output
   --quiet              only show errors
   --max-warnings <n>   exit 1 when warnings exceed n
@@ -43,10 +46,20 @@ Rules:
   (rtl-text-align is reported by the browser extension only: it needs the
   computed text-align of a rendered block.)
 
+Auto-fixed by --fix:
+  unisolated-token, flipped-range, flipped-number (wrapped in <bdi dir="ltr">
+  or LRI/PDI inside attributes), bidi-controls (closed or removed),
+  rtl-block-ltr and page-direction without dir (adds dir="rtl"), invalid-dir
+  (removed), physical-css (logical equivalents).
+
+  Left for manual review: bidi-override, page-direction with an explicit
+  dir="ltr" on <html>, and rtl-text-align.
+
 Examples:
   bidi-lens .
-  bidi-lens dist --max-warnings 0
-  bidi-lens ar/index.html --json`;
+  bidi-lens ar/ --fix
+  bidi-lens dist --fix-dry-run
+  bidi-lens dist --max-warnings 0 --json`;
 }
 
 function usageError(message) {
@@ -60,6 +73,8 @@ function parseArgs(argv) {
     paths: [],
     json: false,
     quiet: false,
+    fix: false,
+    fixDryRun: false,
     color: null,
     maxWarnings: null,
     ignores: [],
@@ -89,6 +104,14 @@ function parseArgs(argv) {
     }
     if (arg === "--quiet") {
       opts.quiet = true;
+      continue;
+    }
+    if (arg === "--fix") {
+      opts.fix = true;
+      continue;
+    }
+    if (arg === "--fix-dry-run") {
+      opts.fixDryRun = true;
       continue;
     }
     if (arg === "--no-color") {
@@ -291,16 +314,6 @@ function discover(inputs, ignores) {
     .sort((a, b) => a.localeCompare(b));
 }
 
-function applyRuleConfig(findings, ruleConfig) {
-  const out = [];
-  for (const finding of findings) {
-    const override = ruleConfig[finding.rule];
-    if (override === "off") continue;
-    out.push(override ? { ...finding, severity: override } : finding);
-  }
-  return out;
-}
-
 function displayPath(file) {
   const relative = path.relative(process.cwd(), file);
   if (relative && !relative.startsWith("..") && !path.isAbsolute(relative)) {
@@ -375,13 +388,34 @@ export async function main(argv) {
       continue;
     }
 
-    const findings = path.extname(file).toLowerCase() === ".css"
-      ? lintCss(source, { file })
-      : lintHtml(source, { file });
+    const ext = path.extname(file).toLowerCase();
+    const fixMode = opts.fix || opts.fixDryRun;
+    let findings;
+    let fixes = [];
+    let fixedSource = source;
+
+    if (fixMode) {
+      const fixed = fixSource(source, ext, config.rules);
+      fixedSource = fixed.source;
+      findings = fixed.remaining;
+      fixes = fixed.applied;
+      if (opts.fix && !opts.fixDryRun && fixedSource !== source) {
+        try {
+          fs.writeFileSync(file, fixedSource, "utf8");
+        } catch (err) {
+          console.error(`bidi-lens: cannot write ${file}: ${err.message}`);
+          fixes = [];
+        }
+      }
+    } else {
+      const raw = ext === ".css" ? lintCss(source, { file }) : lintHtml(source, { file });
+      findings = applyRuleConfig(raw, config.rules);
+    }
 
     results.push({
       file: displayPath(file),
-      findings: applyRuleConfig(findings, config.rules)
+      findings,
+      fixes
     });
   }
 
@@ -397,6 +431,8 @@ export async function main(argv) {
     console.log(formatPretty(results, {
       color,
       quiet: opts.quiet,
+      fixMode: opts.fix || opts.fixDryRun,
+      dryRun: opts.fixDryRun,
       version: VERSION
     }));
   }
