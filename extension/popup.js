@@ -140,8 +140,10 @@ function render(findings) {
 
   ui.errors.textContent = count("error", errors);
   ui.errors.dataset.count = String(errors);
+  ui.errors.classList.toggle("is-zero", errors === 0);
   ui.warnings.textContent = count("warning", warnings);
   ui.warnings.dataset.count = String(warnings);
+  ui.warnings.classList.toggle("is-zero", warnings === 0);
   ui.counts.hidden = false;
 
   ui.list.textContent = "";
@@ -149,7 +151,7 @@ function render(findings) {
 
   if (!findings.length) {
     ui.empty.hidden = false;
-    ui.empty.className = "clean";
+    ui.empty.className = "empty clean";
     ui.empty.textContent = t("clean");
     return;
   }

@@ -6,6 +6,8 @@
 
 :root {
   color-scheme: dark;
+  /* Palette follows the extension icon: logo blue #0052cc, light blue
+   * #5aa9ff, logo green #00c853 / #00e676, on the near-black canvas. */
   --bg: #08090a;
   --bg-2: #0b0c0e;
   --surface: #0f1011;
@@ -16,17 +18,21 @@
   --ink-2: #d0d6e0;
   --muted: #9aa0aa;
   --subtle: #7e848e;
-  --accent: #5e6ad2;
-  --accent-hi: #828fff;
-  --accent-hover: #6b77db;
-  --accent-soft: rgba(94, 106, 210, .13);
-  --accent-soft-hi: rgba(94, 106, 210, .22);
-  --accent-line: rgba(94, 106, 210, .38);
-  --green: #3fb950;
+  --accent: #0052cc;
+  --accent-hi: #5aa9ff;
+  --accent-hover: #0a5fe0;
+  --accent-soft: rgba(0, 82, 204, .22);
+  --accent-soft-hi: rgba(0, 110, 255, .30);
+  --accent-line: rgba(90, 169, 255, .38);
+  --green: #00c853;
+  --green-hi: #00e676;
+  --fix-bg: rgba(0, 200, 83, .12);
+  --fix-hover: rgba(0, 200, 83, .20);
+  --fix-line: rgba(0, 200, 83, .40);
   --amber: #d6b36a;
   --red: #f85149;
-  --glow: rgba(94, 106, 210, .12);
-  --green-glow: rgba(63, 185, 80, .14);
+  --glow: rgba(0, 100, 255, .14);
+  --green-glow: rgba(0, 200, 83, .16);
   --shadow-hover: 0 10px 24px -18px rgba(0, 0, 0, .9);
 
   --sans: Inter, Inter var, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
@@ -51,33 +57,46 @@
     --ink-2: #2b2e36;
     --muted: #565c68;
     --subtle: #6b7280;
-    --accent: #4f5bc7;
-    --accent-hi: #3f4bb5;
-    --accent-hover: #5b67d1;
-    --accent-soft: rgba(79, 91, 199, .10);
-    --accent-soft-hi: rgba(79, 91, 199, .18);
-    --accent-line: rgba(79, 91, 199, .35);
-    --green: #1a7f37;
+    --accent: #0052cc;
+    --accent-hi: #0052cc;
+    --accent-hover: #0a5fe0;
+    --accent-soft: rgba(0, 82, 204, .10);
+    --accent-soft-hi: rgba(0, 82, 204, .16);
+    --accent-line: rgba(0, 82, 204, .35);
+    --green: #0a8f3c;
+    --green-hi: #0a8f3c;
+    --fix-bg: rgba(10, 143, 60, .10);
+    --fix-hover: rgba(10, 143, 60, .16);
+    --fix-line: rgba(10, 143, 60, .35);
     --amber: #8a6100;
     --red: #cf222e;
-    --glow: rgba(79, 91, 199, .07);
-    --green-glow: rgba(26, 127, 55, .12);
+    --glow: rgba(0, 82, 204, .08);
+    --green-glow: rgba(10, 143, 60, .14);
     --shadow-hover: 0 10px 24px -18px rgba(20, 21, 26, .35);
   }
 }
 
 * { box-sizing: border-box; }
 
+html, body { background: transparent; }
+
 body {
   width: 380px;
-  max-height: 580px;
   margin: 0;
-  background:
-    radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 62%),
-    var(--bg);
   color: var(--ink);
   font: 400 13px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* The rounded surface lives on .app, not body: a body background would
+ * propagate to the viewport canvas and paint square corners. */
+.app {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background:
+    radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 62%),
+    var(--bg);
 }
 
 html[lang="ar"] body { font-family: var(--arabic); }
@@ -107,14 +126,11 @@ button, input { font: inherit; }
 
 .logo {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   display: block;
-  border-radius: 8px;
-  border: 1px solid var(--line-strong);
-  object-fit: cover;
-  background: #0052cc;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  border-radius: 50%;
+  object-fit: contain;
 }
 
 h1 {
@@ -132,8 +148,8 @@ h1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--mono);
-  font-size: 10.5px;
+  font-family: var(--sans);
+  font-size: 11px;
   line-height: 1.5;
   color: var(--subtle);
 }
@@ -154,8 +170,8 @@ html[lang="ar"] .sub {
   justify-content: center;
   gap: 6px;
   height: 34px;
-  padding-inline: 11px;
-  border-radius: 6px;
+  padding-inline: 12px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink-2);
@@ -193,8 +209,8 @@ html[lang="ar"] .btn { font-family: var(--arabic); font-size: 13px; }
   border-color: var(--accent);
   color: #fff;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .16),
-    0 8px 20px -10px rgba(94, 106, 210, .65);
+    inset 0 1px 0 rgba(255, 255, 255, .18),
+    0 8px 20px -10px rgba(0, 100, 255, .60);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -231,15 +247,15 @@ html[lang="ar"] .btn { font-family: var(--arabic); font-size: 13px; }
 .btn-lang:hover:not(:disabled) { color: var(--ink); }
 
 .btn-fix {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent-hi);
+  background: var(--fix-bg);
+  border-color: var(--fix-line);
+  color: var(--green-hi);
 }
 
 .btn-fix:hover:not(:disabled) {
-  background: var(--accent-soft-hi);
-  border-color: var(--accent-line);
-  color: var(--accent-hi);
+  background: var(--fix-hover);
+  border-color: var(--fix-line);
+  color: var(--green-hi);
 }
 
 /* ------------------------------------------------------------ status rows */
@@ -271,6 +287,7 @@ html[lang="ar"] .btn { font-family: var(--arabic); font-size: 13px; }
 
 .count-error { color: var(--red); }
 .count-warning { color: var(--amber); }
+.count.is-zero { color: var(--subtle); }
 
 html[lang="ar"] .count {
   font-family: var(--arabic);
@@ -302,7 +319,7 @@ html[lang="ar"] .count {
   width: 15px;
   height: 15px;
   flex: none;
-  accent-color: var(--accent);
+  accent-color: var(--green);
   cursor: pointer;
 }
 
@@ -342,7 +359,7 @@ html[lang="ar"] .empty { font-size: 13px; line-height: 1.85; }
   list-style: none;
   margin: 0;
   padding: 10px 10px 4px;
-  max-height: 344px;
+  max-height: 330px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -363,7 +380,7 @@ html[lang="ar"] .empty { font-size: 13px; line-height: 1.85; }
   position: relative;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface);
   cursor: pointer;
   transition:
@@ -444,7 +461,7 @@ html[lang="ar"] .finding-msg { font-size: 13px; line-height: 1.85; }
   margin: 8px 0 0;
   padding: 6px 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface-2);
   font-size: 11.5px;
   line-height: 1.55;
