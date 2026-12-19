@@ -47,8 +47,14 @@ test("findTokens detects emails, URLs, domains, ranges, phones, groups", () => {
 
   assert.deepEqual(types("+90 555 123 4567"), [["phone", "+90 555 123 4567"]]);
   assert.deepEqual(types("123 456 789"), [["number", "123 456 789"]]);
+  assert.deepEqual(types("555 123 4567"), [["number", "555 123 4567"]]);
   // Too few digits to be a suspicious group.
   assert.deepEqual(types("12 34"), []);
+  // A space inside a date/time expression is not a phone-like group.
+  assert.deepEqual(types("05/03/2011 02:03GMT"), []);
+  assert.deepEqual(types("نشر في 05/03/2011 02:03GMT"), []);
+  assert.deepEqual(types("2011 02:03"), []);
+  assert.deepEqual(types("2011 02-03"), []);
 });
 
 test("findTokens does not report the same span twice", () => {
@@ -105,6 +111,34 @@ test("evaluateTextSurface finds tokens only against RTL text", () => {
 
   // Isolated with LRI/PDI.
   assert.deepEqual(rtl("راسلنا \u2066user@example.com\u2069 الآن"), []);
+});
+
+test("evaluateTextSurface skips digit tokens that follow Latin text (W7)", () => {
+  // Measured in Chromium inside an RTL paragraph: these render LTR already.
+  const rtl = (text) =>
+    rules.evaluateTextSurface({ text, dir: "rtl" }).map((f) => f.rule);
+
+  assert.deepEqual(rtl("Tel. +90 555 123 4567"), []);
+  assert.deepEqual(rtl("Tel. 555 123 4567"), []);
+  assert.deepEqual(rtl("Bateson, 2003, pp. 96–103 and more"), []);
+  assert.deepEqual(rtl("The years 2020–2024 were"), []);
+
+  // Arabic-led versions do flip and stay reported.
+  assert.deepEqual(rtl("اتصل +90 555 123 4567"), ["flipped-number"]);
+  assert.deepEqual(rtl("اتصل 555 123 4567"), ["flipped-number"]);
+  assert.deepEqual(rtl("صفحات 96–103 هنا"), ["flipped-range"]);
+  assert.deepEqual(rtl("الأعوام 2020–2024 كانت"), ["flipped-range"]);
+
+  // A range with no earlier strong character takes the paragraph direction
+  // (blockHasRTL stands in for the Arabic siblings that make it RTL text).
+  assert.deepEqual(
+    rules.evaluateTextSurface({ text: "(2020–2024)", dir: "rtl", blockHasRTL: true }).map((f) => f.rule),
+    ["flipped-range"]
+  );
+
+  // A Latin word earlier in the sentence does not protect a token that comes
+  // after RTL text again.
+  assert.deepEqual(rtl("Report كلمة 96–103"), ["flipped-range"]);
 });
 
 test("evaluateTextSurface still checks controls in any direction", () => {

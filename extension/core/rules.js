@@ -49,6 +49,22 @@
       : "PDI (U+2069)";
   }
 
+  // UAX #9 rule W7: digits that follow Latin text in the same surface join
+  // that LTR run, so ranges, phone numbers and digit groups there already
+  // render left-to-right. Verified in Chromium inside an RTL paragraph:
+  // "Tel. +90 555 123 4567" and "pp. 96–103" do not flip; the Arabic-led
+  // versions do. Returns false when there is no earlier strong character,
+  // because then the paragraph direction applies and the token can flip.
+  function priorStrongIsLTR(text, index) {
+    var before = Array.from(text.slice(0, index));
+    for (var i = before.length - 1; i >= 0; i--) {
+      var ch = before[i];
+      if (!chars.LETTER_RE.test(ch)) continue;
+      return !chars.hasRTL(ch);
+    }
+    return false;
+  }
+
   function evaluateTextSurface(surface) {
     var text = surface.text || "";
     if (!text) return [];
@@ -101,6 +117,10 @@
       for (var i = 0; i < found.length; i++) {
         var t = found[i];
         if (tokens.isIsolated(t, isolated)) continue;
+        if ((t.type === "range" || t.type === "number" || t.type === "phone") &&
+            priorStrongIsLTR(text, t.start)) {
+          continue;
+        }
 
         if (t.type === "range") {
           out.push(make(

@@ -80,11 +80,19 @@
       }
     }
 
-    // A phone or digit sequence must actually look like one.
+    // A phone or digit sequence must actually look like one, and a digit
+    // group must not be a slice of a larger date/time expression. Without the
+    // separator guard, "05/03/2011 02:03" yields the bogus group "2011 02".
     return kept.filter(function (t) {
       if (t.type !== "phone" && t.type !== "number") return true;
       var digits = (t.value.match(/\d/g) || []).length;
-      return digits >= 6 && digits <= 15;
+      if (digits < 6 || digits > 15) return false;
+      if (t.type === "number") {
+        var before = text.charAt(t.start - 1);
+        var after = text.charAt(t.end);
+        if (/[-/:.]/.test(before) || /[-/:.]/.test(after)) return false;
+      }
+      return true;
     });
   }
 

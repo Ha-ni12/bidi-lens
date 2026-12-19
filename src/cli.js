@@ -379,6 +379,7 @@ export async function main(argv) {
   }
 
   const results = [];
+  let writeFailed = false;
   for (const file of files) {
     let source;
     try {
@@ -403,8 +404,13 @@ export async function main(argv) {
         try {
           fs.writeFileSync(file, fixedSource, "utf8");
         } catch (err) {
+          // Report the file as it actually is on disk, and fail the run so CI
+          // does not believe the fixes landed.
           console.error(`bidi-lens: cannot write ${file}: ${err.message}`);
+          writeFailed = true;
           fixes = [];
+          const raw = ext === ".css" ? lintCss(source, { file }) : lintHtml(source, { file });
+          findings = applyRuleConfig(raw, config.rules);
         }
       }
     } else {
@@ -438,6 +444,7 @@ export async function main(argv) {
   }
 
   const { errors, warnings } = countSeverities(results);
+  if (writeFailed) return 2;
   if (errors > 0) return 1;
   if (maxWarnings >= 0 && warnings > maxWarnings) return 1;
   return 0;

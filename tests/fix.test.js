@@ -261,6 +261,25 @@ test("CLI --fix does not apply rules disabled in config", () => {
   assert.match(written, /راسلنا على user@example\.com أو/);
 });
 
+test("CLI --fix reports unfixed findings and exits 2 when a file cannot be written", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "page.html");
+  fs.writeFileSync(file, fixture("rtl-tokens.html"));
+  fs.chmodSync(file, 0o444);
+  try {
+    const result = run([".", "--fix", "--json"], { cwd: dir });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /cannot write/);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.summary.fixed, 0);
+    assert.equal(report.summary.warnings, 6);
+    assert.equal(report.results[0].findings.length, 6);
+    assert.equal(fs.readFileSync(file, "utf8"), fixture("rtl-tokens.html"));
+  } finally {
+    fs.chmodSync(file, 0o666);
+  }
+});
+
 test("CLI --fix repairs CSS files too", () => {
   const dir = tempDir();
   const file = path.join(dir, "style.css");

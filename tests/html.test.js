@@ -131,6 +131,24 @@ test("a container is not judged by children that set their own dir", () => {
   assert.deepEqual(lintHtml(html), []);
 });
 
+test("digit tokens led by Latin text or inside a date/time are not flagged", () => {
+  const html = `<!doctype html>
+<html lang="ar" dir="rtl">
+<body>
+  <p>Bateson, 2003, pp. 96–103 and more.</p>
+  <p>Tel. +90 555 123 4567</p>
+  <p>نشر في 05/03/2011 02:03GMT</p>
+  <p>صفحات 96–103 هنا.</p>
+  <p>اتصل +90 555 123 4567.</p>
+</body>
+</html>`;
+  const findings = lintHtml(html);
+  assert.deepEqual(findings.map((f) => [f.rule, f.token]), [
+    ["flipped-range", "96–103"],
+    ["flipped-number", "+90 555 123 4567"]
+  ]);
+});
+
 test("columns point at the raw source even after entities", () => {
   const source = `<html lang="ar" dir="rtl"><body>\n<p>راسلنا &amp; user@example.com</p>\n</body></html>`;
   const findings = lintHtml(source);
