@@ -1,4 +1,9 @@
+import { BidiLens } from "../core/browser.js";
+
+const i18n = BidiLens.i18n;
+
 export function formatJson(results, options = {}) {
+  const locale = options.locale === "ar" ? "ar" : "en";
   let errors = 0;
   let warnings = 0;
   let fixed = 0;
@@ -23,9 +28,16 @@ export function formatJson(results, options = {}) {
       file: r.file,
       fixes: (r.fixes || []).map((fix) => ({
         rule: fix.rule,
-        description: fix.description
+        description: i18n.fix(fix, locale)
       })),
-      findings: r.findings
+      findings: r.findings.map((f) => {
+        const localized = i18n.finding(f, locale);
+        return {
+          ...f,
+          message: localized.message,
+          suggestion: localized.suggestion
+        };
+      })
     }))
   }, null, 2);
 }

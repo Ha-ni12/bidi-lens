@@ -71,6 +71,7 @@ Paths can be files or directories. Directories are walked recursively for `.html
 | `--fix` | Rewrite files in place with every safe fix, then re-scan and report what is left |
 | `--fix-dry-run` | Show the fixes that `--fix` would apply, without writing anything |
 | `--json` | Machine-readable report (see below) |
+| `--lang <en\|ar>` | Output language: English (default) or Arabic |
 | `--quiet` | List only errors; counts still include warnings |
 | `--max-warnings <n>` | Exit 1 when warnings exceed `n` (`-1` disables) |
 | `--ignore <name>` | Skip a directory name, relative path, or `*` glob. Repeatable |
@@ -140,11 +141,21 @@ Rules disabled in config (`"off"`) are not applied, and rules with a severity ov
     "physical-css": "off",
     "unisolated-token": "error"
   },
-  "maxWarnings": 0
+  "maxWarnings": 0,
+  "language": "ar"
 }
 ```
 
-Rule values: `"off"`, `"warning"`, `"error"` (also `"warn"` and the numeric ESLint-style `0`/`1`/`2`). Unknown rule names and unknown severities are reported as usage errors so typos do not silently do nothing. CLI flags override config values.
+Rule values: `"off"`, `"warning"`, `"error"` (also `"warn"` and the numeric ESLint-style `0`/`1`/`2`). Unknown rule names and unknown severities are reported as usage errors so typos do not silently do nothing. `language` is `"en"` or `"ar"`. CLI flags override config values.
+
+### Languages (English / Arabic)
+
+The report, fix descriptions, JSON messages and the extension popup are available in English and Arabic.
+
+- **CLI**: `bidi-lens ar/ --lang ar`, or set `"language": "ar"` in the config. The default is English. `--lang` overrides the config. Rule names, severities, JSON keys and option names stay in English so machine-readable output and CI scripts remain stable; only the human-readable `message`, `suggestion` and fix `description` are translated.
+- **Extension**: the popup has a language button (`ع` / `EN`) in the header. On first run it follows the browser language (Arabic browsers get Arabic), then remembers your choice in `localStorage`. Switching to Arabic flips the popup to RTL and translates the UI, the findings, the fix suggestions and the copied JSON.
+
+Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخطاء`, `11 خطأً`), not a generic `n + s`.
 
 ### JSON output
 
@@ -173,7 +184,7 @@ Rule values: `"off"`, `"warning"`, `"error"` (also `"warn"` and the numeric ESLi
 }
 ```
 
-CSS findings add a `selector` field naming the RTL-scoped selector. Control findings add `control` and `controlKind` (`unclosed`, `unmatched-close`, `override`). With `--fix` or `--fix-dry-run`, `summary.fixed` counts applied (or available) fixes and each result has a `fixes` array of `{ rule, description }`; `findings` then holds what remains.
+CSS findings add a `selector` field naming the RTL-scoped selector. Control findings add `control` and `controlKind` (`unclosed`, `unmatched-close`, `override`). With `--fix` or `--fix-dry-run`, `summary.fixed` counts applied (or available) fixes and each result has a `fixes` array of `{ rule, description }`; `findings` then holds what remains. With `--lang ar`, only `message`, `suggestion` and fix `description` are Arabic; rule names, severities, JSON keys and `token` values stay stable.
 
 ## Browser extension
 
@@ -188,6 +199,7 @@ CSS findings add a `selector` field naming the RTL-scoped selector. Control find
 
 - Injects the shared core files with `chrome.scripting` into the active tab, then runs the DOM scanner.
 - Lists findings in the popup with severity, rule, message and fix. Clicking a finding scrolls the page to it.
+- Language button in the header: switches the popup between English and Arabic (RTL layout), persists the choice, and follows the browser language on first run.
 - Highlights findings in the page: text-level findings use the CSS Custom Highlight API (amber for warnings, red for errors), element-level findings get an outline.
 - **Copy JSON** puts `{ page: { title, url }, findings }` on the clipboard.
 - Restricted pages (`chrome://`, the Web Store, extension pages) produce a plain error message instead of a crash.
@@ -234,6 +246,7 @@ src/format/pretty.js    terminal output with code frames and fix lists
 src/format/json.js      JSON report
 extension/core/*.js     shared rule engine (classic scripts, no build step)
   chars.js              script detection, direction helpers, control names
+  i18n.js               English / Arabic catalog for findings, fixes, popup and CLI
   tokens.js             token extraction, isolated ranges
   controls.js           bidi control balance
   rules.js              rule metadata + text surface / block rules

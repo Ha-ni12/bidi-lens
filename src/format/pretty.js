@@ -1,6 +1,7 @@
 import { BidiLens } from "../core/browser.js";
 
 const hasRTL = BidiLens.chars.hasRTL;
+const i18n = BidiLens.i18n;
 
 function paint(enabled, code, text) {
   return enabled ? `\u001b[${code}m${text}\u001b[0m` : text;
@@ -23,6 +24,8 @@ export function formatPretty(results, options = {}) {
   const color = options.color !== false;
   const quiet = !!options.quiet;
   const dryRun = !!options.dryRun;
+  const locale = options.locale === "ar" ? "ar" : "en";
+  const ar = locale === "ar";
   const version = options.version || "";
   const lines = [];
   let errors = 0;
@@ -42,34 +45,45 @@ export function formatPretty(results, options = {}) {
     lines.push("");
     const headingParts = [];
     if (fixes.length) {
-      headingParts.push(`${plural(fixes.length, "fix", "fixes")} ${dryRun ? "available" : "applied"}`);
+      headingParts.push(ar
+        ? i18n.t(locale, dryRun ? "cli.headingFixesAvailable" : "cli.headingFixesApplied", { n: fixes.length })
+        : `${plural(fixes.length, "fix", "fixes")} ${dryRun ? "available" : "applied"}`);
     }
-    if (visible.length) headingParts.push(plural(visible.length, "finding", "findings"));
+    if (visible.length) {
+      headingParts.push(ar
+        ? i18n.t(locale, "cli.headingFindings", { n: visible.length })
+        : plural(visible.length, "finding", "findings"));
+    }
     lines.push(
       paint(color, "1", result.file) +
-      paint(color, "2", `  ${headingParts.join(", ")}`)
+      paint(color, "2", `  ${headingParts.join(ar ? "، " : ", ")}`)
     );
 
     for (const fix of fixes) {
-      const status = dryRun ? "would fix" : "fixed";
+      const status = ar
+        ? (dryRun ? "متاح" : "مطبّق")
+        : (dryRun ? "would fix" : "fixed");
       lines.push(
         `  ${paint(color, "32", status.padEnd(9))}  ` +
-        `${paint(color, "36", fix.rule)}  ${fix.description}`
+        `${paint(color, "36", fix.rule)}  ${i18n.fix(fix, locale)}`
       );
     }
 
     for (const f of visible) {
+      const localized = i18n.finding(f, locale);
       const where = `${String(f.line).padStart(4)}:${String(f.column).padEnd(4)}`;
-      const severity = f.severity === "error" ? "error  " : "warning";
+      const severity = ar
+        ? (f.severity === "error" ? i18n.t(locale, "sev.error") : i18n.t(locale, "sev.warning")).padEnd(7)
+        : (f.severity === "error" ? "error  " : "warning");
       lines.push(
         `  ${paint(color, "2", where)}  ${severityPaint(color, f.severity, severity)}  ` +
-        `${paint(color, "36", f.rule)}  ${f.message}`
+        `${paint(color, "36", f.rule)}  ${localized.message}`
       );
-      if (f.suggestion) {
-        lines.push(paint(color, "2", `              fix: ${f.suggestion}`));
+      if (localized.suggestion) {
+        lines.push(paint(color, "2", `              ${i18n.t(locale, "cli.fixLabel")}${localized.suggestion}`));
       }
       if (f.selector) {
-        lines.push(paint(color, "2", `              at:  ${f.selector}`));
+        lines.push(paint(color, "2", `              ${i18n.t(locale, "cli.atLabel")}${f.selector}`));
       }
 
       if (f.text) {
@@ -91,7 +105,13 @@ export function formatPretty(results, options = {}) {
   const total = errors + warnings;
   lines.push("");
   if (total === 0) {
-    if (fixed > 0) {
+    if (ar) {
+      const files = i18n.count(locale, "file", results.length);
+      const prefix = fixed > 0
+        ? i18n.t(locale, dryRun ? "cli.cleanAvailable" : "cli.cleanFixed", { n: fixed })
+        : "";
+      lines.push(paint(color, "32", `\u2714 ${prefix}${i18n.t(locale, "cli.clean", { files })}`));
+    } else if (fixed > 0) {
       const what = dryRun
         ? `${plural(fixed, "fix", "fixes")} available`
         : `${plural(fixed, "issue", "issues")} fixed`;
@@ -102,6 +122,19 @@ export function formatPretty(results, options = {}) {
     } else {
       lines.push(paint(color, "32", `\u2714 No bidi issues found in ${plural(results.length, "file", "files")}.`));
     }
+  } else if (ar) {
+    const parts = [];
+    if (errors) parts.push(i18n.count(locale, "error", errors));
+    if (warnings) parts.push(i18n.count(locale, "warning", warnings));
+    const files = i18n.count(locale, "file", filesWithFindings);
+    const extra = fixed
+      ? i18n.t(locale, dryRun ? "cli.extraAvailable" : "cli.extraFixed", { n: fixed })
+      : "";
+    const scanned = i18n.t(locale, "cli.scanned", { n: results.length });
+    lines.push(
+      paint(color, errors ? "31;1" : "33", `\u2716 ${parts.join("، ")}`) +
+      paint(color, "2", ` ${i18n.t(locale, "cli.inFiles", { files })} (${scanned}${extra})`)
+    );
   } else {
     const parts = [];
     if (errors) parts.push(plural(errors, "error", "errors"));

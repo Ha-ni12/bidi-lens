@@ -106,6 +106,17 @@
       tag: el && el.tagName ? el.tagName.toLowerCase() : null,
       selector: (extra && extra.selector) || null
     };
+    if (extra) {
+      if (extra.control) {
+        finding.control = extra.control;
+        finding.controlKind = extra.controlKind;
+      }
+      if (extra.lang) {
+        finding.lang = extra.lang;
+        finding.dirDetail = extra.dirDetail || "missing";
+      }
+      if ("dirValue" in extra) finding.dirValue = extra.dirValue;
+    }
     list.push(finding);
     if (el) state.elements.set(id, el);
     if (extra && extra.range) state.ranges.set(id, extra.range);
@@ -154,6 +165,8 @@
       var excerpt = text.slice(Math.max(0, f.index - 20), f.index + f.length + 20).trim();
       pushFinding(list, f.rule, parent, f.message, f.suggestion, {
         token: f.token,
+        control: f.control,
+        controlKind: f.controlKind,
         text: excerpt,
         selector: describe(parent),
         range: tokenRange(node, f.index, f.length)
@@ -186,6 +199,8 @@
           var f = result[r];
           pushFinding(list, f.rule, el, f.message, f.suggestion, {
             token: f.token,
+            control: f.control,
+            controlKind: f.controlKind,
             text: text,
             selector: describe(el)
           });
@@ -260,7 +275,7 @@
         pushFinding(list, "invalid-dir", el,
           value ? "dir=\"" + value + "\" is not a valid direction." : "The dir attribute has no value.",
           "Use dir=\"ltr\", dir=\"rtl\", or dir=\"auto\".",
-          { selector: describe(el) });
+          { selector: describe(el), dirValue: el.getAttribute("dir") });
       }
     }
   }
@@ -273,7 +288,11 @@
     pushFinding(list, "page-direction", html,
       "The page language is \"" + lang + "\", but the page renders left-to-right.",
       "Set dir=\"rtl\" on <html>.",
-      { selector: "html" });
+      {
+        selector: "html",
+        lang: lang,
+        dirDetail: html.hasAttribute("dir") ? "ltr" : "missing"
+      });
     return true;
   }
 
@@ -380,7 +399,7 @@
     applyHighlights();
 
     return list.map(function (finding) {
-      return {
+      var out = {
         id: finding.id,
         rule: finding.rule,
         severity: finding.severity,
@@ -391,6 +410,16 @@
         tag: finding.tag,
         selector: finding.selector
       };
+      if (finding.control) {
+        out.control = finding.control;
+        out.controlKind = finding.controlKind;
+      }
+      if (finding.lang) {
+        out.lang = finding.lang;
+        out.dirDetail = finding.dirDetail;
+      }
+      if ("dirValue" in finding) out.dirValue = finding.dirValue;
+      return out;
     });
   }
 

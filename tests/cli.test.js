@@ -151,6 +151,45 @@ test("usage errors exit 2", () => {
   assert.match(typo.stderr, /Unknown rule "page-dirction"/);
 });
 
+test("--lang ar localizes the report and the JSON output", () => {
+  const pretty = run([fixture("rtl-tokens.html"), "--lang", "ar", "--no-color"]);
+  assert.equal(pretty.status, 0);
+  assert.match(pretty.stdout, /الملاحظات: 6/);
+  assert.match(pretty.stdout, /النطاق «1–9»/);
+  assert.match(pretty.stdout, /الإصلاح: ضع حوله <bdi dir="ltr">1–9<\/bdi>/);
+  assert.match(pretty.stdout, /6 تحذيرات في ملف واحد/);
+
+  const json = JSON.parse(run([fixture("rtl-tokens.html"), "--lang=ar", "--json"]).stdout);
+  assert.equal(json.results[0].findings.length, 6);
+  assert.equal(json.results[0].findings[0].rule, "flipped-range");
+  assert.match(json.results[0].findings[0].message, /النطاق «1–9»/);
+  assert.match(json.results[0].findings[0].suggestion, /<bdi dir="ltr">1–9<\/bdi>/);
+  assert.equal(json.summary.warnings, 6);
+
+  const bad = run([fixture("clean.html"), "--lang", "fr"]);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /--lang must be "en" or "ar"/);
+});
+
+test("config language selects Arabic and --lang overrides it", () => {
+  const dir = tempDir();
+  fs.writeFileSync(path.join(dir, "bad.html"), fs.readFileSync(fixture("bad-page.html")));
+  fs.writeFileSync(path.join(dir, "bidi-lens.config.json"), JSON.stringify({ language: "ar" }));
+
+  const configured = run([".", "--no-color"], { cwd: dir });
+  assert.equal(configured.status, 1);
+  assert.match(configured.stdout, /لغة الصفحة هي «ar»/);
+  assert.match(configured.stdout, /خطأ واحد في ملف واحد/);
+
+  const overridden = run([".", "--lang", "en", "--no-color"], { cwd: dir });
+  assert.match(overridden.stdout, /The page language is "ar"/);
+
+  fs.writeFileSync(path.join(dir, "bidi-lens.config.json"), JSON.stringify({ language: "fr" }));
+  const bad = run([".", "--no-color"], { cwd: dir });
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /language must be "en" or "ar"/);
+});
+
 test("--help and --version", () => {
   const help = run(["--help"]);
   assert.equal(help.status, 0);

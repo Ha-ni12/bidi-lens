@@ -499,7 +499,8 @@ function addDirFix(source, tagStart, tag) {
     start: at,
     end: at,
     replacement: " dir=\"rtl\"",
-    description: `add dir="rtl" to <${tag}>`
+    description: `add dir="rtl" to <${tag}>`,
+    i18n: { key: "add-dir", params: { tag: tag } }
   };
 }
 
@@ -513,7 +514,8 @@ function surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, inAttribute) {
         start: surfaceEnd,
         end: surfaceEnd,
         replacement: closeControlFor(f.control),
-        description: `close ${f.control} at the end of the text`
+        description: `close ${f.control} at the end of the text`,
+        i18n: { key: "close-control", params: { control: f.control } }
       };
     }
     if (f.controlKind === "unmatched-close") {
@@ -521,7 +523,8 @@ function surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, inAttribute) {
         start: rawStart,
         end: rawEnd,
         replacement: "",
-        description: `remove stray ${f.control}`
+        description: `remove stray ${f.control}`,
+        i18n: { key: "remove-control", params: { control: f.control } }
       };
     }
     return null;
@@ -534,14 +537,16 @@ function surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, inAttribute) {
         start: rawStart,
         end: rawEnd,
         replacement: "\u2066" + raw + "\u2069",
-        description: `isolate ${raw} with U+2066/U+2069`
+        description: `isolate ${raw} with U+2066/U+2069`,
+        i18n: { key: "isolate-attr", params: { token: raw } }
       };
     }
     return {
       start: rawStart,
       end: rawEnd,
       replacement: "<bdi dir=\"ltr\">" + raw + "</bdi>",
-      description: `wrap ${raw} in <bdi dir="ltr">`
+      description: `wrap ${raw} in <bdi dir="ltr">`,
+      i18n: { key: "wrap-bdi", params: { token: raw } }
     };
   }
 
@@ -565,6 +570,9 @@ function toFinding(f, source, lineStarts, index, extra) {
   if (f.control) {
     finding.control = f.control;
     finding.controlKind = f.controlKind;
+  }
+  if (extra && extra.fields) {
+    Object.assign(finding, extra.fields);
   }
   if (extra && extra.fix) {
     Object.defineProperty(finding, "_fix", { value: extra.fix, enumerable: false });
@@ -600,7 +608,10 @@ function lintHtml(source, options = {}) {
         message: `The page language is "${lang}", but ${detail} The page renders left-to-right.`,
         suggestion: "Set dir=\"rtl\" on <html>.",
         length: 0
-      }, source, lineStarts, html.start, { fix }));
+      }, source, lineStarts, html.start, {
+        fix,
+        fields: { lang, dirDetail: dir === "ltr" ? "ltr" : "missing" }
+      }));
     }
   }
 
@@ -643,8 +654,12 @@ function lintHtml(source, options = {}) {
               replacement: "",
               description: dirAttr.value == null
                 ? "remove the empty dir attribute"
-                : `remove invalid dir="${dirAttr.value}"`
-            }
+                : `remove invalid dir="${dirAttr.value}"`,
+              i18n: dirAttr.value == null
+                ? { key: "remove-empty-dir" }
+                : { key: "remove-invalid-dir", params: { value: dirAttr.value } }
+            },
+            fields: { dirValue: dirAttr.value }
           }));
         }
       }

@@ -1,5 +1,7 @@
 "use strict";
 
+const i18n = globalThis.BidiLens.i18n;
+
 const CORE_FILES = [
   "core/chars.js",
   "core/tokens.js",
@@ -11,6 +13,7 @@ const CORE_FILES = [
 const ui = {
   scan: document.getElementById("scan"),
   copy: document.getElementById("copy"),
+  lang: document.getElementById("lang"),
   title: document.getElementById("pageTitle"),
   counts: document.getElementById("counts"),
   errors: document.getElementById("errorCount"),
@@ -20,8 +23,39 @@ const ui = {
   hint: document.getElementById("hint")
 };
 
+let locale = loadLocale();
 let activeTab = null;
+let lastFindings = null;
 let lastReport = null;
+let pageInfo = { title: "", url: "" };
+let phase = "idle"; // idle | loading | done | error
+let errorInfo = null; // { key } or { detail }
+
+function t(key, params) {
+  return i18n.t(locale, key, params);
+}
+
+function count(kind, n) {
+  return i18n.count(locale, kind, n);
+}
+
+function loadLocale() {
+  try {
+    const saved = localStorage.getItem("bidi-lens-locale");
+    if (saved === "ar" || saved === "en") return saved;
+  } catch {
+    // storage unavailable; fall through to browser language
+  }
+  return String(navigator.language || "").toLowerCase().startsWith("ar") ? "ar" : "en";
+}
+
+function saveLocale() {
+  try {
+    localStorage.setItem("bidi-lens-locale", locale);
+  } catch {
+    // ignore
+  }
+}
 
 function setHint(text, tone) {
   ui.hint.textContent = text;
@@ -31,39 +65,42 @@ function setHint(text, tone) {
 function describeError(err) {
   const message = String(err && err.message ? err.message : err);
   if (/cannot access|Cannot access|chrome:\/\/|edge:\/\/|extension:\/\//i.test(message)) {
-    return "This page is off limits to extensions. Try a normal http(s) page.";
+    return { key: "err.offLimits" };
   }
-  if (/No tab|no tab/i.test(message)) return "No active tab to scan.";
-  return message;
+  if (/No tab|no tab/i.test(message)) return { key: "err.noTab" };
+  return { detail: message };
 }
 
-async function getActiveTab() {
-  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tabs && tabs[0] ? tabs[0] : null;
+function localizedFinding(finding) {
+  const loc = i18n.finding(finding, locale);
+  return {
+    message: loc.message,
+    suggestion: loc.suggestion
+  };
 }
 
-async function injectCore(tabId) {
-  await chrome.scripting.executeScript({
-    target: { tabId },
-    files: CORE_FILES
-  });
-}
-
-async function scan(tabId) {
-  await injectCore(tabId);
-  const [result] = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: () => globalThis.BidiLens.dom.scanPage()
-  });
-  return Array.isArray(result && result.result) ? result.result : [];
+function buildReport() {
+  lastReport = {
+    page: { title: pageInfo.title, url: pageInfo.url },
+    findings: (lastFindings || []).map((finding) => {
+      const loc = localizedFinding(finding);
+      return {
+        ...finding,
+        message: loc.message,
+        suggestion: loc.suggestion
+      };
+    })
+  };
 }
 
 function render(findings) {
   const errors = findings.filter((f) => f.severity === "error").length;
   const warnings = findings.length - errors;
 
-  ui.errors.textContent = String(errors);
-  ui.warnings.textContent = String(warnings);
+  ui.errors.textContent = count("error", errors);
+  ui.errors.dataset.count = String(errors);
+  ui.warnings.textContent = count("warning", warnings);
+  ui.warnings.dataset.count = String(warnings);
   ui.counts.hidden = false;
 
   ui.list.textContent = "";
@@ -72,17 +109,18 @@ function render(findings) {
   if (!findings.length) {
     ui.empty.hidden = false;
     ui.empty.className = "clean";
-    ui.empty.textContent = "No bidi issues found on this page.";
+    ui.empty.textContent = t("clean");
     return;
   }
 
   ui.empty.hidden = true;
 
   for (const finding of findings) {
+    const loc = localizedFinding(finding);
     const item = document.createElement("li");
     item.className = "finding";
     item.dataset.id = finding.id;
-    item.title = "Click to scroll to it";
+    item.title = t("clickToScroll");
     item.tabIndex = 0;
     item.setAttribute("role", "button");
 
@@ -91,7 +129,7 @@ function render(findings) {
 
     const sev = document.createElement("span");
     sev.className = "sev sev-" + finding.severity;
-    sev.textContent = finding.severity;
+    sev.textContent = t("sev." + finding.severity);
 
     const rule = document.createElement("span");
     rule.className = "rule";
@@ -102,7 +140,7 @@ function render(findings) {
 
     const message = document.createElement("p");
     message.className = "finding-msg";
-    message.textContent = finding.message;
+    message.textContent = loc.message;
     item.append(message);
 
     if (finding.selector) {
@@ -112,10 +150,10 @@ function render(findings) {
       item.append(meta);
     }
 
-    if (finding.suggestion) {
+    if (loc.suggestion) {
       const fix = document.createElement("p");
       fix.className = "finding-fix";
-      fix.textContent = "fix: " + finding.suggestion;
+      fix.textContent = t("fixPrefix") + loc.suggestion;
       item.append(fix);
     }
 
@@ -139,10 +177,78 @@ function render(findings) {
   }
 }
 
+function renderPhase() {
+  ui.lang.textContent = locale === "ar" ? "EN" : "ع";
+  ui.lang.title = t("langSwitch");
+  ui.lang.setAttribute("aria-label", t("langSwitch"));
+  ui.copy.textContent = t("copy");
+  ui.title.textContent = pageInfo.title || t(phase === "idle" || phase === "loading" ? "checkingTab" : "thisTab");
+
+  if (phase === "idle" || phase === "loading") {
+    ui.scan.disabled = phase === "loading";
+    ui.scan.textContent = t(phase === "loading" ? "scanning" : "scan");
+    ui.copy.disabled = true;
+    ui.counts.hidden = true;
+    ui.list.hidden = true;
+    ui.empty.hidden = false;
+    ui.empty.className = "empty";
+    ui.empty.textContent = t("emptyInitial");
+    setHint(t("hintInitial"), "info");
+    return;
+  }
+
+  ui.scan.disabled = false;
+  ui.scan.textContent = t("scan");
+
+  if (phase === "error") {
+    ui.copy.disabled = true;
+    ui.counts.hidden = true;
+    ui.list.hidden = true;
+    ui.empty.hidden = false;
+    ui.empty.className = "empty";
+    ui.empty.textContent = t("scanFailed");
+    setHint(errorInfo && errorInfo.key ? t(errorInfo.key) : (errorInfo && errorInfo.detail) || "", "error");
+    return;
+  }
+
+  // done
+  const findings = lastFindings || [];
+  render(findings);
+  ui.copy.disabled = false;
+  setHint(findings.length ? t("hintFindings") : t("hintInitial"), "info");
+}
+
+function applyLocale() {
+  document.documentElement.lang = locale;
+  document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+  if (phase === "done") buildReport();
+  renderPhase();
+}
+
+async function getActiveTab() {
+  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tabs && tabs[0] ? tabs[0] : null;
+}
+
+async function injectCore(tabId) {
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    files: CORE_FILES
+  });
+}
+
+async function scan(tabId) {
+  await injectCore(tabId);
+  const [result] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: () => globalThis.BidiLens.dom.scanPage()
+  });
+  return Array.isArray(result && result.result) ? result.result : [];
+}
+
 async function runScan() {
-  ui.scan.disabled = true;
-  ui.scan.textContent = "Scanning…";
-  setHint("No data leaves the browser.", "info");
+  phase = "loading";
+  renderPhase();
 
   try {
     activeTab = activeTab || await getActiveTab();
@@ -150,36 +256,22 @@ async function runScan() {
       throw new Error("No active tab to scan.");
     }
 
-    ui.title.textContent = activeTab.title || activeTab.url || "This tab";
+    pageInfo = {
+      title: activeTab.title || activeTab.url || "",
+      url: activeTab.url || ""
+    };
 
     const findings = await scan(activeTab.id);
-    lastReport = {
-      page: {
-        title: activeTab.title || "",
-        url: activeTab.url || ""
-      },
-      findings
-    };
-    render(findings);
-    ui.copy.disabled = false;
-    setHint(
-      findings.length
-        ? "Highlighted in the page. Click a finding to scroll to it."
-        : "No data leaves the browser.",
-      "info"
-    );
+    lastFindings = findings;
+    phase = "done";
+    buildReport();
+    renderPhase();
   } catch (err) {
+    lastFindings = null;
     lastReport = null;
-    ui.copy.disabled = true;
-    ui.counts.hidden = true;
-    ui.list.hidden = true;
-    ui.empty.hidden = false;
-    ui.empty.className = "empty";
-    ui.empty.textContent = "Scan failed.";
-    setHint(describeError(err), "error");
-  } finally {
-    ui.scan.disabled = false;
-    ui.scan.textContent = "Scan page";
+    phase = "error";
+    errorInfo = describeError(err);
+    renderPhase();
   }
 }
 
@@ -188,14 +280,22 @@ async function copyReport() {
   const text = JSON.stringify(lastReport, null, 2);
   try {
     await navigator.clipboard.writeText(text);
-    ui.copy.textContent = "Copied";
-    setTimeout(() => { ui.copy.textContent = "Copy JSON"; }, 1400);
+    ui.copy.textContent = t("copied");
+    setTimeout(() => {
+      if (phase === "done") ui.copy.textContent = t("copy");
+    }, 1400);
   } catch {
-    setHint("Clipboard is blocked. Select the popup text instead.", "error");
+    setHint(t("err.clipboard"), "error");
   }
 }
 
 ui.scan.addEventListener("click", runScan);
 ui.copy.addEventListener("click", copyReport);
+ui.lang.addEventListener("click", () => {
+  locale = locale === "ar" ? "en" : "ar";
+  saveLocale();
+  applyLocale();
+});
 
+applyLocale();
 runScan();

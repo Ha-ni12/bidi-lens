@@ -373,8 +373,8 @@ async function waitForPopupScan(popup) {
         empty: document.getElementById("empty").textContent,
         countsHidden: document.getElementById("counts").hidden,
         findings: document.querySelectorAll("#findings .finding").length,
-        errors: document.getElementById("errorCount").textContent,
-        warnings: document.getElementById("warningCount").textContent,
+        errors: document.getElementById("errorCount").dataset.count || "0",
+        warnings: document.getElementById("warningCount").dataset.count || "0",
         copyDisabled: document.getElementById("copy").disabled
       };
     })()`);
@@ -442,7 +442,43 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
         copyState.label === "Copied" || /Clipboard is blocked/.test(copyState.hint),
         `copy gave feedback: ${JSON.stringify(copyState)}`
       );
-      console.log(`  ok  popup on e2e-dom.html: 4 findings, highlights, copy feedback (${copyState.label})`);
+
+      // Language switch: Arabic flips the popup to RTL, translates the UI
+      // and the finding text, and keeps the list. Toggle back to English so
+      // the next phases run in the default locale.
+      await popup.cdp.eval(`document.getElementById("lang").click()`);
+      await sleep(100);
+      const arState = await popup.cdp.eval(`({
+        dir: document.documentElement.dir,
+        lang: document.documentElement.lang,
+        scan: document.getElementById("scan").textContent,
+        copy: document.getElementById("copy").textContent,
+        findings: document.querySelectorAll("#findings .finding").length,
+        rule: document.querySelector("#findings .rule").textContent,
+        msg: document.querySelector("#findings .finding-msg").textContent,
+        fix: document.querySelector("#findings .finding-fix").textContent,
+        hint: document.getElementById("hint").textContent
+      })`);
+      assert.equal(arState.dir, "rtl");
+      assert.equal(arState.lang, "ar");
+      assert.equal(arState.findings, 4);
+      assert.equal(arState.rule, "unisolated-token");
+      assert.equal(arState.scan, "افحص الصفحة");
+      assert.equal(arState.copy, "نسخ JSON");
+      assert.match(arState.msg, /[\u0600-\u06FF]/);
+      assert.match(arState.fix, /^الإصلاح: /);
+      assert.match(arState.hint, /[\u0600-\u06FF]/);
+
+      await popup.cdp.eval(`document.getElementById("lang").click()`);
+      await sleep(100);
+      const backToEn = await popup.cdp.eval(`({
+        dir: document.documentElement.dir,
+        scan: document.getElementById("scan").textContent
+      })`);
+      assert.equal(backToEn.dir, "ltr");
+      assert.equal(backToEn.scan, "Scan page");
+
+      console.log(`  ok  popup on e2e-dom.html: 4 findings, highlights, copy feedback (${copyState.label}), EN/AR toggle`);
     } finally {
       popup.cdp.close();
       page.cdp.close();

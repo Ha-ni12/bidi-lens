@@ -32,6 +32,10 @@ body {
 
 .brand { display: flex; gap: 10px; align-items: center; min-width: 0; }
 
+.head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+
+.btn-lang { min-width: 34px; padding: 6px 8px; font-weight: 600; }
+
 .logo {
   flex: none;
   width: 34px;
@@ -52,7 +56,7 @@ h1 { margin: 0; font-size: 14px; letter-spacing: 0.01em; }
   margin: 2px 0 0;
   font-size: 11px;
   color: var(--muted);
-  max-width: 220px;
+  max-width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -91,8 +95,8 @@ h1 { margin: 0; font-size: 14px; letter-spacing: 0.01em; }
 }
 
 .count b { font-size: 13px; }
-.count-error b { color: var(--error); }
-.count-warning b { color: var(--warning); }
+.count-error { color: var(--error); }
+.count-warning { color: var(--warning); }
 
 .empty {
   margin: 0;

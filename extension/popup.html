@@ -15,12 +15,15 @@
         <p class="sub" id="pageTitle">Checking this tab…</p>
       </div>
     </div>
-    <button id="scan" class="btn btn-primary" type="button">Scan page</button>
+    <div class="head-actions">
+      <button id="lang" class="btn btn-lang" type="button" title="Switch language" aria-label="Switch language">ع</button>
+      <button id="scan" class="btn btn-primary" type="button">Scan page</button>
+    </div>
   </header>
 
   <div class="counts" id="counts" hidden>
-    <span class="count count-error"><b id="errorCount">0</b> errors</span>
-    <span class="count count-warning"><b id="warningCount">0</b> warnings</span>
+    <span class="count count-error" id="errorCount"></span>
+    <span class="count count-warning" id="warningCount"></span>
   </div>
 
   <p class="empty" id="empty">Open a page, then scan. Findings are highlighted in place.</p>
@@ -32,6 +35,7 @@
     <span class="hint" id="hint">No data leaves the browser.</span>
   </footer>
 
+  <script src="core/i18n.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

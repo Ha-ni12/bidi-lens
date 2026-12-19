@@ -261,6 +261,30 @@ test("CLI --fix does not apply rules disabled in config", () => {
   assert.match(written, /راسلنا على user@example\.com أو/);
 });
 
+test("CLI --fix --lang ar localizes fixes and summaries", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "page.html");
+  fs.writeFileSync(file, fixture("rtl-tokens.html"));
+
+  const dry = run([".", "--fix-dry-run", "--lang", "ar", "--no-color"], { cwd: dir });
+  assert.equal(dry.status, 0);
+  assert.match(dry.stdout, /الإصلاحات المتاحة: 6/);
+  assert.match(dry.stdout, /متاح\s+flipped-range\s+تغليف 1–9 بـ <bdi dir="ltr">/);
+  assert.match(dry.stdout, /الإصلاحات المتاحة: 6\. لا توجد مشاكل اتجاه نص في ملف واحد\./);
+  assert.equal(fs.readFileSync(file, "utf8"), fixture("rtl-tokens.html"));
+
+  const fixed = run([".", "--fix", "--lang", "ar", "--json"], { cwd: dir });
+  assert.equal(fixed.status, 0);
+  const report = JSON.parse(fixed.stdout);
+  assert.equal(report.summary.fixed, 6);
+  assert.match(report.results[0].fixes[0].description, /تغليف 1–9/);
+  assert.match(fs.readFileSync(file, "utf8"), /<bdi dir="ltr">1–9<\/bdi>/);
+
+  const clean = run([".", "--lang", "ar", "--no-color"], { cwd: dir });
+  assert.equal(clean.status, 0);
+  assert.match(clean.stdout, /لا توجد مشاكل اتجاه نص في ملف واحد\./);
+});
+
 test("CLI --fix reports unfixed findings and exits 2 when a file cannot be written", () => {
   const dir = tempDir();
   const file = path.join(dir, "page.html");

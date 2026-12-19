@@ -5,6 +5,7 @@
  * globalThis, which is all the CLI needs.
  */
 import "../../extension/core/chars.js";
+import "../../extension/core/i18n.js";
 import "../../extension/core/tokens.js";
 import "../../extension/core/controls.js";
 import "../../extension/core/rules.js";

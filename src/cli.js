@@ -30,6 +30,7 @@ Options:
   --fix                rewrite files, applying every safe fix
   --fix-dry-run        show what --fix would change, without writing
   --json               machine-readable output
+  --lang <en|ar>       output language: English (default) or Arabic
   --quiet              only show errors
   --max-warnings <n>   exit 1 when warnings exceed n
   --ignore <name>      skip a directory, path, or glob (repeatable)
@@ -79,6 +80,7 @@ function parseArgs(argv) {
     maxWarnings: null,
     ignores: [],
     config: null,
+    lang: null,
     help: false,
     version: false
   };
@@ -144,6 +146,14 @@ function parseArgs(argv) {
       opts.config = value;
       continue;
     }
+    if (arg === "--lang" || arg.startsWith("--lang=")) {
+      const value = arg === "--lang" ? argv[++i] : arg.split("=")[1];
+      if (value !== "en" && value !== "ar") {
+        throw usageError(`--lang must be "en" or "ar", got "${value == null ? "" : value}"`);
+      }
+      opts.lang = value;
+      continue;
+    }
     if (arg.startsWith("-")) {
       throw usageError(`Unknown option: ${arg}`);
     }
@@ -167,7 +177,7 @@ function loadConfig(opts) {
     : path.join(process.cwd(), "bidi-lens.config.json");
 
   if (!opts.config && !fs.existsSync(file)) {
-    return { ignores: [], rules: {}, maxWarnings: -1 };
+    return { ignores: [], rules: {}, maxWarnings: -1, language: null };
   }
 
   let data;
@@ -197,6 +207,14 @@ function loadConfig(opts) {
     }
   }
 
+  let language = null;
+  if (data.language != null) {
+    if (data.language !== "en" && data.language !== "ar") {
+      throw usageError(`language must be "en" or "ar", got "${data.language}"`);
+    }
+    language = data.language;
+  }
+
   let maxWarnings = -1;
   if (data.maxWarnings != null) {
     const n = Number(data.maxWarnings);
@@ -206,7 +224,7 @@ function loadConfig(opts) {
     maxWarnings = n;
   }
 
-  return { ignores, rules, maxWarnings };
+  return { ignores, rules, maxWarnings, language };
 }
 
 function globToRegExp(glob) {
@@ -363,6 +381,7 @@ export async function main(argv) {
 
   const ignores = config.ignores.concat(opts.ignores);
   const maxWarnings = opts.maxWarnings != null ? opts.maxWarnings : config.maxWarnings;
+  const locale = opts.lang || config.language || "en";
   const inputs = opts.paths.length ? opts.paths : ["."];
 
   let files;
@@ -432,13 +451,14 @@ export async function main(argv) {
       : !process.env.NO_COLOR && !!process.stdout.isTTY;
 
   if (opts.json) {
-    console.log(formatJson(results, { version: VERSION }));
+    console.log(formatJson(results, { version: VERSION, locale }));
   } else {
     console.log(formatPretty(results, {
       color,
       quiet: opts.quiet,
       fixMode: opts.fix || opts.fixDryRun,
       dryRun: opts.fixDryRun,
+      locale,
       version: VERSION
     }));
   }

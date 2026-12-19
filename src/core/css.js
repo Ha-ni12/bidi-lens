@@ -129,7 +129,7 @@ function findMatchingBrace(source, open, end) {
   return end;
 }
 
-function makeFinding(rule, message, suggestion, source, lineStarts, index, selector, fix) {
+function makeFinding(rule, message, suggestion, source, lineStarts, index, selector, fix, fields) {
   const meta = rules.RULE_META[rule] || { severity: "warning" };
   const pos = positionAt(lineStarts, index);
   const finding = {
@@ -144,6 +144,7 @@ function makeFinding(rule, message, suggestion, source, lineStarts, index, selec
     token: null,
     selector: selector || null
   };
+  if (fields) Object.assign(finding, fields);
   if (fix) Object.defineProperty(finding, "_fix", { value: fix, enumerable: false });
   return finding;
 }
@@ -169,8 +170,10 @@ function handleDeclaration(text, offset, selector, source, lineStarts, findings)
         start: propIndex,
         end: propIndex + rawProp.length,
         replacement: logical,
-        description: `replace \`${prop}\` with \`${logical}\``
-      }
+        description: `replace \`${prop}\` with \`${logical}\``,
+        i18n: { key: "css-replace", params: { from: prop, to: logical } }
+      },
+      { cssProp: prop, cssValue: null, cssLogical: logical }
     ));
     return;
   }
@@ -192,8 +195,13 @@ function handleDeclaration(text, offset, selector, source, lineStarts, findings)
       start: valueIndex,
       end: valueIndex + first[1].length,
       replacement: logicalValue,
-      description: `replace \`${prop}: ${first[1]}\` with \`${prop}: ${logicalValue}\``
-    }
+      description: `replace \`${prop}: ${first[1]}\` with \`${prop}: ${logicalValue}\``,
+      i18n: {
+        key: "css-replace",
+        params: { from: `${prop}: ${first[1]}`, to: `${prop}: ${logicalValue}` }
+      }
+    },
+    { cssProp: prop, cssValue: first[1], cssLogical: logicalValue }
   ));
 }
 
