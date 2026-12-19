@@ -1,0 +1,24 @@
+:root { --gap: 8px; }
+.card { margin-left: 12px; padding-right: 4px; }
+
+[dir="rtl"] .card {
+  margin-left: 12px;
+  padding-inline-start: 4px;
+  text-align: left;
+  float: right;
+}
+
+[dir="rtl"] .other {
+  border-top-left-radius: 4px;
+  border-left: 1px solid red;
+}
+
+html[lang="ar"] .x { right: 0; }
+
+@media (max-width: 600px) {
+  :dir(rtl) .m { margin-right: 2px; }
+}
+
+.card[dir="rtl"]:hover { left: 3px; }
+
+/* [dir="rtl"] .commented { margin-left: 1px; } */

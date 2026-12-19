@@ -1,0 +1,566 @@
+#!/usr/bin/env node
+/* Bidi Lens — browser end-to-end check.
+ *
+ * Drives a real Chrome/Edge over the DevTools protocol with zero dependencies:
+ *
+ *   Phase A  Inject the shared DOM scanner into live pages (fixtures, the
+ *            portfolio) and assert findings computed from real styles.
+ *   Phase B  Load the unpacked extension (a temp copy with a tiny service
+ *            worker so the test can open the action popup), run the actual
+ *            popup on a page, click findings, copy the report.
+ *   Phase C  Open the popup on a restricted page and check the error path.
+ *
+ * Run: npm run e2e     (set CHROME_PATH to override the browser binary)
+ */
+import http from "node:http";
+import fs from "node:fs";
+import os from "node:os";
+import net from "node:net";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const workspace = path.dirname(root);
+const extensionDir = path.join(root, "extension");
+const verbose = process.argv.includes("--verbose");
+
+// Branded Chrome (137+) ignores --load-extension, so Phase B needs Chromium,
+// Chrome for Testing, or another build that still honors it.
+function playwrightChromium() {
+  const bases = [
+    process.env.PLAYWRIGHT_BROWSERS_PATH,
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "ms-playwright"),
+    process.env.HOME && path.join(process.env.HOME, ".cache", "ms-playwright"),
+    process.env.HOME && path.join(process.env.HOME, "Library", "Caches", "ms-playwright")
+  ].filter(Boolean);
+
+  const rels = [
+    ["chrome-win64", "chrome.exe"],
+    ["chrome-win", "chrome.exe"],
+    ["chrome-linux", "chrome"],
+    ["chrome-linux64", "chrome"],
+    ["chrome-mac", "Chromium.app", "Contents", "MacOS", "Chromium"]
+  ];
+
+  const found = [];
+  for (const base of bases) {
+    let entries;
+    try {
+      entries = fs.readdirSync(base);
+    } catch {
+      continue;
+    }
+    for (const entry of entries.filter((name) => name.startsWith("chromium-")).sort().reverse()) {
+      for (const rel of rels) {
+        const candidate = path.join(base, entry, ...rel);
+        if (fs.existsSync(candidate)) found.push(candidate);
+      }
+    }
+  }
+  return found;
+}
+
+const BROWSERS = [
+  process.env.CHROME_PATH,
+  ...playwrightChromium(),
+  "C:\\Program Files\\Chromium\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Chromium\\Application\\chrome.exe",
+  process.env.LOCALAPPDATA &&
+    path.join(process.env.LOCALAPPDATA, "Google", "Chrome for Testing", "Application", "chrome.exe"),
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser"
+].filter(Boolean);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json"
+};
+
+function startServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      let pathname;
+      try {
+        pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+      } catch {
+        res.writeHead(400).end("bad request");
+        return;
+      }
+      const file = path.normalize(path.join(workspace, pathname));
+      if (!file.startsWith(workspace + path.sep)) {
+        res.writeHead(403).end("forbidden");
+        return;
+      }
+      fs.readFile(file, (err, data) => {
+        if (err) {
+          res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+          return;
+        }
+        res.writeHead(200, {
+          "content-type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream",
+          "cache-control": "no-store"
+        });
+        res.end(data);
+      });
+    });
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve(server));
+  });
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+class CDP {
+  constructor(url) {
+    this.url = url;
+    this.nextId = 0;
+    this.pending = new Map();
+    this.ws = null;
+  }
+
+  async connect() {
+    this.ws = new WebSocket(this.url);
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener("open", resolve, { once: true });
+      this.ws.addEventListener("error", () => reject(new Error(`cannot connect to ${this.url}`)), { once: true });
+    });
+    this.ws.addEventListener("message", (event) => {
+      const message = JSON.parse(String(event.data));
+      if (message.id && this.pending.has(message.id)) {
+        const { resolve, reject } = this.pending.get(message.id);
+        this.pending.delete(message.id);
+        if (message.error) reject(new Error(message.error.message));
+        else resolve(message.result);
+      }
+    });
+  }
+
+  send(method, params = {}) {
+    const id = ++this.nextId;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async eval(expression, { value = true, awaitPromise = true, userGesture = false } = {}) {
+    const result = await this.send("Runtime.evaluate", {
+      expression,
+      returnByValue: value,
+      awaitPromise,
+      userGesture
+    });
+    if (result.exceptionDetails) {
+      const detail = result.exceptionDetails.exception && result.exceptionDetails.exception.description;
+      throw new Error(`${result.exceptionDetails.text}${detail ? `: ${detail}` : ""}`);
+    }
+    return result.result.value;
+  }
+
+  close() {
+    try {
+      this.ws.close();
+    } catch {
+      // already closed
+    }
+  }
+}
+
+async function launchBrowser(browserPath, extensionPath, port, userDataDir) {
+  const args = [
+    `--user-data-dir=${userDataDir}`,
+    `--remote-debugging-port=${port}`,
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-sync",
+    "--disable-features=Translate",
+    "--window-size=1280,900",
+    `--load-extension=${extensionPath}`,
+    `--disable-extensions-except=${extensionPath}`,
+    "about:blank"
+  ];
+  const child = spawn(browserPath, args, { stdio: verbose ? "inherit" : "ignore" });
+  const version = await poll(async () => {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/json/version`);
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  }, 15000);
+  if (!version) {
+    child.kill();
+    throw new Error("browser did not open its debugging port");
+  }
+  return { child, browserWs: version.webSocketDebuggerUrl };
+}
+
+async function poll(fn, timeout = 10000, interval = 100) {
+  const started = Date.now();
+  for (;;) {
+    const value = await fn();
+    if (value) return value;
+    if (Date.now() - started > timeout) return null;
+    await sleep(interval);
+  }
+}
+
+async function newPage(port, url) {
+  const res = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, { method: "PUT" });
+  if (!res.ok) throw new Error(`cannot open ${url}: ${res.status}`);
+  const target = await res.json();
+  const cdp = new CDP(target.webSocketDebuggerUrl);
+  await cdp.connect();
+  await cdp.send("Runtime.enable");
+  const ready = await poll(
+    () => cdp.eval("location.href !== 'about:blank' && document.readyState === 'complete'"),
+    10000
+  );
+  if (!ready) throw new Error(`page did not finish loading: ${url}`);
+  return { target, cdp };
+}
+
+async function listTargets(port) {
+  const res = await fetch(`http://127.0.0.1:${port}/json/list`);
+  return res.ok ? res.json() : [];
+}
+
+async function closeTarget(browser, targetId) {
+  try {
+    await browser.send("Target.closeTarget", { targetId });
+  } catch {
+    // already gone
+  }
+}
+
+async function activateTarget(port, targetId) {
+  const res = await fetch(`http://127.0.0.1:${port}/json/activate/${targetId}`);
+  if (!res.ok) throw new Error(`cannot activate target ${targetId}`);
+}
+
+async function pageFindings(cdp) {
+  const files = ["chars.js", "tokens.js", "controls.js", "rules.js", "dom.js"];
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(extensionDir, "core", file), "utf8");
+    await cdp.eval(source, { value: false });
+  }
+  const json = await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.scanPage())");
+  return JSON.parse(json);
+}
+
+function summarize(findings) {
+  return findings.map((f) => `${f.rule}:${f.severity}:${f.token || f.selector || ""}`);
+}
+
+/* ---------------------------------------------------------------- Phase A */
+
+async function phaseDomScanner(port, server, browser) {
+  const origin = `http://127.0.0.1:${server.address().port}`;
+
+  async function scan(url, expected, settle = 0) {
+    const { target, cdp } = await newPage(port, url);
+    try {
+      if (settle) await sleep(settle);
+      const findings = await pageFindings(cdp);
+      assert.deepEqual(summarize(findings), expected, `findings for ${url}`);
+      console.log(`  ok  DOM ${url}  (${findings.length} finding${findings.length === 1 ? "" : "s"})`);
+    } finally {
+      cdp.close();
+      await closeTarget(browser, target.id);
+    }
+  }
+
+  await scan(`${origin}/bidi-lens/tests/fixtures/rtl-tokens.html`, [
+    "flipped-range:warning:1–9",
+    "flipped-range:warning:10–20",
+    "unisolated-token:warning:user@example.com",
+    "flipped-number:warning:+90 555 123 4567",
+    "unisolated-token:warning:https://onyxyem.com/pricing",
+    "unisolated-token:warning:onyxyem.com"
+  ]);
+
+  await scan(`${origin}/bidi-lens/tests/fixtures/clean.html`, []);
+
+  await scan(`${origin}/bidi-lens/tests/fixtures/e2e-dom.html`, [
+    "unisolated-token:warning:user@example.com",
+    "unisolated-token:warning:bad@example.com",
+    "rtl-block-ltr:warning:div#block-bad",
+    "rtl-text-align:warning:div#align-bad.ltr-left"
+  ]);
+
+  await scan(`${origin}/bidi-lens/tests/fixtures/bad-page.html`, [
+    "page-direction:error:html"
+  ]);
+
+  // The real portfolio: the AR page must come out clean, including the
+  // terminal that is deliberately dir="ltr" and the isolated tokens.
+  await scan(`${origin}/portfolio/ar/index.html`, [], 800);
+  await scan(`${origin}/portfolio/index.html`, [], 300);
+
+  return origin;
+}
+
+/* ---------------------------------------------------------------- Phase B */
+
+async function waitForExtensionSw(port) {
+  const target = await poll(async () => {
+    const targets = await listTargets(port);
+    return targets.find((t) => t.type === "service_worker" && /^chrome-extension:\/\/[a-p]{32}\/sw\.js/.test(t.url));
+  }, 15000);
+  if (!target) throw new Error("extension service worker did not start");
+  const match = target.url.match(/^chrome-extension:\/\/([a-p]{32})\//);
+  return { target, extensionId: match[1] };
+}
+
+async function waitForPopup(port, extensionId, timeout = 8000) {
+  const target = await poll(async () => {
+    const targets = await listTargets(port);
+    return targets.find((t) => t.url === `chrome-extension://${extensionId}/popup.html`);
+  }, timeout);
+  if (!target) throw new Error("action popup did not open");
+  const cdp = new CDP(target.webSocketDebuggerUrl);
+  await cdp.connect();
+  await cdp.send("Runtime.enable");
+  return { target, cdp };
+}
+
+async function openPopup(sw, browser, port, extensionId) {
+  const before = await listTargets(port);
+  const existing = before.find((t) => t.url === `chrome-extension://${extensionId}/popup.html`);
+  if (existing) await closeTarget(browser, existing.id);
+
+  const opened = await sw.eval("chrome.action.openPopup().then(() => 'opened', (err) => { throw err; })", {
+    userGesture: true
+  }).catch((err) => `error: ${err.message}`);
+  assert.equal(opened, "opened", "chrome.action.openPopup failed");
+
+  const popup = await waitForPopup(port, extensionId);
+  return popup;
+}
+
+async function waitForPopupScan(popup) {
+  const settled = await poll(async () => {
+    const state = await popup.cdp.eval(`(() => {
+      const hint = document.getElementById("hint");
+      const scanning = document.getElementById("scan").disabled;
+      const title = document.getElementById("pageTitle").textContent;
+      if (scanning || title === "Checking this tab\\u2026") return null;
+      return {
+        hint: hint ? hint.textContent : "",
+        title,
+        empty: document.getElementById("empty").textContent,
+        countsHidden: document.getElementById("counts").hidden,
+        findings: document.querySelectorAll("#findings .finding").length,
+        errors: document.getElementById("errorCount").textContent,
+        warnings: document.getElementById("warningCount").textContent,
+        copyDisabled: document.getElementById("copy").disabled
+      };
+    })()`);
+    return state;
+  }, 10000);
+  assert.ok(settled, "popup scan did not finish");
+  return settled;
+}
+
+async function runPopupOnUrl(sw, browser, port, extensionId, url, settle = 0) {
+  const page = await newPage(port, url);
+  await activateTarget(port, page.target.id);
+  if (settle) await sleep(settle);
+
+  const popup = await openPopup(sw, browser, port, extensionId);
+  try {
+    const state = await waitForPopupScan(popup);
+    return { page, popup, state };
+  } catch (err) {
+    popup.cdp.close();
+    page.cdp.close();
+    throw err;
+  }
+}
+
+async function phasePopup(port, sw, browser, extensionId, origin) {
+  // 1. A page with findings: popup lists them, highlights the page, copies JSON.
+  {
+    const { page, popup, state } = await runPopupOnUrl(
+      sw, browser, port, extensionId, `${origin}/bidi-lens/tests/fixtures/e2e-dom.html`
+    );
+    try {
+      if (verbose) console.log("  popup state:", JSON.stringify(state));
+      assert.equal(state.findings, 4, `popup state: ${JSON.stringify(state)}`);
+      assert.equal(state.errors, "0");
+      assert.equal(state.warnings, "4");
+      assert.equal(state.copyDisabled, false);
+      assert.match(state.hint, /Click a finding/);
+
+      const rules = await popup.cdp.eval(
+        `Array.from(document.querySelectorAll("#findings .rule"), (el) => el.textContent)`
+      );
+      assert.deepEqual([...rules].sort(), [
+        "rtl-block-ltr", "rtl-text-align", "unisolated-token", "unisolated-token"
+      ]);
+
+      // Element-level findings are marked in the real page DOM.
+      const marked = await page.cdp.eval(
+        `Array.from(document.querySelectorAll("[data-bidi-lens]"), (el) => el.id + ":" + el.dataset.bidiLens)`
+      );
+      assert.deepEqual(marked, ["block-bad:warning", "align-bad:warning"]);
+
+      // Clicking a finding asks the extension to focus it in the page.
+      await popup.cdp.eval(`document.querySelector("#findings .finding").click()`);
+
+      // Copy JSON: clipboard may be blocked without focus, so accept either
+      // "Copied" or the explicit clipboard error hint, never a silent no-op.
+      await popup.cdp.eval(`document.getElementById("copy").click()`, { userGesture: true });
+      await sleep(150);
+      const copyState = await popup.cdp.eval(`({
+        label: document.getElementById("copy").textContent,
+        hint: document.getElementById("hint").textContent
+      })`);
+      assert.ok(
+        copyState.label === "Copied" || /Clipboard is blocked/.test(copyState.hint),
+        `copy gave feedback: ${JSON.stringify(copyState)}`
+      );
+      console.log(`  ok  popup on e2e-dom.html: 4 findings, highlights, copy feedback (${copyState.label})`);
+    } finally {
+      popup.cdp.close();
+      page.cdp.close();
+      await closeTarget(browser, popup.target.id);
+      await closeTarget(browser, page.target.id);
+    }
+  }
+
+  // 2. The portfolio AR page: scan comes back clean.
+  {
+    const { page, popup, state } = await runPopupOnUrl(
+      sw, browser, port, extensionId, `${origin}/portfolio/ar/index.html`, 500
+    );
+    try {
+      assert.equal(state.findings, 0);
+      assert.equal(state.errors, "0");
+      assert.equal(state.warnings, "0");
+      assert.equal(state.empty, "No bidi issues found on this page.");
+      assert.match(state.hint, /No data leaves the browser/);
+      console.log("  ok  popup on portfolio AR page: clean");
+    } finally {
+      popup.cdp.close();
+      page.cdp.close();
+      await closeTarget(browser, popup.target.id);
+      await closeTarget(browser, page.target.id);
+    }
+  }
+
+  // 3. A restricted page: clear error instead of a crash or empty state.
+  {
+    const { page, popup, state } = await runPopupOnUrl(
+      sw, browser, port, extensionId, "chrome://version/"
+    );
+    try {
+      assert.equal(state.findings, 0);
+      assert.equal(state.empty, "Scan failed.");
+      assert.match(state.hint, /off limits to extensions/);
+      console.log("  ok  popup on chrome://version/: friendly restricted-page error");
+    } finally {
+      popup.cdp.close();
+      page.cdp.close();
+      await closeTarget(browser, popup.target.id);
+      await closeTarget(browser, page.target.id);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------- main */
+
+const server = await startServer();
+const browserPath = BROWSERS.find((candidate) => fs.existsSync(candidate));
+if (!browserPath) {
+  console.error(
+    "No Chromium/Chrome for Testing binary found. Branded Chrome ignores --load-extension " +
+    "since version 137. Install Playwright's Chromium or set CHROME_PATH."
+  );
+  process.exit(2);
+}
+
+// A temp copy of the extension adds a tiny service worker and a host
+// permission for the local test server. The worker only exists so the test can
+// call chrome.action.openPopup() from CDP, and the host permission stands in
+// for activeTab, which Chrome only grants on a real toolbar click. Every other
+// file (popup, core, all other manifest fields) is byte-identical to
+// extension/.
+const extCopy = fs.mkdtempSync(path.join(os.tmpdir(), "bidi-lens-ext-"));
+fs.cpSync(extensionDir, extCopy, { recursive: true });
+const manifest = JSON.parse(fs.readFileSync(path.join(extCopy, "manifest.json"), "utf8"));
+manifest.background = { service_worker: "sw.js" };
+manifest.host_permissions = ["http://127.0.0.1/*"];
+fs.writeFileSync(path.join(extCopy, "manifest.json"), JSON.stringify(manifest, null, 2));
+fs.writeFileSync(
+  path.join(extCopy, "sw.js"),
+  "setInterval(() => chrome.runtime.getPlatformInfo(), 5000);\n"
+);
+
+const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bidi-lens-profile-"));
+const port = await freePort();
+let child;
+let browser;
+let swCdp;
+let exitCode = 0;
+
+try {
+  console.log(`Browser: ${browserPath}`);
+  const launched = await launchBrowser(browserPath, extCopy, port, userDataDir);
+  child = launched.child;
+  browser = new CDP(launched.browserWs);
+  await browser.connect();
+
+  try {
+    const origin = await phaseDomScanner(port, server, browser);
+
+    const { target: swTarget, extensionId } = await waitForExtensionSw(port);
+    swCdp = new CDP(swTarget.webSocketDebuggerUrl);
+    await swCdp.connect();
+
+    console.log("Extension popup (temp copy with e2e service worker):");
+    await phasePopup(port, swCdp, browser, extensionId, origin);
+  } catch (err) {
+    exitCode = 1;
+    console.error("e2e failed:", err.message);
+    if (verbose) console.error(err);
+    process.exitCode = 1;
+  }
+} finally {
+  try { swCdp && swCdp.close(); } catch {}
+  try { browser && browser.close(); } catch {}
+  if (child) {
+    child.kill();
+    await sleep(500);
+    try { child.kill("SIGKILL"); } catch {}
+  }
+  server.close();
+  await sleep(300);
+  for (const dir of [extCopy, userDataDir]) {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+  if (exitCode === 0) console.log("e2e: all checks passed");
+  else process.exitCode = 1;
+}

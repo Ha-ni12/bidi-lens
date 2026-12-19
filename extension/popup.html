@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bidi Lens</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">ب</span>
+      <div>
+        <h1>Bidi Lens</h1>
+        <p class="sub" id="pageTitle">Checking this tab…</p>
+      </div>
+    </div>
+    <button id="scan" class="btn btn-primary" type="button">Scan page</button>
+  </header>
+
+  <div class="counts" id="counts" hidden>
+    <span class="count count-error"><b id="errorCount">0</b> errors</span>
+    <span class="count count-warning"><b id="warningCount">0</b> warnings</span>
+  </div>
+
+  <p class="empty" id="empty">Open a page, then scan. Findings are highlighted in place.</p>
+
+  <ul class="findings" id="findings" hidden></ul>
+
+  <footer class="foot">
+    <button id="copy" class="btn" type="button" disabled>Copy JSON</button>
+    <span class="hint" id="hint">No data leaves the browser.</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

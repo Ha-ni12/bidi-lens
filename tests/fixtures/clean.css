@@ -1,0 +1,17 @@
+:root { --gap: 8px; }
+
+.card {
+  margin-inline-start: 12px;
+  margin-inline-end: 8px;
+  padding-inline: 4px;
+}
+
+[dir="rtl"] .card {
+  margin-inline: 12px;
+  text-align: start;
+  inset-inline-start: 0;
+}
+
+[dir="rtl"] .card::after {
+  content: "margin-left: 12px";
+}

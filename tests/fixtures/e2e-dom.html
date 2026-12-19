@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bidi Lens DOM e2e</title>
+<style>
+  body { background: #111; color: #eee; font-family: sans-serif; }
+  .ltr-left { text-align: left; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <div id="block-bad">هذه فقرة عربية بلا اتجاه داخل صفحة إنجليزية.</div>
+  <div id="block-explicit" dir="ltr">هذه فقرة عربية باتجاه صريح.</div>
+  <div id="align-bad" dir="rtl" class="ltr-left">نص عربي بمحاذاة يسار.</div>
+  <div id="align-ok" dir="rtl" style="text-align: start">نص عربي بمحاذاة صحيحة.</div>
+  <div id="hidden" class="hidden">راسلنا على hidden@example.com</div>
+  <p id="auto-bad" dir="auto">مرحبا user@example.com</p>
+  <p id="isolated" dir="rtl">راسلنا على <bdi dir="ltr">good@example.com</bdi> الآن.</p>
+  <p id="token" dir="rtl">راسلنا على bad@example.com الآن.</p>
+</body>
+</html>

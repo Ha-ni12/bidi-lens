@@ -1,0 +1,590 @@
+/* Bidi Lens — static HTML analysis.
+ *
+ * A tolerant tokenizer and tree builder, not a spec-complete HTML parser. It
+ * only needs to know where text lives, which direction it inherits, and where
+ * a finding sits in the source. The live DOM path (extension) is the accurate
+ * mode; this is the one that runs in CI.
+ */
+import { BidiLens } from "./browser.js";
+
+const chars = BidiLens.chars;
+const rules = BidiLens.rules;
+
+const VOID_TAGS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
+  "meta", "param", "source", "track", "wbr"
+]);
+
+const RAW_TAGS = new Set([
+  "script", "style", "textarea", "title", "xmp", "iframe", "noembed",
+  "noframes", "plaintext"
+]);
+
+const SKIP_TEXT_TAGS = new Set([
+  "head", "script", "style", "noscript", "template", "title", "textarea"
+]);
+
+const CODE_TAGS = new Set(["pre", "code", "kbd", "samp"]);
+
+const BLOCK_TAGS = new Set([
+  "address", "article", "aside", "blockquote", "body", "caption", "dd",
+  "details", "dialog", "div", "dl", "dt", "fieldset", "figcaption", "figure",
+  "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hgroup",
+  "hr", "html", "legend", "li", "main", "nav", "ol", "p", "pre", "section",
+  "summary", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul"
+]);
+
+// Starting one of these while a <p> is open implicitly closes the <p>.
+const P_CLOSERS = new Set([
+  "address", "article", "aside", "blockquote", "details", "div", "dl",
+  "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3",
+  "h4", "h5", "h6", "header", "hgroup", "hr", "main", "menu", "nav", "ol",
+  "p", "pre", "section", "table", "ul"
+]);
+
+// Visual text surfaces. aria-label is deliberately excluded: it is spoken,
+// not rendered, so bidi reordering does not apply to it.
+const TEXT_ATTRS = ["placeholder", "title", "alt"];
+
+const NAMED_ENTITIES = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0",
+  copy: "\u00a9", hellip: "\u2026", mdash: "\u2014", ndash: "\u2013",
+  lsquo: "\u2018", rsquo: "\u2019", ldquo: "\u201c", rdquo: "\u201d",
+  times: "\u00d7", middot: "\u00b7", lrm: "\u200e", rlm: "\u200f"
+};
+
+function isNameChar(ch) {
+  return /[A-Za-z0-9:-]/.test(ch);
+}
+
+function isNameStart(ch) {
+  return /[A-Za-z]/.test(ch);
+}
+
+function decodeEntities(text) {
+  return text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, function (match, body) {
+    if (body[0] === "#") {
+      const hex = body[1] === "x" || body[1] === "X";
+      const code = parseInt(hex ? body.slice(2) : body.slice(1), hex ? 16 : 10);
+      if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return match;
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        return match;
+      }
+    }
+    return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, body)
+      ? NAMED_ENTITIES[body]
+      : match;
+  });
+}
+
+function computeLineStarts(source) {
+  const starts = [0];
+  for (let i = 0; i < source.length; i++) {
+    if (source.charCodeAt(i) === 10) starts.push(i + 1);
+  }
+  return starts;
+}
+
+function positionAt(lineStarts, index) {
+  let lo = 0;
+  let hi = lineStarts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (lineStarts[mid] <= index) lo = mid;
+    else hi = mid - 1;
+  }
+  return { line: lo + 1, column: index - lineStarts[lo] + 1 };
+}
+
+function lineAt(source, lineStarts, line) {
+  const start = lineStarts[line - 1];
+  const end = line < lineStarts.length ? lineStarts[line] - 1 : source.length;
+  return source.slice(start, end).replace(/\r$/, "");
+}
+
+function getAttr(el, name) {
+  if (!el || el.type !== "element") return null;
+  for (let i = 0; i < el.attrs.length; i++) {
+    if (el.attrs[i].name === name) return el.attrs[i];
+  }
+  return null;
+}
+
+function attrValue(el, name) {
+  const attr = getAttr(el, name);
+  return attr ? attr.value : null;
+}
+
+function hasAttr(el, name) {
+  return !!getAttr(el, name);
+}
+
+function findRawClose(lowerSource, tag, from) {
+  const needle = "</" + tag;
+  let index = lowerSource.indexOf(needle, from);
+  while (index !== -1) {
+    const after = lowerSource[index + needle.length];
+    if (after === undefined || after === ">" || /\s/.test(after)) return index;
+    index = lowerSource.indexOf(needle, index + 2);
+  }
+  return -1;
+}
+
+function parse(source) {
+  const lowerSource = source.toLowerCase();
+  const root = {
+    type: "root",
+    tag: null,
+    attrs: [],
+    children: [],
+    parent: null,
+    start: 0,
+    end: source.length
+  };
+  const stack = [root];
+  let i = 0;
+
+  const top = () => stack[stack.length - 1];
+
+  function addText(text, start) {
+    if (!text) return;
+    const parent = top();
+    parent.children.push({
+      type: "text",
+      text,
+      raw: text,
+      start,
+      end: start + text.length,
+      parent
+    });
+  }
+
+  function autoClose(name) {
+    const current = top();
+    if (current.type !== "element") return;
+    if (current.tag === "p" && P_CLOSERS.has(name)) {
+      stack.pop();
+    } else if (current.tag === "li" && name === "li") {
+      stack.pop();
+    } else if ((current.tag === "td" || current.tag === "th") &&
+               (name === "td" || name === "th" || name === "tr")) {
+      stack.pop();
+    } else if (current.tag === "tr" &&
+               (name === "tr" || name === "tbody" || name === "thead" || name === "tfoot")) {
+      stack.pop();
+    } else if (current.tag === "option" && (name === "option" || name === "optgroup")) {
+      stack.pop();
+    }
+  }
+
+  function closeTag(name) {
+    for (let k = stack.length - 1; k >= 1; k--) {
+      if (stack[k].tag === name) {
+        stack.length = k;
+        return;
+      }
+    }
+  }
+
+  while (i < source.length) {
+    if (source[i] !== "<") {
+      let j = source.indexOf("<", i);
+      if (j === -1) j = source.length;
+      addText(source.slice(i, j), i);
+      i = j;
+      continue;
+    }
+
+    if (source.startsWith("<!--", i)) {
+      const end = source.indexOf("-->", i + 4);
+      i = end === -1 ? source.length : end + 3;
+      continue;
+    }
+
+    if (source.startsWith("<![CDATA[", i)) {
+      const end = source.indexOf("]]>", i + 9);
+      i = end === -1 ? source.length : end + 3;
+      continue;
+    }
+
+    if (source[i + 1] === "!" || source[i + 1] === "?") {
+      const end = source.indexOf(">", i + 2);
+      i = end === -1 ? source.length : end + 1;
+      continue;
+    }
+
+    if (source[i + 1] === "/") {
+      let j = i + 2;
+      while (j < source.length && isNameChar(source[j])) j++;
+      const name = source.slice(i + 2, j).toLowerCase();
+      const end = source.indexOf(">", j);
+      i = end === -1 ? source.length : end + 1;
+      closeTag(name);
+      continue;
+    }
+
+    if (isNameStart(source[i + 1])) {
+      const tagStart = i;
+      let j = i + 1;
+      while (j < source.length && isNameChar(source[j])) j++;
+      const name = source.slice(i + 1, j).toLowerCase();
+      const attrs = [];
+      let selfClose = false;
+
+      while (j < source.length) {
+        while (j < source.length && /\s/.test(source[j])) j++;
+        if (j >= source.length) break;
+        if (source[j] === ">") {
+          j++;
+          break;
+        }
+        if (source[j] === "/" && source[j + 1] === ">") {
+          selfClose = true;
+          j += 2;
+          break;
+        }
+        if (source[j] === "/") {
+          j++;
+          continue;
+        }
+
+        const attrStart = j;
+        let attrName = "";
+        while (j < source.length && !/[\s=/>]/.test(source[j])) {
+          attrName += source[j];
+          j++;
+        }
+        if (!attrName) {
+          j++;
+          continue;
+        }
+
+        while (j < source.length && /\s/.test(source[j])) j++;
+
+        let value = null;
+        let valueStart = -1;
+        if (source[j] === "=") {
+          j++;
+          while (j < source.length && /\s/.test(source[j])) j++;
+          const quote = source[j];
+          if (quote === '"' || quote === "'") {
+            j++;
+            valueStart = j;
+            const valueFrom = j;
+            while (j < source.length && source[j] !== quote) j++;
+            value = source.slice(valueFrom, j);
+            if (j < source.length) j++;
+          } else {
+            valueStart = j;
+            const valueFrom = j;
+            while (j < source.length && !/[\s>]/.test(source[j])) j++;
+            value = source.slice(valueFrom, j);
+          }
+        }
+
+        attrs.push({
+          name: attrName.toLowerCase(),
+          value,
+          valueStart,
+          start: attrStart,
+          end: j
+        });
+      }
+
+      const node = {
+        type: "element",
+        tag: name,
+        attrs,
+        children: [],
+        parent: null,
+        start: tagStart,
+        end: j,
+        selfClose
+      };
+
+      autoClose(name);
+      const parent = top();
+      node.parent = parent;
+      parent.children.push(node);
+
+      if (!VOID_TAGS.has(name) && !selfClose) stack.push(node);
+      i = j;
+
+      if (RAW_TAGS.has(name)) {
+        const close = findRawClose(lowerSource, name, i);
+        const contentEnd = close === -1 ? source.length : close;
+        if (contentEnd > i) {
+          node.children.push({
+            type: "text",
+            text: source.slice(i, contentEnd),
+            raw: source.slice(i, contentEnd),
+            start: i,
+            end: contentEnd,
+            parent: node,
+            rawText: true
+          });
+        }
+        i = close === -1 ? source.length : close;
+      }
+      continue;
+    }
+
+    // A stray "<" is text.
+    addText("<", i);
+    i++;
+  }
+
+  return { root };
+}
+
+function textContent(node, cache) {
+  if (node.type === "text") return node.rawText ? "" : node.text;
+  if (node.type !== "element" && node.type !== "root") return "";
+  if (cache && cache.has(node)) return cache.get(node);
+  if (node.type === "element") {
+    if (SKIP_TEXT_TAGS.has(node.tag)) return "";
+    if (hasAttr(node, "hidden")) return "";
+  }
+  let out = "";
+  for (let i = 0; i < node.children.length; i++) {
+    out += textContent(node.children[i], cache);
+  }
+  if (cache) cache.set(node, out);
+  return out;
+}
+
+function resolveDirs(node, inheritedDir, inheritedExplicit, cache) {
+  if (node.type === "element") {
+    const dirAttr = getAttr(node, "dir");
+    let dir = inheritedDir;
+    let explicit = null;
+
+    if (dirAttr) {
+      const value = String(dirAttr.value || "").toLowerCase();
+      if (value === "ltr" || value === "rtl") {
+        dir = value;
+        explicit = value;
+      } else if (value === "auto") {
+        dir = chars.firstStrongDir(textContent(node, cache)) || inheritedDir;
+        explicit = "auto";
+      } else {
+        explicit = value;
+      }
+    }
+
+    // Setting dir on <html> is a page-wide default, not a decision about a
+    // specific block, so it does not count as an explicit direction.
+    node._dir = dir;
+    node._explicitDir = explicit;
+    node._explicitAncestor = inheritedExplicit || (!!dirAttr && node.tag !== "html");
+  }
+
+  if (node.children) {
+    const childDir = node.type === "element" ? node._dir : inheritedDir;
+    const childExplicit = node.type === "element" ? node._explicitAncestor : inheritedExplicit;
+    for (let i = 0; i < node.children.length; i++) {
+      resolveDirs(node.children[i], childDir, childExplicit, cache);
+    }
+  }
+}
+
+function findFirstElement(node, tag) {
+  if (node.type === "element" && node.tag === tag) return node;
+  if (!node.children) return null;
+  for (let i = 0; i < node.children.length; i++) {
+    const found = findFirstElement(node.children[i], tag);
+    if (found) return found;
+  }
+  return null;
+}
+
+function hasAncestorTag(node, tags) {
+  for (let n = node; n && n.type === "element"; n = n.parent) {
+    if (tags.has(n.tag)) return true;
+  }
+  return false;
+}
+
+function hasHiddenAncestor(node) {
+  for (let n = node; n && n.type === "element"; n = n.parent) {
+    if (hasAttr(n, "hidden")) return true;
+  }
+  return false;
+}
+
+function isCodeLike(node) {
+  for (let n = node; n && n.type === "element"; n = n.parent) {
+    if (CODE_TAGS.has(n.tag)) return true;
+    if (hasAttr(n, "contenteditable")) return true;
+  }
+  return false;
+}
+
+function hasDirBelow(node, block) {
+  for (let n = node; n && n !== block; n = n.parent) {
+    if (n.type === "element" && getAttr(n, "dir")) return true;
+  }
+  return false;
+}
+
+function nearestBlock(node) {
+  for (let n = node; n && n.type === "element"; n = n.parent) {
+    if (BLOCK_TAGS.has(n.tag)) return n;
+  }
+  return null;
+}
+
+function toFinding(f, source, lineStarts, index, token) {
+  const pos = positionAt(lineStarts, Math.max(0, Math.min(index, source.length)));
+  const lineText = lineAt(source, lineStarts, pos.line);
+  return {
+    rule: f.rule,
+    severity: f.severity,
+    message: f.message,
+    suggestion: f.suggestion,
+    line: pos.line,
+    column: pos.column,
+    endColumn: pos.column + (f.length || 0),
+    text: lineText,
+    token: token || f.token || null
+  };
+}
+
+function lintHtml(source, options = {}) {
+  const lineStarts = computeLineStarts(source);
+  const doc = parse(source);
+  const cache = new WeakMap();
+  resolveDirs(doc.root, "ltr", false, cache);
+
+  const findings = [];
+
+  const html = findFirstElement(doc.root, "html");
+  let pageError = false;
+  if (html) {
+    const lang = attrValue(html, "lang");
+    const dir = String(attrValue(html, "dir") || "").toLowerCase();
+    if (lang && chars.isRTLScriptLang(lang) && dir !== "rtl" && dir !== "auto") {
+      pageError = true;
+      const detail = dir === "ltr"
+        ? "dir=\"ltr\" is set on <html>."
+        : "no dir is set on <html>.";
+      findings.push(toFinding({
+        rule: "page-direction",
+        severity: "error",
+        message: `The page language is "${lang}", but ${detail} The page renders left-to-right.`,
+        suggestion: "Set dir=\"rtl\" on <html>.",
+        length: 0
+      }, source, lineStarts, html.start));
+    }
+  }
+
+  const blockTexts = new Map();
+  const blockTextCache = new WeakMap();
+
+  // Whether the surrounding block contains RTL text at all. A token alone in
+  // an RTL block has nothing to reorder against; a token next to Arabic text
+  // does, even when the token is its own text node.
+  function blockHasRTL(block) {
+    if (!block) return false;
+    if (!blockTextCache.has(block)) {
+      blockTextCache.set(block, chars.hasRTL(textContent(block, cache)));
+    }
+    return blockTextCache.get(block);
+  }
+
+  function visit(node) {
+    if (node.type === "element") {
+      const dirAttr = getAttr(node, "dir");
+      if (dirAttr) {
+        const value = String(dirAttr.value || "").toLowerCase();
+        if (value !== "ltr" && value !== "rtl" && value !== "auto") {
+          findings.push(toFinding({
+            rule: "invalid-dir",
+            severity: "warning",
+            message: dirAttr.value == null
+              ? "The dir attribute has no value."
+              : `dir="${dirAttr.value}" is not a valid direction.`,
+            suggestion: "Use dir=\"ltr\", dir=\"rtl\", or dir=\"auto\".",
+            length: 0
+          }, source, lineStarts, dirAttr.start));
+        }
+      }
+
+      for (let a = 0; a < TEXT_ATTRS.length; a++) {
+        const attr = getAttr(node, TEXT_ATTRS[a]);
+        if (!attr || !attr.value) continue;
+        const text = decodeEntities(attr.value);
+        const result = rules.evaluateTextSurface({
+          text,
+          dir: node._dir || "ltr",
+          kind: "attr"
+        });
+        for (let r = 0; r < result.length; r++) {
+          const f = result[r];
+          findings.push(toFinding(f, source, lineStarts,
+            attr.valueStart + f.index, f.token));
+        }
+      }
+    }
+
+    if (node.type === "text" && node.text.trim()) {
+      const parent = node.parent;
+      const skipped = !parent ||
+        hasAncestorTag(parent, SKIP_TEXT_TAGS) ||
+        hasHiddenAncestor(parent);
+
+      if (!skipped) {
+        const text = decodeEntities(node.text);
+        const block = nearestBlock(parent);
+        const result = rules.evaluateTextSurface({
+          text,
+          dir: parent._dir || "ltr",
+          kind: isCodeLike(parent) ? "code" : "inline",
+          blockHasRTL: blockHasRTL(block)
+        });
+        for (let r = 0; r < result.length; r++) {
+          const f = result[r];
+          findings.push(toFinding(f, source, lineStarts,
+            node.start + f.index, f.token));
+        }
+
+        if (!pageError) {
+          // Text inside a descendant that sets its own dir is already handled
+          // on its own terms; counting it here would judge a container by
+          // its children's independently directed text.
+          if (block && !isCodeLike(block) && !hasDirBelow(parent, block)) {
+            if (!blockTexts.has(block)) blockTexts.set(block, []);
+            blockTexts.get(block).push(text);
+          }
+        }
+      }
+    }
+
+    if (node.children) {
+      for (let i = 0; i < node.children.length; i++) visit(node.children[i]);
+    }
+  }
+
+  visit(doc.root);
+
+  if (!pageError) {
+    for (const [block, texts] of blockTexts) {
+      const result = rules.evaluateBlock({
+        text: texts.join(" "),
+        dir: block._dir || "ltr",
+        kind: isCodeLike(block) ? "code" : "block",
+        explicitAncestor: !!block._explicitAncestor
+      });
+      for (let r = 0; r < result.length; r++) {
+        findings.push(toFinding(result[r], source, lineStarts, block.start));
+      }
+    }
+  }
+
+  findings.sort((a, b) => a.line - b.line || a.column - b.column || a.rule.localeCompare(b.rule));
+  return findings;
+}
+
+export { lintHtml, parse, decodeEntities };

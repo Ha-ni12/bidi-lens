@@ -1,0 +1,166 @@
+/* Bidi Lens — rule engine.
+ *
+ * Pure functions over "surfaces": a piece of text, the direction it is
+ * rendered in, and a little context. The CLI feeds text nodes from its HTML
+ * parser; the extension feeds text nodes from the live DOM. Both get the same
+ * findings, so a rule only has to be written once.
+ */
+(function (global) {
+  "use strict";
+
+  var NS = (global.BidiLens = global.BidiLens || {});
+  var tokens = NS.tokens;
+  var controls = NS.controls;
+  var chars = NS.chars;
+
+  var RULE_META = {
+    "page-direction": { severity: "error", label: "Page direction" },
+    "rtl-block-ltr": { severity: "warning", label: "RTL block in LTR context" },
+    "unisolated-token": { severity: "warning", label: "Unisolated LTR token" },
+    "flipped-range": { severity: "warning", label: "Numeric range can flip" },
+    "flipped-number": { severity: "warning", label: "Number sequence can flip" },
+    "bidi-controls": { severity: "error", label: "Unbalanced bidi controls" },
+    "bidi-override": { severity: "warning", label: "Bidi override control" },
+    "invalid-dir": { severity: "warning", label: "Invalid dir value" },
+    "physical-css": { severity: "warning", label: "Physical property in RTL scope" },
+    "rtl-text-align": { severity: "warning", label: "Left-aligned RTL text" }
+  };
+
+  function make(rule, index, length, message, suggestion, tokenValue) {
+    var meta = RULE_META[rule] || { severity: "warning", label: rule };
+    return {
+      rule: rule,
+      severity: meta.severity,
+      message: message,
+      suggestion: suggestion,
+      index: index,
+      length: length,
+      token: tokenValue || null
+    };
+  }
+
+  function closeFor(control) {
+    return control === "LRE" || control === "RLE" || control === "LRO" || control === "RLO"
+      ? "PDF (U+202C)"
+      : "PDI (U+2069)";
+  }
+
+  function evaluateTextSurface(surface) {
+    var text = surface.text || "";
+    if (!text) return [];
+    var out = [];
+
+    // Bidi controls are checked everywhere: hidden reordering is a security
+    // issue as much as a layout issue.
+    var controlIssues = controls.checkControls(text);
+    for (var c = 0; c < controlIssues.length; c++) {
+      var issue = controlIssues[c];
+      if (issue.kind === "override") {
+        out.push(make(
+          "bidi-override",
+          issue.index,
+          1,
+          "A " + issue.control + " override can visually reorder text without changing the characters.",
+          "Remove the override unless it is required. Use <bdi> or dir=\"rtl\" / dir=\"ltr\" instead."
+        ));
+      } else if (issue.kind === "unclosed") {
+        out.push(make(
+          "bidi-controls",
+          issue.index,
+          1,
+          "Unclosed " + issue.control + ": the control never ends, so text after it can be reordered.",
+          "Close it with " + closeFor(issue.control) + "."
+        ));
+      } else {
+        out.push(make(
+          "bidi-controls",
+          issue.index,
+          1,
+          issue.control + " without a matching opening control.",
+          "Remove it, or add the matching opener before the intended span."
+        ));
+      }
+    }
+
+    // Tokens only matter when they run against RTL text. A token alone in an
+    // RTL block has nothing to reorder against; a token in a block with Arabic
+    // siblings does, even when the token is its own text node.
+    if (surface.dir === "rtl" && (chars.hasRTL(text) || surface.blockHasRTL)) {
+      var isolated = tokens.findIsolatedRanges(text);
+      var found = tokens.findTokens(text);
+      for (var i = 0; i < found.length; i++) {
+        var t = found[i];
+        if (tokens.isIsolated(t, isolated)) continue;
+
+        if (t.type === "range") {
+          out.push(make(
+            "flipped-range",
+            t.start,
+            t.value.length,
+            "The range \u201c" + t.value + "\u201d can display reversed in RTL text (the dash is neutral, so the numbers order right to left).",
+            "Wrap it in <bdi dir=\"ltr\">" + t.value + "</bdi>, or put U+2066 before it and U+2069 after it.",
+            t.value
+          ));
+        } else if (t.type === "email" || t.type === "url" || t.type === "domain") {
+          out.push(make(
+            "unisolated-token",
+            t.start,
+            t.value.length,
+            "\u201c" + t.value + "\u201d is an LTR token inside RTL text; punctuation and line breaks can reorder it.",
+            "Wrap it in <bdi dir=\"ltr\">" + t.value + "</bdi>, or put U+2066 before it and U+2069 after it.",
+            t.value
+          ));
+        } else {
+          out.push(make(
+            "flipped-number",
+            t.start,
+            t.value.length,
+            "\u201c" + t.value + "\u201d can display with its groups or leading + reversed in RTL text.",
+            "Wrap it in <bdi dir=\"ltr\">" + t.value + "</bdi>, or put U+2066 before it and U+2069 after it.",
+            t.value
+          ));
+        }
+      }
+    }
+
+    return out;
+  }
+
+  // A block is a run of text that a reader sees as one paragraph-ish unit.
+  // Only missing direction is reported here: an explicit dir="ltr" is the
+  // author's decision (code blocks, terminals, quoted English).
+  function evaluateBlock(surface) {
+    if (!surface || surface.kind === "code") return [];
+    var text = (surface.text || "").trim();
+    if (text.length < 4) return [];
+    if (surface.explicitAncestor) return [];
+
+    var c = chars.counts(text);
+    var total = c.rtl + c.ltr;
+    if (c.rtl < 4 || !total || c.rtl / total < 0.5) return [];
+    if (surface.dir !== "ltr") return [];
+
+    // A block rule is about prose, not a lone label like a language switcher.
+    // Require at least two RTL words, or one long RTL run.
+    var parts = text.split(/\s+/);
+    var rtlWords = 0;
+    for (var p = 0; p < parts.length; p++) {
+      if (chars.hasRTL(parts[p]) && chars.counts(parts[p]).rtl >= 2) rtlWords++;
+    }
+    if (rtlWords < 2 && c.rtl < 12) return [];
+
+    return [make(
+      "rtl-block-ltr",
+      0,
+      0,
+      "This block is mostly right-to-left but inherits left-to-right direction.",
+      "Add dir=\"rtl\" for fixed content, or dir=\"auto\" for user-generated text."
+    )];
+  }
+
+  NS.rules = {
+    RULE_META: RULE_META,
+    evaluateTextSurface: evaluateTextSurface,
+    evaluateBlock: evaluateBlock
+  };
+})(globalThis);
