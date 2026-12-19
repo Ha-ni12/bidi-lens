@@ -10,8 +10,8 @@
 | Languages | English, Arabic |
 | Package | `release/bidi-lens-extension-0.1.0.zip` |
 | Store icon | 128×128 PNG (`extension/icons/icon128.png`) |
-| Homepage / support | repository URL once published |
-| Privacy policy | URL of `PRIVACY.md` once published |
+| Homepage / support | https://ha-ni12.github.io/bidi-lens/ · https://github.com/Ha-ni12/bidi-lens |
+| Privacy policy | https://ha-ni12.github.io/bidi-lens/privacy.html |
 
 ## Summary (manifest description, 113/132 chars)
 

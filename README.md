@@ -2,6 +2,8 @@
 
 A content-level bidirectional text linter for Arabic, Hebrew, Persian, Urdu and other RTL scripts.
 
+**Website:** [ha-ni12.github.io/bidi-lens](https://ha-ni12.github.io/bidi-lens/) · [العربية](https://ha-ni12.github.io/bidi-lens/ar/) — the problem, how it works, the rules, how it compares, and install steps.
+
 Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whether your **text still reads correctly** after it does: numeric ranges that flip (`1–9` showing as `9–1`), emails and URLs whose punctuation gets stolen by the paragraph, phone numbers that lose their leading `+`, unbalanced bidi controls, and RTL blocks left inheriting LTR direction.
 
 It ships as two front ends over one shared rule engine:
@@ -291,6 +293,7 @@ extension/manifest.json MV3 manifest
 tests/                  node:test suites and fixtures
 scripts/e2e-browser.mjs browser end-to-end check
 scripts/pack-extension.mjs  validates extension/ and builds the release zip (zero deps)
+docs/                   static project website (English + Arabic), served by GitHub Pages from /docs
 release/                generated artifacts (git-ignored)
 ```
 

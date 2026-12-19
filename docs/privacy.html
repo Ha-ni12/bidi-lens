@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Bidi Lens</title>
+  <meta name="description" content="Bidi Lens privacy policy: no data collection, no network requests, only local settings.">
+  <meta name="theme-color" content="#08090a">
+  <link rel="canonical" href="https://ha-ni12.github.io/bidi-lens/privacy.html">
+  <link rel="icon" type="image/png" href="assets/icon32.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="./" aria-label="Bidi Lens home">
+        <img class="brand-logo" src="assets/icon64.png" width="30" height="30" alt="">
+        <span>Bidi Lens</span>
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="./#problem">Problem</a>
+        <a href="./#how">How it works</a>
+        <a href="./#rules">Rules</a>
+        <a href="./#compare">Compare</a>
+        <a href="./#install">Install</a>
+        <a href="https://github.com/Ha-ni12/bidi-lens">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm btn-lang" href="ar/" lang="ar" hreflang="ar" title="التبديل إلى العربية" aria-label="Switch to Arabic">ع</a>
+        <a class="btn btn-primary btn-sm" href="./#install">Get started</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="section" style="border-top: 0;">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Privacy</p>
+          <h1 style="font-size: clamp(32px, 4.4vw, 46px); margin-bottom: 14px;">Privacy Policy</h1>
+          <p class="section-lead">
+            Bidi Lens does not collect, store, transmit, or sell personal data. There is no analytics, no
+            telemetry, and no network request to any third-party server.
+          </p>
+        </div>
+
+        <div class="grid grid-2">
+          <article class="card">
+            <span class="tag tag-green">CLI</span>
+            <h3>Command-line tool</h3>
+            <p>The CLI reads the HTML and CSS files you point it at and writes fixed files only when you
+              pass <code>--fix</code>. It makes no network requests.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-green">Extension</span>
+            <h3>Browser extension</h3>
+            <p>Scanning, Fix page, the per-site modes (Auto-fix, Force RTL), and Auto-fix by default run
+              entirely in your browser. Page content, URLs, and findings are never sent anywhere.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Permissions</span>
+            <h3>Site access</h3>
+            <p>Per-site modes request access to one site at a time, only when you choose Auto-fix or
+              Force RTL for that site, and remove that access when you choose Off. Auto-fix by default
+              requests access to all http(s) sites only when you tick that option, and removes it when
+              you untick it. Nothing is granted at install beyond <code>activeTab</code>,
+              <code>scripting</code>, and <code>storage</code>.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Storage</span>
+            <h3>What is stored</h3>
+            <p>Only your own settings: the popup language (<code>localStorage</code>), the per-site mode
+              map, and the Auto-fix by default flag (<code>chrome.storage.sync</code>, which your browser
+              may sync between your own profiles if you use browser sync). Choosing Off removes a site's
+              entry; uninstalling the extension removes all of its stored data.</p>
+          </article>
+        </div>
+
+        <p class="credit-note" style="margin-top: 16px;">
+          The only output that leaves the browser is what you explicitly copy with <strong>Copy JSON</strong>.
+          Questions about this policy: Hani Al-Shalal,
+          <a href="mailto:hani12122001@gmail.com">hani12122001@gmail.com</a>.
+        </p>
+
+        <div class="hero-actions" style="margin-top: 24px; margin-bottom: 0;">
+          <a class="btn btn-primary" href="./">Back to the overview</a>
+          <a class="btn" href="https://github.com/Ha-ni12/bidi-lens/blob/main/PRIVACY.md">Source on GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
+      <span>© 2026 Hani Al-Shalal · MIT License</span>
+      <span><a href="./">Bidi Lens</a> · <a href="https://github.com/Ha-ni12/bidi-lens">GitHub</a></span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bidi Lens — find and fix bidi bugs in RTL text</title>
+  <meta name="description" content="Bidi Lens is a zero-dependency bidi linter and safe autofixer for Arabic, Hebrew, Persian, Urdu and other RTL text. Browser extension + CLI: find flipped ranges, unisolated emails and URLs, unbalanced controls, and fix them safely.">
+  <meta name="theme-color" content="#08090a">
+  <link rel="canonical" href="https://ha-ni12.github.io/bidi-lens/">
+  <link rel="alternate" hreflang="en" href="https://ha-ni12.github.io/bidi-lens/">
+  <link rel="alternate" hreflang="ar" href="https://ha-ni12.github.io/bidi-lens/ar/">
+  <link rel="alternate" hreflang="x-default" href="https://ha-ni12.github.io/bidi-lens/">
+  <link rel="icon" type="image/png" href="assets/icon32.png">
+  <link rel="stylesheet" href="styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Bidi Lens — find and fix bidi bugs in RTL text">
+  <meta property="og:description" content="A zero-dependency linter and safe autofixer for bidirectional text. Browser extension + CLI.">
+  <meta property="og:url" content="https://ha-ni12.github.io/bidi-lens/">
+  <meta property="og:image" content="https://ha-ni12.github.io/bidi-lens/assets/popup-findings-en.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="./" aria-label="Bidi Lens home">
+        <img class="brand-logo" src="assets/icon64.png" width="30" height="30" alt="">
+        <span>Bidi Lens</span>
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#problem">Problem</a>
+        <a href="#how">How it works</a>
+        <a href="#rules">Rules</a>
+        <a href="#compare">Compare</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/Ha-ni12/bidi-lens">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm btn-lang" href="ar/" lang="ar" hreflang="ar" title="التبديل إلى العربية" aria-label="Switch to Arabic">ع</a>
+        <a class="btn btn-primary btn-sm" href="#install">Get started</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============================================================ hero -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v0.1.0 · MIT · zero runtime dependencies</p>
+          <h1>Find and fix bidi bugs <span class="grad">before your users see them.</span></h1>
+          <p class="lead">
+            Bidi Lens is a linter and safe autofixer for bidirectional text on Arabic, Hebrew, Persian,
+            Urdu and other RTL pages. It catches the bugs a mirrored layout does not: ranges that flip,
+            emails and URLs that drift, invisible control characters, and blocks that inherit the wrong
+            direction — then fixes them in the live page or in your source files.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#install">Install the extension</a>
+            <a class="btn" href="#install">Try the CLI</a>
+            <a class="btn btn-ghost" href="https://github.com/Ha-ni12/bidi-lens">View source</a>
+          </div>
+          <ul class="hero-points">
+            <li>10 rules across CLI + live DOM</li>
+            <li>Safe fixes with Before / After</li>
+            <li>English + Arabic interface</li>
+            <li>No host access at install</li>
+          </ul>
+        </div>
+        <div class="hero-visual">
+          <img class="hero-shot-main" src="assets/popup-findings-en.png" width="475" height="674"
+               alt="Bidi Lens popup listing four bidi warnings on a test page, with a site mode selector and Auto-fix by default option">
+          <img class="hero-shot-ar" src="assets/popup-findings-ar.png" width="475" height="683"
+               alt="The same popup in Arabic with a right-to-left layout">
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= problem -->
+    <section class="section" id="problem">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">The problem</p>
+          <h2>Mirrored layouts don't guarantee readable text.</h2>
+          <p class="section-lead">
+            Unicode decides the visual order of mixed text with the Bidirectional Algorithm. Neutral
+            characters — dashes, punctuation, spaces, a leading plus — have no direction of their own, so
+            they take the direction of the paragraph around them. Inside RTL prose, that is where numbers
+            and Latin tokens quietly break. You cannot see the bug in the source; you see it in the
+            rendered page.
+          </p>
+        </div>
+
+        <div class="grid grid-4">
+          <article class="card">
+            <span class="tag tag-amber">flipped-range</span>
+            <h3>Neutral characters flip ranges</h3>
+            <p>An en dash, em dash or ellipsis between two numbers has no direction of its own, so in RTL
+              text <code>1–9</code> can display as <bdi dir="ltr">9–1</bdi> and <code>10–20</code> as
+              <bdi dir="ltr">20–10</bdi>. An ASCII hyphen <code>1-9</code> is safe; a neutral dash is not.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-amber">unisolated-token</span>
+            <h3>LTR tokens drift at the edges</h3>
+            <p>Emails, URLs, bare domains and phone numbers inside RTL prose can lose their punctuation or
+              reorder when a line wraps. Browsers resolve each run on its own; without an isolate, the
+              paragraph decides.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-red">bidi-controls · bidi-override</span>
+            <h3>Invisible controls, visible damage</h3>
+            <p>An unclosed LRI, RLI or FSI — or a stray PDI or PDF — reorders everything after it.
+              RLO/LRO overrides can visually rewrite text without changing a character, the Trojan Source
+              class of bugs.</p>
+          </article>
+          <article class="card">
+            <span class="tag">page-direction · rtl-block-ltr</span>
+            <h3>Direction is inherited, not decided</h3>
+            <p>An Arabic block inside an English page inherits LTR. A page with <code>lang="ar"</code> and
+              no <code>dir</code> renders left-to-right. A left-aligned RTL block starts on the wrong
+              side.</p>
+          </article>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-head">
+            <h3>See it in the rendered page</h3>
+            <div class="demo-legend">
+              <span class="tag tag-amber">Before</span>
+              <span class="tag tag-green">After: isolated</span>
+            </div>
+          </div>
+
+          <div class="demo-row">
+            <div class="demo-meta">
+              <code class="tag tag-amber">flipped-range</code>
+              <span>An en dash between digits takes the paragraph direction and flips the range.</span>
+            </div>
+            <div class="demo-panels">
+              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="Before">المدة <span class="mark">1–9</span> دقائق، والسعر 10–20 دولارًا.</div>
+              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="After">المدة <bdi dir="ltr" class="mark">1–9</bdi> دقائق، والسعر <bdi dir="ltr" class="mark">10–20</bdi> دولارًا.</div>
+            </div>
+          </div>
+
+          <div class="demo-row">
+            <div class="demo-meta">
+              <code class="tag tag-amber">unisolated-token</code>
+              <span>Often invisible on one line; without an isolate, punctuation and line breaks can reorder an email or domain.</span>
+            </div>
+            <div class="demo-panels">
+              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="Before">راسلنا على <span class="mark">user@example.com</span> أو زر onyxyem.com.</div>
+              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="After">راسلنا على <bdi dir="ltr" class="mark">user@example.com</bdi> أو زر <bdi dir="ltr" class="mark">onyxyem.com</bdi>.</div>
+            </div>
+          </div>
+
+          <div class="demo-row">
+            <div class="demo-meta">
+              <code class="tag tag-amber">flipped-number</code>
+              <span>A leading plus and space-separated digit groups can reverse in RTL text.</span>
+            </div>
+            <div class="demo-panels">
+              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="Before">اتصل على <span class="mark">+90 555 123 4567</span> للاستفسار.</div>
+              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="After">اتصل على <bdi dir="ltr" class="mark">+90 555 123 4567</bdi> للاستفسار.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="precision">
+          <article class="card precision-yes">
+            <span class="tag tag-green">What gets flagged</span>
+            <ul class="precision-list">
+              <li>LTR tokens — emails, URLs, bare domains, phones — inside RTL prose</li>
+              <li>Digit ranges split by neutral characters: <code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code></li>
+              <li>Leading <code>+</code> and space-separated digit groups</li>
+              <li>Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO and stray PDI/PDF</li>
+              <li>LRO/RLO overrides, invalid <code>dir</code>, RTL blocks inheriting LTR</li>
+              <li>Computed <code>text-align: left</code> on RTL blocks; physical CSS in explicit RTL scopes</li>
+            </ul>
+          </article>
+          <article class="card precision-no">
+            <span class="tag">What is deliberately left alone</span>
+            <ul class="precision-list">
+              <li>ASCII <code>1-9</code>: the hyphen joins the digits into one number run</li>
+              <li>Latin-led digits like <code>pp. 96–103</code> and <code>Tel. +90 555…</code> (UAX #9 W7)</li>
+              <li>Date/time groups like <code>05/03/2011 02:03</code></li>
+              <li>Lone labels and one-word buttons</li>
+              <li>Tokens inside <code>&lt;bdi&gt;</code>, isolates, code blocks and <code>contenteditable</code></li>
+              <li>Hidden elements; containers whose children set their own <code>dir</code></li>
+              <li>Explicit <code>dir="ltr"</code> on <code>&lt;html&gt;</code> and overrides: flagged, never auto-changed</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================= how -->
+    <section class="section" id="how">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">How it works</p>
+          <h2>Scan the page. Fix what is safe. Verify what changed.</h2>
+          <p class="section-lead">
+            One shared rule engine powers both front ends: a Manifest V3 browser extension that reads the
+            live DOM, and a Node CLI that scans HTML and CSS files. No runtime dependencies, no build step.
+          </p>
+        </div>
+
+        <div class="steps">
+          <article class="step">
+            <span class="step-num" aria-hidden="true">01</span>
+            <h3>Scan the rendered page</h3>
+            <p>The extension injects the shared core into the active tab, reads computed direction and
+              visibility, resolves <code>dir="auto"</code>, and reports only what actually renders — not
+              hidden nodes, scripts or styles.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">02</span>
+            <h3>Read findings you can act on</h3>
+            <p>Every finding carries a rule, severity, message, selector and the exact fix. Text is
+              highlighted in place; blocks get an outline. Click a finding to scroll to it, and copy the
+              JSON report when you need to share it.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">03</span>
+            <h3>Fix safely</h3>
+            <p>Fix page wraps tokens with U+2066/U+2069, adds <code>dir="rtl"</code> where it is missing,
+              sets inline <code>text-align: start</code>, closes unclosed controls and removes stray
+              closers. Overrides and an explicit <code>dir="ltr"</code> on <code>&lt;html&gt;</code> stay
+              for a human. Passes repeat until stable.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">04</span>
+            <h3>Compare Before / After</h3>
+            <p>Every manual fix is recorded. Flip between the original and fixed page in place, without
+              reloading, and see the findings that remain. The diff survives closing and reopening the
+              popup; reloading the page clears it.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">05</span>
+            <h3>Pick a site mode</h3>
+            <p><strong>Off</strong>, <strong>Auto-fix</strong> or <strong>Force RTL</strong> per origin.
+              Auto-fix runs on load and watches new content with a 250 ms debounce. Force RTL sets inline
+              direction through the CSSOM at <code>document_start</code>, so strict CSP cannot block it.
+              Auto-fix by default extends Auto-fix to new sites, opt-in.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">06</span>
+            <h3>Take the same engine to CI</h3>
+            <p>The CLI scans HTML and CSS files with the same rules, previews fixes with
+              <code>--fix-dry-run</code>, rewrites with <code>--fix</code>, emits JSON, sets exit codes,
+              and prints in English or Arabic.</p>
+          </article>
+        </div>
+
+        <div class="gallery">
+          <figure class="shot">
+            <img src="assets/popup-findings-en.png" width="475" height="674"
+                 alt="Bidi Lens popup showing four bidi warnings with rule, message, selector and fix">
+            <figcaption>Findings list: rule, severity, message, selector and the exact fix. Click to scroll; Copy JSON exports it.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/popup-before-en.png" width="475" height="690"
+                 alt="Bidi Lens popup in Before view after Fix page, listing the original four findings">
+            <figcaption>Before view after Fix page: the original DOM is restored in place and the original findings are listed again.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/popup-findings-ar.png" width="475" height="683"
+                 alt="Bidi Lens popup in Arabic with a right-to-left layout and isolated code fragments">
+            <figcaption>The popup in Arabic: RTL layout, Arabic typography, and code fragments isolated with <code dir="ltr">&lt;bdi dir="ltr"&gt;</code>.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================== rules -->
+    <section class="section" id="rules">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Rules</p>
+          <h2>Ten narrow rules, so a clean report means something.</h2>
+          <p class="section-lead">
+            Each rule targets a failure mode that survives layout mirroring. The rules are deliberately
+            conservative: false positives erode trust faster than a missed edge case.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="rules-table">
+            <thead>
+              <tr>
+                <th scope="col">Rule</th>
+                <th scope="col">Severity</th>
+                <th scope="col">Where</th>
+                <th scope="col">What it catches</th>
+                <th scope="col">Auto-fix</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>page-direction</code></td>
+                <td><span class="sev sev-error">error</span></td>
+                <td>CLI + DOM</td>
+                <td><code>&lt;html lang="ar"&gt;</code> (or <code>he</code>, <code>fa</code>, <code>ur</code>…) without <code>dir="rtl"</code> or <code>dir="auto"</code></td>
+                <td>Adds <code>dir="rtl"</code> when <code>dir</code> is missing; an explicit <code>dir="ltr"</code> is left for review</td>
+              </tr>
+              <tr>
+                <td><code>rtl-block-ltr</code></td>
+                <td><span class="sev sev-warning">warning</span></td>
+                <td>CLI + DOM</td>
+                <td>A prose block that is majority RTL but inherits LTR</td>
+                <td>Adds <code>dir="rtl"</code> (use <code>dir="auto"</code> for user content)</td>
+              </tr>
+              <tr>
+                <td><code>unisolated-token</code></td>
+                <td><span class="sev sev-warning">warning</span></td>
+                <td>CLI + DOM</td>
+                <td>Email, URL or bare domain inside RTL text with no isolate</td>
+                <td>Wrap in <code>&lt;bdi dir="ltr"&gt;</code> or U+2066/U+2069</td>
+              </tr>
+              <tr>
+                <td><code>flipped-range</code></td>
+                <td><span class="sev sev-warning">warning</span></td>
+                <td>CLI + DOM</td>
+                <td><code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code>: digits split by a neutral</td>
+                <td>Wrap in an isolate</td>
+              </tr>
+              <tr>
+                <td><code>flipped-number</code></td>
+                <td><span class="sev sev-warning">warning</span></td>
+                <td>CLI + DOM</td>
+                <td><code>+90 555 123 4567</code> (leading <code>+</code>), space-separated digit groups</td>
+                <td>Wrap in an isolate</td>
+              </tr>
+              <tr>
+                <td><code>bidi-controls</code></td>
+                <td><span class="sev sev-error">error</span></td>
+                <td>CLI + DOM</td>
+                <td>Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF</td>
+                <td>Close unclosed controls at the end of the text; remove stray closers</td>
+              </tr>
+              <tr>
+                <td><code>bidi-override</code></td>
+                <td><span class="sev sev-warning">warning</span></td>
+                <td>CLI + DOM</td>
+                <td>LRO/RLO in text — visual reordering, the Trojan Source class</td>
+                <td>No: manual review</td>
+              </tr>
+              <tr>
+                <td><code>invalid-dir</code></td>
+                <td><span class="sev sev-warning">warning</span></td>
+                <td>CLI + DOM</td>
+                <td><code>dir="sideways"</code>, <code>dir=""</code></td>
+                <td>Removes the invalid attribute</td>
+              </tr>
+              <tr>
+                <td><code>physical-css</code></td>
+                <td><span class="sev sev-warning">warning</span></td>
+                <td>CLI (CSS)</td>
+                <td>Physical <code>left</code>/<code>right</code> properties in an explicit RTL scope</td>
+                <td>Logical equivalent, e.g. <code>margin-inline-end</code></td>
+              </tr>
+              <tr>
+                <td><code>rtl-text-align</code></td>
+                <td><span class="sev sev-warning">warning</span></td>
+                <td>DOM only</td>
+                <td>Computed <code>text-align: left</code> on an RTL-majority block</td>
+                <td>Inline <code>text-align: start</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">
+          <code>rtl-text-align</code> needs computed style, so it exists only in the extension.
+          <code>physical-css</code> reads stylesheets, so it exists only in the CLI. Everything else is
+          shared between both front ends.
+        </p>
+      </div>
+    </section>
+
+    <!-- ========================================================= compare -->
+    <section class="section" id="compare">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">How it compares</p>
+          <h2>A direction toggle flips the page. Bidi Lens finds what is wrong with the text.</h2>
+          <p class="section-lead">
+            Other RTL tools solve neighboring problems well. Bidi Lens stays in the content layer — the
+            rendered reading order — and gives you evidence and safe repairs instead of another toggle.
+          </p>
+        </div>
+
+        <div class="compare-grid">
+          <article class="card">
+            <span class="tag">Direction switchers</span>
+            <h3>Built for flipping, not diagnosing</h3>
+            <p>Tools like <a href="https://github.com/ekrako/bidi">BiDi</a> set a page or element to RTL and
+              remember the choice per site. That is useful when a whole site is RTL. They do not report
+              bidi findings, isolate tokens, detect flipped ranges or controls, compare before and after,
+              or ship a CLI.</p>
+          </article>
+          <article class="card">
+            <span class="tag">CSS &amp; structure linters</span>
+            <h3>Built for layout and components</h3>
+            <p><a href="https://www.npmjs.com/package/rtl-lint">rtl-lint</a> and
+              <a href="https://www.npmjs.com/package/bidi-guard">bidi-guard</a> catch physical properties
+              in RTL scopes, icon mirroring and JSX structure. They do not read the rendered text, so a
+              flipped <code>1–9</code> or an unisolated email stays invisible.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-green">Bidi Lens</span>
+            <h3>Built for the text layer</h3>
+            <p>Ten rules over the live DOM and source files, safe autofixes with a Before / After diff,
+              per-site Auto-fix and Force RTL, an English/Arabic interface, and a zero-dependency CLI for
+              CI. It complements layout linters instead of duplicating them.</p>
+          </article>
+        </div>
+
+        <div class="table-wrap" style="margin-top: 16px;">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col">Capability</th>
+                <th scope="col">Direction switchers</th>
+                <th scope="col">CSS linters</th>
+                <th scope="col" class="ours">Bidi Lens</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Rendered-text bidi findings (ranges, tokens, controls)</td>
+                <td><span class="no">No</span></td>
+                <td><span class="no">No</span></td>
+                <td class="ours"><span class="yes">Yes</span> — 10 rules, severity, selector, fix</td>
+              </tr>
+              <tr>
+                <td>Token-level safe fixes (isolates, <code>dir</code>, controls)</td>
+                <td><span class="no">No</span></td>
+                <td><span class="no">No</span></td>
+                <td class="ours"><span class="yes">Yes</span> — multi-pass, overrides left alone</td>
+              </tr>
+              <tr>
+                <td>Before / After comparison in the live page</td>
+                <td><span class="no">No</span></td>
+                <td><span class="no">No</span></td>
+                <td class="ours"><span class="yes">Yes</span> — in place, survives popup reopen</td>
+              </tr>
+              <tr>
+                <td>Per-site direction control</td>
+                <td><span class="yes">Yes</span> — Auto / Full RTL</td>
+                <td><span class="no">No</span></td>
+                <td class="ours"><span class="yes">Yes</span> — Off / Auto-fix / Force RTL, by default opt-in</td>
+              </tr>
+              <tr>
+                <td>Physical CSS in RTL scopes</td>
+                <td><span class="no">No</span></td>
+                <td><span class="yes">Yes</span></td>
+                <td class="ours"><span class="yes">Yes</span> — CLI</td>
+              </tr>
+              <tr>
+                <td>CLI + JSON + CI exit codes</td>
+                <td><span class="no">No</span></td>
+                <td><span class="part">Varies</span></td>
+                <td class="ours"><span class="yes">Yes</span> — HTML, CSS, <code>--fix</code>, <code>--json</code></td>
+              </tr>
+              <tr>
+                <td>Arabic interface and Arabic output</td>
+                <td><span class="no">Not its focus</span></td>
+                <td><span class="no">Not its focus</span></td>
+                <td class="ours"><span class="yes">Yes</span> — popup and CLI, RTL layout</td>
+              </tr>
+              <tr>
+                <td>No host access at install</td>
+                <td><span class="part">Usually broad access</span></td>
+                <td><span class="yes">n/a</span></td>
+                <td class="ours"><span class="yes">Yes</span> — access requested per mode</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="credit-note">
+          <strong>Credit where it is due:</strong> direction switchers like
+          <a href="https://github.com/ekrako/bidi">BiDi</a> are good at flipping a page, and CSS linters
+          like <a href="https://www.npmjs.com/package/rtl-lint">rtl-lint</a> and
+          <a href="https://www.npmjs.com/package/bidi-guard">bidi-guard</a> cover layout and component
+          structure. Bidi Lens is designed to sit beside them: use a layout linter for CSS, a direction
+          switcher when you want a whole page flipped, and Bidi Lens for the text itself.
+        </p>
+      </div>
+    </section>
+
+    <!-- ========================================================= install -->
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Get started</p>
+          <h2>Install the extension, or run the CLI in CI.</h2>
+          <p class="section-lead">
+            Version 0.1.0 is available from the GitHub repository and its release assets. Nothing is
+            published to the Chrome Web Store or npm yet.
+          </p>
+        </div>
+
+        <div class="install-grid">
+          <article class="install-card">
+            <h3>
+              <img src="assets/icon64.png" width="28" height="28" alt="" style="border-radius:50%">
+              Browser extension
+            </h3>
+            <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install.</p>
+            <ol>
+              <li>Download <code>bidi-lens-extension-0.1.0.zip</code> and unzip it.</li>
+              <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and pick the folder that directly contains <code>manifest.json</code>.</li>
+              <li>Pin <strong>Bidi Lens</strong>, open any page, and click its icon. Choose a site mode — Chrome asks for access only when a mode needs it.</li>
+            </ol>
+            <div class="install-actions">
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-extension-0.1.0.zip">Download .zip</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
+            </div>
+          </article>
+
+          <article class="install-card">
+            <h3>
+              <span aria-hidden="true" style="font-family: var(--mono); color: var(--accent-hi);">&gt;_</span>
+              Command line
+            </h3>
+            <p>Node 20+, zero runtime dependencies. Scan a folder, preview fixes, or rewrite files in place with the same rule engine.</p>
+            <div class="code-block">
+              <pre><code>git clone https://github.com/Ha-ni12/bidi-lens.git
+cd bidi-lens
+npm install -g .
+bidi-lens path/to/site
+bidi-lens path/to/site --fix --lang ar</code></pre>
+              <button class="copy-btn" type="button" data-copied="Copied" data-failed="Copy failed">Copy</button>
+            </div>
+            <div class="install-actions">
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-0.1.0.tgz">Download tarball</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens">Clone on GitHub</a>
+            </div>
+          </article>
+        </div>
+
+        <div class="privacy-strip">
+          <span class="dot" aria-hidden="true"></span>
+          <span>
+            <strong>Local only.</strong> No analytics, no network requests, nothing granted at install.
+            Site access is requested only for the modes you choose, and the only stored data is your own
+            settings. <a href="privacy.html">Read the privacy policy</a>.
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================= faq -->
+    <section class="section" id="faq">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Questions</p>
+          <h2>Honest answers and known limits.</h2>
+        </div>
+
+        <div class="faq">
+          <details>
+            <summary>Does Fix page change the site for everyone?</summary>
+            <p>No. Fix page edits the live DOM of the current tab only. Other visitors and the site's source are untouched; reloading the tab restores the original page. The CLI only rewrites files when you pass <code>--fix</code>, and <code>--fix-dry-run</code> previews the edits without writing.</p>
+          </details>
+          <details>
+            <summary>Why didn't it flag an LTR token I expected?</summary>
+            <p>The rules are intentionally conservative so a clean report means something. Digits led by Latin text in the same run are left alone (UAX #9 W7, e.g. <code>pp. 96–103</code>), ASCII hyphen ranges like <code>1-9</code> are safe, date/time groups such as <code>05/03/2011 02:03</code> are ignored, a lone label is not treated as prose, and tokens inside <code>&lt;bdi&gt;</code>, isolates, code blocks, <code>contenteditable</code> or explicit <code>dir</code> scopes are respected.</p>
+          </details>
+          <details>
+            <summary>Is Force RTL the same as Auto-fix?</summary>
+            <p>No. Force RTL is a blunt direction switch: it sets inline <code>direction: rtl !important</code> on <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code> through the CSSOM, without rewriting any text. Elements with their own explicit <code>dir</code> keep it. It does not fix token-level bugs such as flipped ranges or unisolated emails; use Auto-fix or Fix page for those.</p>
+          </details>
+          <details>
+            <summary>Does it work inside iframes and shadow DOM?</summary>
+            <p>Auto-fix, Force RTL and the mutation observer run in the top frame only; text inside iframes and shadow DOM is not scanned by the content script. The popup scans the main document of the active tab.</p>
+          </details>
+          <details>
+            <summary>What does the extension store?</summary>
+            <p>Only your own settings: the popup language in <code>localStorage</code>, and the per-site modes plus the Auto-fix by default flag in <code>chrome.storage.sync</code>. No page content, no URLs, no findings. The only thing that leaves the browser is what you explicitly copy with Copy JSON.</p>
+          </details>
+          <details>
+            <summary>Why zero dependencies?</summary>
+            <p>The rule engine is plain classic scripts attached to one shared namespace, so the same files run in Node and inside the extension's content scripts without a bundler. The CLI needs Node 20+; the extension needs Chromium 105+. There is no build step and no runtime dependency to audit.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="./" aria-label="Bidi Lens home">
+          <img class="brand-logo" src="assets/icon64.png" width="30" height="30" alt="">
+          <span>Bidi Lens</span>
+        </a>
+        <p>Content-level bidi linter and safe autofixer for RTL text. MIT licensed, zero runtime dependencies.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Explore</h3>
+        <a href="#problem">The problem</a>
+        <a href="#how">How it works</a>
+        <a href="#rules">Rules</a>
+        <a href="#compare">How it compares</a>
+        <a href="#install">Install</a>
+      </div>
+      <div class="footer-col">
+        <h3>Project</h3>
+        <a href="https://github.com/Ha-ni12/bidi-lens">GitHub repository</a>
+        <a href="https://github.com/Ha-ni12/bidi-lens/releases">Releases</a>
+        <a href="https://github.com/Ha-ni12/bidi-lens/issues">Issues</a>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="ar/" lang="ar" hreflang="ar">العربية</a>
+      </div>
+      <div class="footer-col">
+        <h3>Built by</h3>
+        <a href="https://onyxyem.com">Hani Al-Shalal · onyxyem.com</a>
+        <a href="mailto:hani12122001@gmail.com">hani12122001@gmail.com</a>
+        <a href="https://github.com/Ha-ni12">GitHub · Ha-ni12</a>
+        <a href="https://www.linkedin.com/in/hani-al-salhal">LinkedIn</a>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <span>© 2026 Hani Al-Shalal · MIT License</span>
+      <span>Built with system fonts, zero trackers, and a lot of care for bidirectional text.</span>
+    </div>
+  </footer>
+</body>
+</html>

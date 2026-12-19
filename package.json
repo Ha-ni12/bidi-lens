@@ -36,5 +36,13 @@
     "browser-extension"
   ],
   "license": "MIT",
-  "author": "Hani Al-Shalal"
+  "author": "Hani Al-Shalal",
+  "homepage": "https://ha-ni12.github.io/bidi-lens/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ha-ni12/bidi-lens.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ha-ni12/bidi-lens/issues"
+  }
 }

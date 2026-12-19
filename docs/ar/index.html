@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bidi Lens — اكتشف أخطاء اتجاه النص وأصلحها</title>
+  <meta name="description" content="‏Bidi Lens مدقق وإصلاح آمن للنص ثنائي الاتجاه في الصفحات العربية والعبرية والفارسية والأردية وغيرها. إضافة متصفح وأداة سطر أوامر: نطاقات منعكسة، رموز بلا عزل، محارف تحكم غير متوازنة، وإصلاحات آمنة.">
+  <meta name="theme-color" content="#08090a">
+  <link rel="canonical" href="https://ha-ni12.github.io/bidi-lens/ar/">
+  <link rel="alternate" hreflang="en" href="https://ha-ni12.github.io/bidi-lens/">
+  <link rel="alternate" hreflang="ar" href="https://ha-ni12.github.io/bidi-lens/ar/">
+  <link rel="alternate" hreflang="x-default" href="https://ha-ni12.github.io/bidi-lens/">
+  <link rel="icon" type="image/png" href="../assets/icon32.png">
+  <link rel="stylesheet" href="../styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_AR">
+  <meta property="og:title" content="Bidi Lens — اكتشف أخطاء اتجاه النص وأصلحها">
+  <meta property="og:description" content="مدقق وإصلاح آمن للنص ثنائي الاتجاه. إضافة متصفح وأداة سطر أوامر بلا اعتماديات.">
+  <meta property="og:url" content="https://ha-ni12.github.io/bidi-lens/ar/">
+  <meta property="og:image" content="https://ha-ni12.github.io/bidi-lens/assets/popup-findings-ar.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="./" aria-label="الصفحة الرئيسية لـ Bidi Lens">
+        <img class="brand-logo" src="../assets/icon64.png" width="30" height="30" alt="">
+        <span><bdi dir="ltr">Bidi Lens</bdi></span>
+      </a>
+      <nav class="nav-links" aria-label="التنقل الرئيسي">
+        <a href="#problem">المشكلة</a>
+        <a href="#how">كيف تعمل</a>
+        <a href="#rules">القواعد</a>
+        <a href="#compare">المقارنة</a>
+        <a href="#install">التثبيت</a>
+        <a href="https://github.com/Ha-ni12/bidi-lens"><bdi dir="ltr">GitHub</bdi></a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm btn-lang" href="../" lang="en" hreflang="en" title="Switch to English" aria-label="Switch to English">EN</a>
+        <a class="btn btn-primary btn-sm" href="#install">ابدأ الآن</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============================================================ hero -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> <bdi dir="ltr">v0.1.0</bdi> · <bdi dir="ltr">MIT</bdi> · بلا اعتماديات وقت التشغيل</p>
+          <h1>اكتشف أخطاء اتجاه النص <span class="grad">قبل أن يراها مستخدموك.</span></h1>
+          <p class="lead">
+            ‏<bdi dir="ltr">Bidi Lens</bdi> مدقق ومصلح آمن للنص ثنائي الاتجاه في الصفحات العربية والعبرية
+            والفارسية والأردية وغيرها من صفحات <bdi dir="ltr">RTL</bdi>. يكشف الأخطاء التي لا يكفي معها قلب
+            التخطيط: نطاقات تنعكس، وبريد وروابط تنزاح، ومحارف تحكم غير مرئية، وكتل ترث الاتجاه الخاطئ — ثم
+            يصلحها في الصفحة الحية أو في ملفات المصدر.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#install">ثبّت الإضافة</a>
+            <a class="btn" href="#install">جرّب سطر الأوامر</a>
+            <a class="btn btn-ghost" href="https://github.com/Ha-ni12/bidi-lens">اعرض الكود المصدري</a>
+          </div>
+          <ul class="hero-points">
+            <li>10 قواعد في <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">DOM</bdi> الحي</li>
+            <li>إصلاحات آمنة مع «قبل / بعد»</li>
+            <li>واجهة إنجليزية وعربية</li>
+            <li>لا وصول للمواقع عند التثبيت</li>
+          </ul>
+        </div>
+        <div class="hero-visual">
+          <img class="hero-shot-main" src="../assets/popup-findings-ar.png" width="475" height="683"
+               alt="نافذة Bidi Lens بالعربية تعرض أربع ملاحظات على صفحة اختبار، مع محدد وضع الموقع وخيار الإصلاح التلقائي افتراضيًا">
+          <img class="hero-shot-ar" src="../assets/popup-findings-en.png" width="475" height="674"
+               alt="النافذة نفسها بالإنجليزية بتخطيط من اليسار إلى اليمين">
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= problem -->
+    <section class="section" id="problem">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">المشكلة</p>
+          <h2>قلب التخطيط لا يضمن أن النص يُقرأ صحيحًا.</h2>
+          <p class="section-lead">
+            تحدد خوارزمية الاتجاه الثنائي في يونيكود الترتيب البصري للنص المختلط. المحارف المحايدة —
+            الشرطات وعلامات الترقيم والمسافات وإشارة الزائد في البداية — لا اتجاه لها بذاتها، فتأخذ اتجاه
+            الفقرة المحيطة. داخل النص العربي أو العبري تنكسر الأرقام والرموز اللاتينية بهدوء. لن ترى الخطأ
+            في الكود المصدري؛ ستراه في الصفحة المعروضة.
+          </p>
+        </div>
+
+        <div class="grid grid-4">
+          <article class="card">
+            <span class="tag tag-amber">flipped-range</span>
+            <h3>المحارف المحايدة تقلب النطاقات</h3>
+            <p>الشرطة <bdi dir="ltr">–</bdi> أو <bdi dir="ltr">—</bdi> أو القطع <bdi dir="ltr">…</bdi>
+              بين رقمين بلا اتجاه خاص، لذا قد تظهر <code>1–9</code> في النص العربي أو العبري على هيئة
+              <bdi dir="ltr">9–1</bdi> و<code>10–20</code> على هيئة <bdi dir="ltr">20–10</bdi>. الشرطة
+              القصيرة <code>1-9</code> آمنة لأنها توحّد الرقمين في كتلة واحدة، أما الشرطة المحايدة فلا.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-amber">unisolated-token</span>
+            <h3>الرموز اللاتينية تنزاح عند الأطراف</h3>
+            <p>قد تفقد عناوين البريد والروابط وأسماء النطاقات وأرقام الهواتف داخل النص العربي علامات
+              الترقيم أو يتغير ترتيبها عند انكسار السطر. المتصفح يرتب كل مقطع على حدة؛ وبدون عزل تحكم
+              الفقرة في النتيجة.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-red">bidi-controls · bidi-override</span>
+            <h3>محارف خفية وأثر ظاهر</h3>
+            <p>محارف التحكم غير المغلقة مثل <bdi dir="ltr">LRI</bdi> أو <bdi dir="ltr">RLI</bdi> أو
+              <bdi dir="ltr">FSI</bdi>، أو محارف الإغلاق الزائدة مثل <bdi dir="ltr">PDI</bdi> أو
+              <bdi dir="ltr">PDF</bdi>، تعيد ترتيب كل ما بعدها. ومحارف التجاوز <bdi dir="ltr">RLO/LRO</bdi>
+              تعيد كتابة النص بصريًا دون تغيير حرف واحد — وهي فئة ثغرات
+              <bdi dir="ltr">Trojan Source</bdi>.</p>
+          </article>
+          <article class="card">
+            <span class="tag">page-direction · rtl-block-ltr</span>
+            <h3>الاتجاه يُورَّث ولا يُحدَّد</h3>
+            <p>كتلة عربية داخل صفحة إنجليزية ترث <bdi dir="ltr">LTR</bdi>. صفحة تحمل
+              <code>lang="ar"</code> بلا <code>dir</code> تُعرض من اليسار إلى اليمين. وكتلة
+              <bdi dir="ltr">RTL</bdi> بمحاذاة يسار تبدأ من الجهة الخاطئة.</p>
+          </article>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-head">
+            <h3>شاهده في الصفحة المعروضة</h3>
+            <div class="demo-legend">
+              <span class="tag tag-amber">قبل</span>
+              <span class="tag tag-green">بعد: معزول</span>
+            </div>
+          </div>
+
+          <div class="demo-row">
+            <div class="demo-meta">
+              <code class="tag tag-amber">flipped-range</code>
+              <span>شرطة بين رقمين تأخذ اتجاه الفقرة فينعكس النطاق.</span>
+            </div>
+            <div class="demo-panels">
+              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="قبل">المدة <span class="mark">1–9</span> دقائق، والسعر 10–20 دولارًا.</div>
+              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="بعد">المدة <bdi dir="ltr" class="mark">1–9</bdi> دقائق، والسعر <bdi dir="ltr" class="mark">10–20</bdi> دولارًا.</div>
+            </div>
+          </div>
+
+          <div class="demo-row">
+            <div class="demo-meta">
+              <code class="tag tag-amber">unisolated-token</code>
+              <span>غالبًا غير مرئي في سطر واحد؛ وبدون عزل قد تعيد علامات الترقيم أو فواصل الأسطر ترتيب البريد أو النطاق.</span>
+            </div>
+            <div class="demo-panels">
+              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="قبل">راسلنا على <span class="mark">user@example.com</span> أو زر onyxyem.com.</div>
+              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="بعد">راسلنا على <bdi dir="ltr" class="mark">user@example.com</bdi> أو زر <bdi dir="ltr" class="mark">onyxyem.com</bdi>.</div>
+            </div>
+          </div>
+
+          <div class="demo-row">
+            <div class="demo-meta">
+              <code class="tag tag-amber">flipped-number</code>
+              <span>إشارة الزائد في البداية ومجموعات الأرقام المفصولة بمسافات قد تنعكس في النص من اليمين إلى اليسار.</span>
+            </div>
+            <div class="demo-panels">
+              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="قبل">اتصل على <span class="mark">+90 555 123 4567</span> للاستفسار.</div>
+              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="بعد">اتصل على <bdi dir="ltr" class="mark">+90 555 123 4567</bdi> للاستفسار.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="precision">
+          <article class="card precision-yes">
+            <span class="tag tag-green">ما يتم رصده</span>
+            <ul class="precision-list">
+              <li>رموز لاتينية — بريد إلكتروني، روابط، نطاقات، أرقام هواتف — داخل نص عربي أو عبري</li>
+              <li>نطاقات أرقام تفصل بينها محارف محايدة: <code>1–9</code>، <code>10 — 20</code>، <code>3 - 5</code>، <code>1…9</code></li>
+              <li>إشارة <code>+</code> في البداية ومجموعات الأرقام المفصولة بمسافات</li>
+              <li>محارف تحكم غير مغلقة <bdi dir="ltr">LRI/RLI/FSI/LRE/RLE/LRO/RLO</bdi> ومحارف إغلاق زائدة <bdi dir="ltr">PDI/PDF</bdi></li>
+              <li>تجاوزات <bdi dir="ltr">LRO/RLO</bdi>، وقيم <code>dir</code> غير صالحة، وكتل <bdi dir="ltr">RTL</bdi> ترث <bdi dir="ltr">LTR</bdi></li>
+              <li><code>text-align: left</code> المحسوبة على كتل <bdi dir="ltr">RTL</bdi>؛ وخصائص <bdi dir="ltr">CSS</bdi> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi> صريح</li>
+            </ul>
+          </article>
+          <article class="card precision-no">
+            <span class="tag">ما يُترك عن قصد</span>
+            <ul class="precision-list">
+              <li><code>1-9</code> بشرطة <bdi dir="ltr">ASCII</bdi>: الشرطة توحّد الرقمين في كتلة واحدة</li>
+              <li>أرقام مسبوقة بنص لاتيني مثل <code>pp. 96–103</code> و<code>Tel. +90 555…</code> (قاعدة <bdi dir="ltr">W7</bdi>)</li>
+              <li>مجموعات التاريخ والوقت مثل <code>05/03/2011 02:03</code></li>
+              <li>العناوين المفردة والأزرار ذات الكلمة الواحدة</li>
+              <li>الرموز داخل <code>&lt;bdi&gt;</code> أو العزل أو كتل الكود أو <code>contenteditable</code></li>
+              <li>العناصر المخفية؛ والحاويات التي تحدد عناصرها الفرعية <code>dir</code> خاصًا بها</li>
+              <li><code>dir="ltr"</code> الصريح على <code>&lt;html&gt;</code> ومحارف التجاوز: تُبلَّغ ولا تُعدَّل تلقائيًا</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================= how -->
+    <section class="section" id="how">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">كيف تعمل</p>
+          <h2>افحص الصفحة. أصلح ما هو آمن. تحقق مما تغيّر.</h2>
+          <p class="section-lead">
+            محرك قواعد واحد يشغّل الواجهتين: إضافة <bdi dir="ltr">Manifest V3</bdi> تقرأ <bdi dir="ltr">DOM</bdi>
+            الحي، وأداة <bdi dir="ltr">Node</bdi> لسطر الأوامر تفحص ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi>.
+            بلا اعتماديات وقت التشغيل وبلا خطوة بناء.
+          </p>
+        </div>
+
+        <div class="steps">
+          <article class="step">
+            <span class="step-num" aria-hidden="true">01</span>
+            <h3>افحص الصفحة المعروضة</h3>
+            <p>تحقن الإضافة النواة المشتركة في التبويب النشط، وتقرأ الاتجاه المحسوب والظهور، وتحل
+              <code>dir="auto"</code>، وتبلغ فقط عما يُعرض فعلًا — لا العناصر المخفية ولا السكربتات ولا
+              الأنماط.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">02</span>
+            <h3>ملاحظات قابلة للتنفيذ</h3>
+            <p>كل ملاحظة تحمل القاعدة والخطورة والرسالة والمحدد والإصلاح الدقيق. يُميَّز النص في مكانه
+              وتُحاط الكتل بإطار. اضغط على أي ملاحظة للانتقال إليها، وانسخ تقرير <bdi dir="ltr">JSON</bdi>
+              عند الحاجة.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">03</span>
+            <h3>أصلح بأمان</h3>
+            <p>يغلّف «إصلاح الصفحة» الرموز بـ <bdi dir="ltr">U+2066/U+2069</bdi>، ويضيف
+              <code>dir="rtl"</code> حيث ينقص، ويضبط <code>text-align: start</code> ضمنيًا، ويغلق محارف
+              التحكم غير المغلقة ويزيل الزائدة. تبقى محارف التجاوز و<code>dir="ltr"</code> الصريح على
+              <code>&lt;html&gt;</code> للمراجعة اليدوية. تتكرر التمريرات حتى الاستقرار.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">04</span>
+            <h3>قارن قبل / بعد</h3>
+            <p>يُسجَّل كل إصلاح يدوي. بدّل بين الصفحة الأصلية والمصلَحة في مكانها دون إعادة تحميل، وشاهد
+              الملاحظات المتبقية. يبقى الفرق بعد إغلاق النافذة وإعادة فتحها؛ وتحميل الصفحة من جديد يمسحه.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">05</span>
+            <h3>اختر وضع الموقع</h3>
+            <p><strong>إيقاف</strong> أو <strong>إصلاح تلقائي</strong> أو <strong>فرض RTL</strong> لكل
+              أصل. يعمل الإصلاح التلقائي عند التحميل ويراقب المحتوى الجديد بتأخير 250 مللي ثانية. يفرض
+              <bdi dir="ltr">RTL</bdi> الاتجاه عبر <bdi dir="ltr">CSSOM</bdi> عند
+              <code>document_start</code> فلا يمنعه <bdi dir="ltr">CSP</bdi> الصارم. و«إصلاح تلقائي
+              افتراضيًا» يوسّع الإصلاح التلقائي للمواقع الجديدة، اختياريًا.</p>
+          </article>
+          <article class="step">
+            <span class="step-num" aria-hidden="true">06</span>
+            <h3>خذ المحرك نفسه إلى <bdi dir="ltr">CI</bdi></h3>
+            <p>تفحص الأداة ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> بالقواعد نفسها،
+              وتعاين الإصلاحات بـ <code>--fix-dry-run</code>، وتعيد الكتابة بـ <code>--fix</code>، وتُخرج
+              <bdi dir="ltr">JSON</bdi>، وتضبط رموز الخروج، وتطبع بالإنجليزية أو العربية.</p>
+          </article>
+        </div>
+
+        <div class="gallery">
+          <figure class="shot">
+            <img src="../assets/popup-findings-en.png" width="475" height="674"
+                 alt="نافذة Bidi Lens تعرض أربع ملاحظات مع القاعدة والرسالة والمحدد والإصلاح">
+            <figcaption>قائمة الملاحظات: القاعدة والخطورة والرسالة والمحدد والإصلاح الدقيق. اضغط للانتقال، وانسخ <bdi dir="ltr">JSON</bdi> للمشاركة.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="../assets/popup-before-en.png" width="475" height="690"
+                 alt="نافذة Bidi Lens في عرض «قبل» بعد إصلاح الصفحة، وتعرض الملاحظات الأصلية الأربع">
+            <figcaption>عرض «قبل» بعد إصلاح الصفحة: يُستعاد <bdi dir="ltr">DOM</bdi> الأصلي في مكانه وتظهر الملاحظات الأصلية مجددًا.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="../assets/popup-findings-ar.png" width="475" height="683"
+                 alt="نافذة Bidi Lens بالعربية بتخطيط من اليمين إلى اليسار ومقاطع كود معزولة">
+            <figcaption>النافذة بالعربية: تخطيط <bdi dir="ltr">RTL</bdi> وخط عربي ومقاطع الكود معزولة بـ <code dir="ltr">&lt;bdi dir="ltr"&gt;</code>.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================== rules -->
+    <section class="section" id="rules">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">القواعد</p>
+          <h2>عشر قواعد محددة بدقة، حتى يكون التقرير النظيف ذا معنى.</h2>
+          <p class="section-lead">
+            كل قاعدة تستهدف نمط فشل ينجو من قلب التخطيط. القواعد محافظة عن قصد: الإنذارات الكاذبة تهدم
+            الثقة أسرع من فوات حالة نادرة.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="rules-table">
+            <thead>
+              <tr>
+                <th scope="col">القاعدة</th>
+                <th scope="col">الخطورة</th>
+                <th scope="col">المكان</th>
+                <th scope="col">ما تكشفه</th>
+                <th scope="col">الإصلاح التلقائي</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>page-direction</code></td>
+                <td><span class="sev sev-error">خطأ</span></td>
+                <td><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td><code>&lt;html lang="ar"&gt;</code> (أو <code>he</code> و<code>fa</code> و<code>ur</code>…) بلا <code>dir="rtl"</code> أو <code>dir="auto"</code></td>
+                <td>يضيف <code>dir="rtl"</code> عند غياب <code>dir</code>؛ ويُترك <code>dir="ltr"</code> الصريح للمراجعة</td>
+              </tr>
+              <tr>
+                <td><code>rtl-block-ltr</code></td>
+                <td><span class="sev sev-warning">تحذير</span></td>
+                <td><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td>كتلة نصية معظمها <bdi dir="ltr">RTL</bdi> لكنها ترث <bdi dir="ltr">LTR</bdi></td>
+                <td>يضيف <code>dir="rtl"</code> (استخدم <code>dir="auto"</code> لمحتوى المستخدمين)</td>
+              </tr>
+              <tr>
+                <td><code>unisolated-token</code></td>
+                <td><span class="sev sev-warning">تحذير</span></td>
+                <td><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td>بريد أو رابط أو نطاق داخل نص <bdi dir="ltr">RTL</bdi> بلا عزل</td>
+                <td>تغليف بـ <code>&lt;bdi dir="ltr"&gt;</code> أو <bdi dir="ltr">U+2066/U+2069</bdi></td>
+              </tr>
+              <tr>
+                <td><code>flipped-range</code></td>
+                <td><span class="sev sev-warning">تحذير</span></td>
+                <td><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td><code>1–9</code>، <code>10 — 20</code>، <code>3 - 5</code>، <code>1…9</code>: أرقام يفصل بينها محرف محايد</td>
+                <td>تغليف بعزل</td>
+              </tr>
+              <tr>
+                <td><code>flipped-number</code></td>
+                <td><span class="sev sev-warning">تحذير</span></td>
+                <td><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td><code>+90 555 123 4567</code> (زائد في البداية)، مجموعات أرقام مفصولة بمسافات</td>
+                <td>تغليف بعزل</td>
+              </tr>
+              <tr>
+                <td><code>bidi-controls</code></td>
+                <td><span class="sev sev-error">خطأ</span></td>
+                <td><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td>محارف <bdi dir="ltr">LRI/RLI/FSI/LRE/RLE/LRO/RLO</bdi> غير مغلقة، أو <bdi dir="ltr">PDI/PDF</bdi> زائد</td>
+                <td>إغلاق غير المغلق في نهاية النص وإزالة الإغلاق الزائد</td>
+              </tr>
+              <tr>
+                <td><code>bidi-override</code></td>
+                <td><span class="sev sev-warning">تحذير</span></td>
+                <td><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td><bdi dir="ltr">LRO/RLO</bdi> في النص — إعادة ترتيب بصري من فئة <bdi dir="ltr">Trojan Source</bdi></td>
+                <td>لا: مراجعة يدوية</td>
+              </tr>
+              <tr>
+                <td><code>invalid-dir</code></td>
+                <td><span class="sev sev-warning">تحذير</span></td>
+                <td><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td><code>dir="sideways"</code>، <code>dir=""</code></td>
+                <td>إزالة السمة غير الصالحة</td>
+              </tr>
+              <tr>
+                <td><code>physical-css</code></td>
+                <td><span class="sev sev-warning">تحذير</span></td>
+                <td><bdi dir="ltr">CLI (CSS)</bdi></td>
+                <td>خصائص <code>left</code>/<code>right</code> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi> صريح</td>
+                <td>مقابل منطقي مثل <code>margin-inline-end</code></td>
+              </tr>
+              <tr>
+                <td><code>rtl-text-align</code></td>
+                <td><span class="sev sev-warning">تحذير</span></td>
+                <td><bdi dir="ltr">DOM</bdi> فقط</td>
+                <td><code>text-align: left</code> المحسوبة على كتلة معظمها <bdi dir="ltr">RTL</bdi></td>
+                <td><code>text-align: start</code> ضمنيًا</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">
+          <code>rtl-text-align</code> يحتاج الأنماط المحسوبة لذا يوجد في الإضافة فقط.
+          و<code>physical-css</code> يقرأ أوراق الأنماط لذا يوجد في <bdi dir="ltr">CLI</bdi> فقط. أما
+          الباقي فمشترك بين الواجهتين.
+        </p>
+      </div>
+    </section>
+
+    <!-- ========================================================= compare -->
+    <section class="section" id="compare">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">المقارنة</p>
+          <h2>مبدّل الاتجاه يقلب الصفحة. <bdi dir="ltr">Bidi Lens</bdi> يكتشف ما الخطأ في النص.</h2>
+          <p class="section-lead">
+            أدوات <bdi dir="ltr">RTL</bdi> الأخرى تحل مشكلات مجاورة بكفاءة. يبقى <bdi dir="ltr">Bidi Lens</bdi>
+            في طبقة المحتوى — ترتيب القراءة المعروض — ويمنحك دليلًا وإصلاحات آمنة بدل مفتاح تبديل آخر.
+          </p>
+        </div>
+
+        <div class="compare-grid">
+          <article class="card">
+            <span class="tag">مبدّلات الاتجاه</span>
+            <h3>لقلب الاتجاه لا لتشخيص النص</h3>
+            <p>أدوات مثل <a href="https://github.com/ekrako/bidi"><bdi dir="ltr">BiDi</bdi></a> تضبط الصفحة
+              أو العنصر على <bdi dir="ltr">RTL</bdi> وتتذكر الاختيار لكل موقع. هذا مفيد عندما يكون الموقع
+              كله <bdi dir="ltr">RTL</bdi>. لكنها لا تبلغ عن ملاحظات <bdi dir="ltr">bidi</bdi> ولا تعزل
+              الرموز ولا تكشف النطاقات أو محارف التحكم المنعكسة ولا تقارن قبل وبعد ولا تقدم أداة سطر أوامر.</p>
+          </article>
+          <article class="card">
+            <span class="tag">مدققات CSS والبنية</span>
+            <h3>للتخطيط والمكوّنات</h3>
+            <p><a href="https://www.npmjs.com/package/rtl-lint"><bdi dir="ltr">rtl-lint</bdi></a> و<a href="https://www.npmjs.com/package/bidi-guard"><bdi dir="ltr">bidi-guard</bdi></a>
+              تكشفان الخصائص الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi> وعكس الأيقونات وبنية
+              <bdi dir="ltr">JSX</bdi>. لكنهما لا تقرآن النص المعروض، فيبقى النطاق المنعكس
+              <bdi dir="ltr">1–9</bdi> أو البريد غير المعزول غير مرئي.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-green">Bidi Lens</span>
+            <h3>لطبقة النص</h3>
+            <p>عشر قواعد على <bdi dir="ltr">DOM</bdi> الحي وملفات المصدر، وإصلاحات آمنة مع فرق
+              قبل/بعد، ووضعا إصلاح تلقائي وفرض <bdi dir="ltr">RTL</bdi> لكل موقع، وواجهة عربية/إنجليزية،
+              وأداة <bdi dir="ltr">CLI</bdi> بلا اعتماديات لـ <bdi dir="ltr">CI</bdi>. تكمّل مدققات
+              التخطيط ولا تكررها.</p>
+          </article>
+        </div>
+
+        <div class="table-wrap" style="margin-top: 16px;">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col">القدرة</th>
+                <th scope="col">مبدّلات الاتجاه</th>
+                <th scope="col">مدققات CSS</th>
+                <th scope="col" class="ours">Bidi Lens</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ملاحظات <bdi dir="ltr">bidi</bdi> على النص المعروض (نطاقات، رموز، محارف تحكم)</td>
+                <td><span class="no">لا</span></td>
+                <td><span class="no">لا</span></td>
+                <td class="ours"><span class="yes">نعم</span> — 10 قواعد، خطورة، محدد، إصلاح</td>
+              </tr>
+              <tr>
+                <td>إصلاحات آمنة على مستوى الرموز (عزل، <code>dir</code>، محارف تحكم)</td>
+                <td><span class="no">لا</span></td>
+                <td><span class="no">لا</span></td>
+                <td class="ours"><span class="yes">نعم</span> — تمريرات متعددة، والتجاوزات تُترك للمراجعة</td>
+              </tr>
+              <tr>
+                <td>مقارنة قبل / بعد في الصفحة الحية</td>
+                <td><span class="no">لا</span></td>
+                <td><span class="no">لا</span></td>
+                <td class="ours"><span class="yes">نعم</span> — في المكان، وتبقى بعد إعادة فتح النافذة</td>
+              </tr>
+              <tr>
+                <td>تحكم باتجاه الموقع</td>
+                <td><span class="yes">نعم</span> — تلقائي / <bdi dir="ltr">RTL</bdi> كامل</td>
+                <td><span class="no">لا</span></td>
+                <td class="ours"><span class="yes">نعم</span> — إيقاف / إصلاح تلقائي / فرض <bdi dir="ltr">RTL</bdi>، والافتراضي اختياري</td>
+              </tr>
+              <tr>
+                <td>خصائص <bdi dir="ltr">CSS</bdi> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi></td>
+                <td><span class="no">لا</span></td>
+                <td><span class="yes">نعم</span></td>
+                <td class="ours"><span class="yes">نعم</span> — في <bdi dir="ltr">CLI</bdi></td>
+              </tr>
+              <tr>
+                <td>أداة <bdi dir="ltr">CLI</bdi> + <bdi dir="ltr">JSON</bdi> + رموز خروج لـ <bdi dir="ltr">CI</bdi></td>
+                <td><span class="no">لا</span></td>
+                <td><span class="part">يختلف</span></td>
+                <td class="ours"><span class="yes">نعم</span> — <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> و<code>--fix</code> و<code>--json</code></td>
+              </tr>
+              <tr>
+                <td>واجهة ومخرجات بالعربية</td>
+                <td><span class="no">ليست أولويتها</span></td>
+                <td><span class="no">ليست أولويتها</span></td>
+                <td class="ours"><span class="yes">نعم</span> — النافذة و<bdi dir="ltr">CLI</bdi> بتخطيط <bdi dir="ltr">RTL</bdi></td>
+              </tr>
+              <tr>
+                <td>لا وصول للمواقع عند التثبيت</td>
+                <td><span class="part">غالبًا وصول واسع</span></td>
+                <td><span class="yes">لا ينطبق</span></td>
+                <td class="ours"><span class="yes">نعم</span> — الوصول يُطلب حسب الوضع</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="credit-note">
+          <strong>إنصافًا:</strong> مبدّلات الاتجاه مثل <a href="https://github.com/ekrako/bidi"><bdi dir="ltr">BiDi</bdi></a>
+          جيدة في قلب الصفحة، ومدققات <bdi dir="ltr">CSS</bdi> مثل
+          <a href="https://www.npmjs.com/package/rtl-lint"><bdi dir="ltr">rtl-lint</bdi></a> و
+          <a href="https://www.npmjs.com/package/bidi-guard"><bdi dir="ltr">bidi-guard</bdi></a> تغطي
+          التخطيط وبنية المكوّنات. صُمم <bdi dir="ltr">Bidi Lens</bdi> ليجلس بجانبها: استخدم مدقق التخطيط
+          للـ <bdi dir="ltr">CSS</bdi>، ومبدّل الاتجاه عندما تريد قلب الصفحة كاملة، و<bdi dir="ltr">Bidi Lens</bdi>
+          للنص نفسه.
+        </p>
+      </div>
+    </section>
+
+    <!-- ========================================================= install -->
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">ابدأ الآن</p>
+          <h2>ثبّت الإضافة، أو شغّل <bdi dir="ltr">CLI</bdi> في <bdi dir="ltr">CI</bdi>.</h2>
+          <p class="section-lead">
+            الإصدار 0.1.0 متاح من مستودع <bdi dir="ltr">GitHub</bdi> وملفات الإصدار. لم يُنشر شيء بعد على
+            <bdi dir="ltr">Chrome Web Store</bdi> أو <bdi dir="ltr">npm</bdi>.
+          </p>
+        </div>
+
+        <div class="install-grid">
+          <article class="install-card">
+            <h3>
+              <img src="../assets/icon64.png" width="28" height="28" alt="" style="border-radius:50%">
+              إضافة المتصفح
+            </h3>
+            <p><bdi dir="ltr">Manifest V3</bdi> لـ <bdi dir="ltr">Chromium 105+</bdi> (<bdi dir="ltr">Chrome</bdi>
+              و<bdi dir="ltr">Edge</bdi> و<bdi dir="ltr">Brave</bdi>). قائمة <bdi dir="ltr">Chrome Web Store</bdi>
+              قيد الإعداد؛ والبناء غير المحزوم هو طريقة التثبيت الحالية.</p>
+            <ol>
+              <li>نزّل <code>bidi-lens-extension-0.1.0.zip</code> وفكّ ضغطه.</li>
+              <li>افتح <code>chrome://extensions</code> (أو <code>edge://extensions</code>)، فعّل
+                <strong>وضع المطور</strong>، اضغط <strong>Load unpacked</strong>، واختر المجلد الذي يحتوي
+                <code>manifest.json</code> مباشرة.</li>
+              <li>ثبّت <strong>Bidi Lens</strong> في الشريط، افتح أي صفحة واضغط أيقونته. اختر وضع الموقع —
+                سيطلب <bdi dir="ltr">Chrome</bdi> الإذن فقط عندما يحتاجه الوضع.</li>
+            </ol>
+            <div class="install-actions">
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-extension-0.1.0.zip">نزّل <bdi dir="ltr">.zip</bdi></a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">كل الإصدارات</a>
+            </div>
+          </article>
+
+          <article class="install-card">
+            <h3>
+              <span aria-hidden="true" style="font-family: var(--mono); color: var(--accent-hi); direction: ltr;">&gt;_</span>
+              سطر الأوامر
+            </h3>
+            <p><bdi dir="ltr">Node 20+</bdi> وبلا اعتماديات وقت تشغيل. افحص مجلدًا أو عاين الإصلاحات أو
+              أعد كتابة الملفات في مكانها بالمحرك نفسه.</p>
+            <div class="code-block">
+              <pre dir="ltr"><code>git clone https://github.com/Ha-ni12/bidi-lens.git
+cd bidi-lens
+npm install -g .
+bidi-lens path/to/site
+bidi-lens path/to/site --fix --lang ar</code></pre>
+              <button class="copy-btn" type="button" data-copied="تم النسخ" data-failed="تعذّر النسخ">نسخ</button>
+            </div>
+            <div class="install-actions">
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-0.1.0.tgz">نزّل الحزمة</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens">انسخه من <bdi dir="ltr">GitHub</bdi></a>
+            </div>
+          </article>
+        </div>
+
+        <div class="privacy-strip">
+          <span class="dot" aria-hidden="true"></span>
+          <span>
+            <strong>محلي بالكامل.</strong> بلا تحليلات وبلا طلبات شبكة وبلا أذونات عند التثبيت. يُطلب
+            الوصول إلى الموقع فقط للأوضاع التي تختارها، والبيانات المخزنة الوحيدة هي إعداداتك.
+            <a href="../privacy.html">اقرأ سياسة الخصوصية</a>.
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================= faq -->
+    <section class="section" id="faq">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">أسئلة</p>
+          <h2>إجابات صريحة وحدود معروفة.</h2>
+        </div>
+
+        <div class="faq">
+          <details>
+            <summary>هل يغيّر «إصلاح الصفحة» الموقع لكل الزوار؟</summary>
+            <p>لا. يعدّل <bdi dir="ltr">DOM</bdi> الحي للتبويب الحالي فقط. يبقى الزوار الآخرون ومصدر
+              الموقع كما هم، وتحميل الصفحة من جديد يعيد النسخة الأصلية. أما <bdi dir="ltr">CLI</bdi> فلا
+              يعيد كتابة الملفات إلا عند تمرير <code>--fix</code>، و<code>--fix-dry-run</code> يعاين
+              التعديلات دون كتابة.</p>
+          </details>
+          <details>
+            <summary>لماذا لم تُرصد بعض الرموز اللاتينية التي توقعتها؟</summary>
+            <p>القواعد محافظة عن قصد حتى يكون التقرير النظيف ذا معنى. تُترك الأرقام المسبوقة بنص لاتيني في
+              الكتلة نفسها (قاعدة <bdi dir="ltr">W7</bdi>، مثل <code>pp. 96–103</code>)، والنطاقات بشرطة
+              <bdi dir="ltr">ASCII</bdi> مثل <code>1-9</code> آمنة، ومجموعات التاريخ والوقت مثل
+              <code>05/03/2011 02:03</code> تُتجاهل، والعنوان المفرد ليس نصًا، والرموز داخل
+              <code>&lt;bdi&gt;</code> أو العزل أو كتل الكود أو <code>contenteditable</code> أو نطاقات
+              <code>dir</code> الصريحة لا تُمس.</p>
+          </details>
+          <details>
+            <summary>هل «فرض RTL» مثل «الإصلاح التلقائي»؟</summary>
+            <p>لا. فرض <bdi dir="ltr">RTL</bdi> مفتاح اتجاه مباشر: يضبط
+              <code>direction: rtl !important</code> ضمنيًا على <code>&lt;html&gt;</code> و<code>&lt;body&gt;</code>
+              عبر <bdi dir="ltr">CSSOM</bdi> دون إعادة كتابة أي نص. العناصر التي لها <code>dir</code> صريح
+              تحتفظ به. لا يصلح أخطاء الرموز مثل النطاقات المنعكسة أو البريد غير المعزول؛ استخدم الإصلاح
+              التلقائي أو إصلاح الصفحة لها.</p>
+          </details>
+          <details>
+            <summary>هل يعمل داخل <bdi dir="ltr">iframes</bdi> و<bdi dir="ltr">shadow DOM</bdi>؟</summary>
+            <p>الإصلاح التلقائي وفرض <bdi dir="ltr">RTL</bdi> ومراقب الطفرات تعمل في الإطار الرئيسي فقط؛
+              لا يفحص سكربت المحتوى النص داخل <bdi dir="ltr">iframes</bdi> و<bdi dir="ltr">shadow DOM</bdi>.
+              النافذة تفحص المستند الرئيسي للتبويب النشط.</p>
+          </details>
+          <details>
+            <summary>ماذا تخزّن الإضافة؟</summary>
+            <p>إعداداتك فقط: لغة النافذة في <code>localStorage</code>، وأوضاع المواقع و«إصلاح تلقائي
+              افتراضيًا» في <code>chrome.storage.sync</code>. لا محتوى صفحات ولا روابط ولا ملاحظات. الشيء
+              الوحيد الذي يغادر المتصفح هو ما تنسخه بنفسك عبر «نسخ <bdi dir="ltr">JSON</bdi>».</p>
+          </details>
+          <details>
+            <summary>لماذا بلا اعتماديات؟</summary>
+            <p>محرك القواعد سكربتات كلاسيكية عادية على مساحة أسماء مشتركة، فتعمل الملفات نفسها في
+              <bdi dir="ltr">Node</bdi> وداخل سكربتات المحتوى بلا أداة تجميع. <bdi dir="ltr">CLI</bdi>
+              يحتاج <bdi dir="ltr">Node 20+</bdi> والإضافة تحتاج <bdi dir="ltr">Chromium 105+</bdi>. لا
+              خطوة بناء ولا اعتماديات وقت تشغيل لتدقيقها.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="./" aria-label="الصفحة الرئيسية لـ Bidi Lens">
+          <img class="brand-logo" src="../assets/icon64.png" width="30" height="30" alt="">
+          <span><bdi dir="ltr">Bidi Lens</bdi></span>
+        </a>
+        <p>مدقق <bdi dir="ltr">bidi</bdi> على مستوى المحتوى ومصلح آمن للنصوص ثنائية الاتجاه. برخصة
+          <bdi dir="ltr">MIT</bdi> وبلا اعتماديات وقت تشغيل.</p>
+      </div>
+      <div class="footer-col">
+        <h3>استكشف</h3>
+        <a href="#problem">المشكلة</a>
+        <a href="#how">كيف تعمل</a>
+        <a href="#rules">القواعد</a>
+        <a href="#compare">المقارنة</a>
+        <a href="#install">التثبيت</a>
+      </div>
+      <div class="footer-col">
+        <h3>المشروع</h3>
+        <a href="https://github.com/Ha-ni12/bidi-lens">مستودع <bdi dir="ltr">GitHub</bdi></a>
+        <a href="https://github.com/Ha-ni12/bidi-lens/releases">الإصدارات</a>
+        <a href="https://github.com/Ha-ni12/bidi-lens/issues">المشكلات</a>
+        <a href="../privacy.html">سياسة الخصوصية</a>
+        <a href="../" lang="en" hreflang="en">English</a>
+      </div>
+      <div class="footer-col">
+        <h3>من بناه</h3>
+        <a href="https://onyxyem.com">هاني الشلال · <bdi dir="ltr">onyxyem.com</bdi></a>
+        <a href="mailto:hani12122001@gmail.com">hani12122001@gmail.com</a>
+        <a href="https://github.com/Ha-ni12"><bdi dir="ltr">GitHub · Ha-ni12</bdi></a>
+        <a href="https://www.linkedin.com/in/hani-al-salhal"><bdi dir="ltr">LinkedIn</bdi></a>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <span>© 2026 هاني الشلال · رخصة <bdi dir="ltr">MIT</bdi></span>
+      <span>مبني بخطوط النظام، بلا متتبعات، وبعناية كبيرة بالنص ثنائي الاتجاه.</span>
+    </div>
+  </footer>
+</body>
+</html>
