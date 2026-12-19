@@ -69,8 +69,38 @@ function saveLocale() {
 }
 
 function setHint(text, tone) {
-  ui.hint.textContent = text;
+  setIsolatedText(ui.hint, text);
   ui.hint.style.color = tone === "error" ? "#ff8f8f" : "";
+}
+
+// In Arabic, code fragments inside prose (tags, dir="…", U+XXXX, `code`) are
+// wrapped in <bdi dir="ltr"> so their brackets and Latin runs keep their
+// order; otherwise "<bdi dir=\"ltr\">" in an RTL sentence renders scrambled.
+const ISOLATE_RE = /(<bdi\b[^>]*>[\s\S]*?<\/bdi>|<[a-zA-Z][^>]*>|<\/[a-zA-Z][^>]*>|`[^`]+`|dir="[^"]*"|U\+[0-9A-Fa-f]{4})/g;
+
+function setIsolatedText(el, text) {
+  const value = String(text == null ? "" : text);
+  if (locale !== "ar") {
+    el.textContent = value;
+    return;
+  }
+  el.textContent = "";
+  const re = new RegExp(ISOLATE_RE.source, "g");
+  let last = 0;
+  let match;
+  while ((match = re.exec(value))) {
+    if (match.index > last) {
+      el.appendChild(document.createTextNode(value.slice(last, match.index)));
+    }
+    const bdi = document.createElement("bdi");
+    bdi.setAttribute("dir", "ltr");
+    bdi.textContent = match[0];
+    el.appendChild(bdi);
+    last = match.index + match[0].length;
+  }
+  if (last < value.length) {
+    el.appendChild(document.createTextNode(value.slice(last)));
+  }
 }
 
 function describeError(err) {
@@ -151,7 +181,7 @@ function render(findings) {
 
     const message = document.createElement("p");
     message.className = "finding-msg";
-    message.textContent = loc.message;
+    setIsolatedText(message, loc.message);
     item.append(message);
 
     if (finding.selector) {
@@ -164,7 +194,7 @@ function render(findings) {
     if (loc.suggestion) {
       const fix = document.createElement("p");
       fix.className = "finding-fix";
-      fix.textContent = t("fixPrefix") + loc.suggestion;
+      setIsolatedText(fix, t("fixPrefix") + loc.suggestion);
       item.append(fix);
     }
 
