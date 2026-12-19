@@ -34,9 +34,17 @@
   </div>
 
   <div class="site-bar" id="siteBar" hidden>
-    <label class="auto-toggle" for="auto">
-      <input type="checkbox" id="auto">
-      <span id="autoLabel">Auto-fix on this site</span>
+    <div class="site-row">
+      <span class="site-label" id="siteLabel">This site</span>
+      <div class="seg seg-site" id="siteMode" role="group" aria-label="Site mode">
+        <button id="modeOff" class="seg-btn" type="button" aria-pressed="false">Off</button>
+        <button id="modeAuto" class="seg-btn" type="button" aria-pressed="false">Auto-fix</button>
+        <button id="modeRtl" class="seg-btn" type="button" aria-pressed="false">Force RTL</button>
+      </div>
+    </div>
+    <label class="auto-toggle" id="autoDefaultRow" for="autoDefault">
+      <input type="checkbox" id="autoDefault">
+      <span id="autoDefaultLabel">Auto-fix by default</span>
     </label>
   </div>
 

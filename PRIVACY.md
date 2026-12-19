@@ -10,16 +10,19 @@ fixed files only when you pass `--fix`. It makes no network requests.
 
 ## Browser extension
 
-- Scanning, **Fix page**, and **Auto-fix on this site** run entirely in your
-  browser. Page content, URLs, and findings are never sent anywhere.
-- **Auto-fix on this site** requests access to one site at a time, only when
-  you tick the checkbox, and removes that access when you untick it. Nothing is
-  granted at install beyond `activeTab`, `scripting`, and `storage`.
+- Scanning, **Fix page**, the per-site modes (**Auto-fix**, **Force RTL**), and
+  **Auto-fix by default** run entirely in your browser. Page content, URLs, and
+  findings are never sent anywhere.
+- Per-site modes request access to one site at a time, only when you choose
+  Auto-fix or Force RTL for that site, and remove that access when you choose
+  Off. **Auto-fix by default** requests access to all http(s) sites only when
+  you tick that option, and removes it when you untick it. Nothing is granted
+  at install beyond `activeTab`, `scripting`, and `storage`.
 - The only data the extension stores is your own settings: the popup language
-  (`localStorage`) and the list of sites where you enabled auto-fix
+  (`localStorage`), the per-site mode map, and the "Auto-fix by default" flag
   (`chrome.storage.sync`, which your browser may sync between your own
-  profiles if you use browser sync). Unticking a site removes it; uninstalling
-  the extension removes all of its stored data.
+  profiles if you use browser sync). Choosing Off removes a site's entry;
+  uninstalling the extension removes all of its stored data.
 - The only output that leaves the browser is what you explicitly copy with
   **Copy JSON**.
 

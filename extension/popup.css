@@ -78,6 +78,9 @@
 
 * { box-sizing: border-box; }
 
+/* Author display rules (flex/grid) would otherwise override the hidden attribute. */
+[hidden] { display: none !important; }
+
 html, body { background: transparent; }
 
 body {
@@ -351,10 +354,36 @@ html[lang="ar"] .count {
 }
 
 .site-bar {
-  padding: 9px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 9px 14px 10px;
   border-bottom: 1px solid var(--line);
   background: var(--bg-2);
 }
+
+.site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.site-label {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+html[lang="ar"] .site-label { font-size: 13px; }
+
+.seg-site .seg-btn {
+  height: 24px;
+  padding-inline: 9px;
+  font-size: 11px;
+}
+
+html[lang="ar"] .seg-site .seg-btn { font-size: 12px; }
 
 .auto-toggle {
   display: flex;
@@ -414,7 +443,7 @@ html[lang="ar"] .empty { font-size: 13px; line-height: 1.85; }
   list-style: none;
   margin: 0;
   padding: 10px 10px 4px;
-  max-height: 330px;
+  max-height: 280px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;

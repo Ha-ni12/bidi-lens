@@ -1,12 +1,15 @@
-/* Bidi Lens — opt-in per-site auto-fix content script.
+/* Bidi Lens — per-site mode content script.
  *
- * Registered only for origins the user explicitly enabled (optional host
- * permission + chrome.scripting.registerContentScripts), so it runs on page
- * load only where the user asked for it. It reads the per-site switch from
- * chrome.storage.sync, fixes the page once, then watches for added nodes and
- * in-place text changes (SPAs, infinite scroll) and fixes those subtrees.
+ * Runs only where the user (or the "Auto-fix by default" option) enabled it:
+ *  - mode "auto": fix the page once, then watch for added nodes and in-place
+ *    text changes (SPAs, infinite scroll) and fix those subtrees.
+ *  - mode "rtl": force the page direction right-to-left with one style rule.
+ *  - mode "off": do nothing.
  *
- * Text edits use invisible isolates, so the site's DOM structure is untouched.
+ * The per-site mode lives in chrome.storage.sync:
+ *   bidi-lens:site:<protocol>//<hostname> = { mode: "off" | "auto" | "rtl" }
+ *   bidi-lens:settings = { autoDefault: boolean }
+ * A stored site mode wins; otherwise a site uses "auto" when autoDefault is on.
  * Nothing is sent anywhere and reloading the page always restores the original
  * markup.
  */
@@ -15,60 +18,54 @@
 
   var NS = global.BidiLens;
   if (!NS || !NS.dom) return;
-  if (NS.autofix && NS.autofix.started) return;
+  if (NS.autofix && NS.autofix.initialized) return;
 
   var STORAGE_PREFIX = "bidi-lens:site:";
+  var SETTINGS_KEY = "bidi-lens:settings";
+  var STYLE_ID = "bidi-lens-force-rtl";
   var DEBOUNCE_MS = 250;
 
   var state = {
     observer: null,
     timer: null,
-    pending: []
+    pending: [],
+    mode: null,
+    manual: false
   };
 
   function siteBase() {
     return global.location.protocol + "//" + global.location.hostname;
   }
 
-  function readEnabled(callback) {
+  function modeFromConfig(cfg) {
+    if (!cfg) return null;
+    if (cfg.mode === "off" || cfg.mode === "auto" || cfg.mode === "rtl") return cfg.mode;
+    if (cfg.auto) return "auto";
+    return null;
+  }
+
+  function readMode(callback) {
     var key = STORAGE_PREFIX + siteBase();
     try {
-      chrome.storage.sync.get(key, function (data) {
+      chrome.storage.sync.get([key, SETTINGS_KEY], function (data) {
         if (chrome.runtime.lastError) {
-          callback(false);
+          callback("off");
           return;
         }
-        var cfg = data && data[key];
-        callback(!!(cfg && cfg.auto));
+        var stored = modeFromConfig(data && data[key]);
+        if (stored) {
+          callback(stored);
+          return;
+        }
+        var settings = data && data[SETTINGS_KEY];
+        callback(settings && settings.autoDefault ? "auto" : "off");
       });
     } catch (err) {
-      callback(false);
+      callback("off");
     }
   }
 
-  function start() {
-    if (state.observer) return;
-
-    // Initial pass over the whole page. Highlights are cleared right away:
-    // auto mode should leave the page looking normal, not annotated. The
-    // pass is not recorded: auto-fix keeps running, so a manual Before view
-    // would be re-fixed by the observer.
-    try {
-      if (NS.dom.clearFixHistory) NS.dom.clearFixHistory();
-      NS.dom.fixPage({ record: false });
-    } catch (err) {
-      // Never let a page-specific failure break the host page.
-    }
-    NS.dom.clearHighlights();
-
-    state.observer = new MutationObserver(onMutations);
-    state.observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-      characterData: true
-    });
-    NS.autofix.started = true;
-  }
+  /* ----------------------------------------------------------- auto mode */
 
   function onMutations(records) {
     var relevant = false;
@@ -114,7 +111,17 @@
     NS.dom.clearHighlights();
   }
 
-  function stop() {
+  function startObserver() {
+    if (state.observer) return;
+    state.observer = new MutationObserver(onMutations);
+    state.observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+  }
+
+  function stopObserver() {
     if (state.observer) {
       state.observer.disconnect();
       state.observer = null;
@@ -124,17 +131,104 @@
       state.timer = null;
     }
     state.pending = [];
+  }
+
+  function startAuto() {
+    // Initial pass over the whole page. Highlights are cleared right away:
+    // auto mode should leave the page looking normal, not annotated. The
+    // pass is not recorded: auto-fix keeps running, so a manual Before view
+    // would be re-fixed by the observer.
+    try {
+      if (NS.dom.clearFixHistory) NS.dom.clearFixHistory();
+      NS.dom.fixPage({ record: false });
+    } catch (err) {
+      // Never let a page-specific failure break the host page.
+    }
+    NS.dom.clearHighlights();
+    startObserver();
+  }
+
+  /* ------------------------------------------------------------ rtl mode */
+
+  function applyForceRtl() {
+    if (document.getElementById(STYLE_ID)) return true;
+    var root = document.head || document.documentElement;
+    if (!root) return false;
+    var style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = "html, body { direction: rtl !important; }";
+    root.appendChild(style);
+    return true;
+  }
+
+  function removeForceRtl() {
+    var style = document.getElementById(STYLE_ID);
+    if (style && style.parentNode) style.parentNode.removeChild(style);
+  }
+
+  /* ----------------------------------------------------------- mode switch */
+
+  function setMode(mode) {
+    var next = mode === "auto" || mode === "rtl" ? mode : "off";
+    state.manual = true;
+    if (state.mode === next) return state.mode;
+
+    var prev = state.mode;
+    state.mode = next;
+
+    if (prev === "auto") stopObserver();
+    if (prev === "rtl") removeForceRtl();
+
+    if (next === "auto") {
+      startAuto();
+    } else if (next === "rtl") {
+      if (!applyForceRtl()) {
+        // Very early document: apply once the root exists.
+        document.addEventListener("DOMContentLoaded", function () {
+          if (state.mode === "rtl") applyForceRtl();
+        }, { once: true });
+      }
+    }
+
+    NS.autofix.started = next === "auto";
+    NS.autofix.activeMode = next;
+    return state.mode;
+  }
+
+  function stop() {
+    stopObserver();
+    removeForceRtl();
+    state.mode = "off";
+    state.manual = true;
     NS.autofix.started = false;
+    NS.autofix.activeMode = "off";
   }
 
   NS.autofix = {
     started: false,
-    start: start,
+    activeMode: null,
+    initialized: true,
+    start: function () { return setMode("auto"); },
     stop: stop,
+    setMode: setMode,
     flush: flush
   };
 
-  readEnabled(function (enabled) {
-    if (enabled) start();
+  readMode(function (mode) {
+    // A popup-driven setMode() may have run while storage was loading.
+    if (state.manual) return;
+    setMode(mode);
   });
+
+  // Keep open tabs in sync when the mode or the default changes elsewhere.
+  if (chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener(function (changes, area) {
+      if (area !== "sync") return;
+      var key = STORAGE_PREFIX + siteBase();
+      if (!(key in changes) && !(SETTINGS_KEY in changes)) return;
+      readMode(function (mode) {
+        setMode(mode);
+      });
+    });
+  }
 })(globalThis);

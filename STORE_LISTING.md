@@ -13,9 +13,9 @@
 | Homepage / support | repository URL once published |
 | Privacy policy | URL of `PRIVACY.md` once published |
 
-## Summary (manifest description, 125/132 chars)
+## Summary (manifest description, 113/132 chars)
 
-Find and fix bidi bugs: flipped ranges, unisolated emails, unbalanced controls. Scan, fix the page, or auto-fix chosen sites.
+Find and fix bidi bugs: flipped ranges, unisolated emails, unbalanced controls. Scan, fix, or force RTL per site.
 
 ## Detailed description
 
@@ -25,20 +25,24 @@ Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Hebrew, Persia
 
 **Fix page** repairs the page in the current tab: tokens and ranges are wrapped with Unicode isolates (U+2066 / U+2069), RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get `text-align: start`, unclosed controls are closed and stray ones removed. Overrides (RLO/LRO) are left for manual review. A **Before / After** switch then flips the page between the original and fixed states in place, without reloading, so you can compare; nothing is persisted, and reloading the tab restores the original page.
 
-**Auto-fix on this site** is off by default. Ticking it asks for access to that site only, fixes the page immediately, and keeps fixing new content as it appears (single-page apps, infinite scroll). Untick it to remove the stored setting, the registration, and the site access.
+**Per-site mode** — choose what Bidi Lens does on each site: **Off**, **Auto-fix**, or **Force RTL**. Auto-fix fixes the page immediately, then keeps fixing new content as it appears (single-page apps, infinite scroll). Force RTL switches the whole page direction right-to-left without rewriting any text, applied at page start so there is no left-to-right flash. The mode is remembered per site and synced by Chrome. Choosing Auto-fix or Force RTL asks for access to that site only; Off removes the stored setting, the registration, and the site access.
+
+**Auto-fix by default** (optional) applies Auto-fix to every new http(s) site without opening the popup, while per-site Off or Force RTL still overrides it. It is off by default and asks for access to all http(s) sites only when you tick it; unticking it removes that access.
+
+**Why Bidi Lens instead of a direction toggle?** A direction toggle only flips alignment. Bidi Lens finds the actual bidi bugs — ranges that display reversed, unisolated emails and URLs, unbalanced control characters, overrides, wrong `dir`, left-aligned RTL blocks — explains each one, fixes it conservatively, and lets you flip between Before and After to verify. It never auto-changes RLO/LRO overrides or an explicit `dir="ltr"` on `<html>`. The same rule engine ships as a zero-dependency CLI for CI, and the popup is fully bilingual English/Arabic.
 
 **English and Arabic** interface with a full RTL layout; the choice is remembered.
 
-**Privacy:** no analytics, no telemetry, no network requests. Page content never leaves the browser. The only stored data is your own settings.
+**Privacy:** no analytics, no telemetry, no network requests. Page content never leaves the browser. Nothing is granted at install; site access is requested only for the modes you choose. The only stored data is your own settings.
 
 ## Permissions justification
 
 | Permission | Why it is needed |
 |---|---|
 | `activeTab` | Scan or fix the page only in the tab where you opened the popup. |
-| `scripting` | Inject the bundled scanner/fixer into the active tab on Scan/Fix, and register the auto-fix content script for sites you enable. |
-| `storage` | Remember per-site auto-fix switches and the popup language. |
-| Optional host permissions (`http://*/*`, `https://*/*`) | Requested for one site at a time, only when you tick "Auto-fix on this site"; used to run the fixer on that site and removed when you untick it. |
+| `scripting` | Inject the bundled scanner/fixer into the active tab on Scan/Fix, apply a site mode to the open tab, and register the content script for sites you enable. |
+| `storage` | Remember per-site modes (Off / Auto-fix / Force RTL) and the "Auto-fix by default" setting. |
+| Optional host permissions (`http://*/*`, `https://*/*`) | Nothing is granted at install. A single site's origin is requested only when you choose Auto-fix or Force RTL for it, and removed when you choose Off. The broad http(s) origins are requested only when you tick "Auto-fix by default", and removed when you untick it. |
 
 - **Remote code:** No. All logic is bundled in the extension package.
 - **Data collection:** None. No page content, URLs, or findings are transmitted.
@@ -46,9 +50,23 @@ Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Hebrew, Persia
 
 ## Assets still to capture before submission
 
-- Screenshots: 1280×800 (or 640×400), up to 5 — suggested: popup with findings, Fix page before/after, Auto-fix toggle, Arabic popup.
+- Screenshots: 1280×800 (or 640×400), up to 5 — suggested: popup with findings, Fix page Before/After, per-site mode selector (Off / Auto-fix / Force RTL) with Auto-fix by default, Force RTL on an LTR page, Arabic popup.
 - Small promo tile 440×280 (optional), large promo tile 920×680 (optional).
 - Privacy policy URL (host `PRIVACY.md`, e.g. on GitHub Pages or the repo).
+
+## Positioning vs BiDi (internal notes — not for the listing text)
+
+[BiDi](https://chromewebstore.google.com/detail/bidi/maeehdhikmgcanijjfbfpmjboekddcdm) (`ekrako/bidi`, MIT, ~850 users) is a per-site direction switcher: `None / Auto / Full RTL`, with Auto setting direction on RTL-majority elements and Full RTL setting `documentElement.style.direction = "rtl"`. Overlap: our per-site Auto-fix and Force RTL modes.
+
+Where Bidi Lens differs (verified in this repo):
+
+- **Findings and reports** for 9 DOM rules (10 with CLI `physical-css`): rule, severity, message, fix, selector, click-to-scroll, Copy JSON. BiDi has no linter output.
+- **Token-level bidi fixes** BiDi does not attempt: LRI/PDI isolation of emails/URLs/phones/ranges, flipped range/number detection, unclosed/stray controls, invalid `dir`, `rtl-text-align`, with precision guards (UAX #9 W7, date/time groups, lone labels, containers with their own `dir`).
+- **Conservative autofix + verification**: overrides (RLO/LRO) and explicit `dir="ltr"` on `<html>` are never auto-changed; multi-pass until stable; Before / After diff after Fix page.
+- **CLI + CI**: `bidi-lens` scans HTML/CSS source, `--fix`, JSON, exit codes, EN/AR output.
+- **Arabic UI**: popup is English/Arabic with RTL layout and `<bdi>` isolation for code fragments; BiDi's extension UI is English-only.
+- **Narrow permissions**: no host access at install; per-site origins on mode choice; broad grant only when "Auto-fix by default" is ticked. BiDi requests `<all_urls>` host permission plus a content script at `document_start` at install.
+- **Trade-off to acknowledge**: BiDi's Auto mode sets `direction`/`text-align` on individual RTL-majority elements (including contenteditable handling and an observer circuit breaker); our Auto-fix instead repairs token-level bidi and block direction. If we add a "smart direction per element" mode later, reuse BiDi's lessons: skip contenteditable editors, threshold RTL ratio, strip URLs/emails before counting, and guard the observer against feedback loops.
 
 ## Submission checklist
 

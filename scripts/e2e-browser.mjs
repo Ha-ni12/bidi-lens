@@ -774,7 +774,13 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       assert.equal(state.empty, "No bidi issues found on this page.");
       assert.match(state.hint, /No data leaves the browser/);
       assert.equal(await popup.cdp.eval(`document.getElementById("siteBar").hidden`), false);
-      assert.equal(await popup.cdp.eval(`document.getElementById("auto").checked`), false);
+      const siteState = await popup.cdp.eval(`({
+        off: document.getElementById("modeOff").getAttribute("aria-pressed"),
+        auto: document.getElementById("modeAuto").getAttribute("aria-pressed"),
+        rtl: document.getElementById("modeRtl").getAttribute("aria-pressed"),
+        autoDefault: document.getElementById("autoDefault").checked
+      })`);
+      assert.deepEqual(siteState, { off: "true", auto: "false", rtl: "false", autoDefault: false });
       console.log("  ok  popup on portfolio AR page: clean");
     } finally {
       popup.cdp.close();
@@ -806,48 +812,92 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
 
 /* ------------------------------------------------------- Phase C: auto-fix */
 
+const AUTO_FILES_LIST = [
+  "core/chars.js", "core/tokens.js", "core/controls.js", "core/rules.js", "core/dom.js", "autofix.js"
+];
+const ORIGINAL_INITIAL = "المدة 1–9 دقائق. راسلنا على user@example.com";
+const SITE_SCRIPT_ID = "bidi-lens-auto-http___127_0_0_1";
+const SITE_KEY = "bidi-lens:site:http://127.0.0.1";
+const SETTINGS_KEY = "bidi-lens:settings";
+const GLOBAL_SCRIPT_ID = "bidi-lens-auto-default";
+
 async function phaseAutoFix(port, sw, browser, extensionId, origin) {
   const { page, popup, state } = await runPopupOnUrl(
     sw, browser, port, extensionId, `${origin}/bidi-lens/tests/fixtures/auto-dom.html`
   );
   try {
+    const modeState = () => popup.cdp.eval(`({
+      off: document.getElementById("modeOff").getAttribute("aria-pressed"),
+      auto: document.getElementById("modeAuto").getAttribute("aria-pressed"),
+      rtl: document.getElementById("modeRtl").getAttribute("aria-pressed"),
+      autoDefault: document.getElementById("autoDefault").checked,
+      findings: document.querySelectorAll("#findings .finding").length,
+      hint: document.getElementById("hint").textContent
+    })`);
+    const waitMode = (predicate, timeout = 10000) =>
+      poll(async () => {
+        const s = await modeState();
+        return predicate(s) ? s : null;
+      }, timeout);
+    const regInfo = () => popup.cdp.eval(`(async () => {
+      const regs = await chrome.scripting.getRegisteredContentScripts();
+      const data = await chrome.storage.sync.get([${JSON.stringify(SITE_KEY)}, ${JSON.stringify(SETTINGS_KEY)}]);
+      return {
+        regs: regs.map((r) => ({ id: r.id, matches: r.matches, js: r.js || [], runAt: r.runAt })),
+        cfg: data[${JSON.stringify(SITE_KEY)}] || null,
+        settings: data[${JSON.stringify(SETTINGS_KEY)}] || null
+      };
+    })()`);
+    const reloadPage = async () => {
+      await page.cdp.eval(`location.reload()`);
+      const ok = await poll(
+        () => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("initial")`),
+        8000
+      );
+      assert.ok(ok, "page did not reload");
+    };
+    const rescan = async (expected) => {
+      await popup.cdp.eval(`document.getElementById("scan").click()`);
+      const ok = await poll(async () => {
+        const s = await popup.cdp.eval(`({
+          findings: document.querySelectorAll("#findings .finding").length,
+          disabled: document.getElementById("scan").disabled
+        })`);
+        return !s.disabled && s.findings === expected ? s : null;
+      }, 8000);
+      assert.ok(ok, `scan should show ${expected} findings`);
+    };
+    const initialText = () => page.cdp.eval(`document.getElementById("initial").textContent`);
+
     assert.equal(state.findings, 2, "auto-dom.html starts with 2 findings");
     assert.equal(await popup.cdp.eval(`document.getElementById("siteBar").hidden`), false);
-    assert.equal(await popup.cdp.eval(`document.getElementById("auto").checked`), false);
+    const initialMode = await modeState();
+    assert.equal(initialMode.off, "true");
+    assert.equal(initialMode.auto, "false");
+    assert.equal(initialMode.rtl, "false");
+    assert.equal(initialMode.autoDefault, false);
 
-    // Enable auto-fix for this site (the checkbox click is a user gesture).
-    await popup.cdp.eval(`document.getElementById("auto").click()`, { userGesture: true });
-    const enabled = await poll(async () => {
-      const s = await popup.cdp.eval(`(() => ({
-        checked: document.getElementById("auto").checked,
-        disabled: document.getElementById("auto").disabled,
-        findings: document.querySelectorAll("#findings .finding").length,
-        hint: document.getElementById("hint").textContent
-      }))()`);
-      return s.checked && !s.disabled && s.findings === 0 && /Auto-fix is on/.test(s.hint) ? s : null;
-    }, 10000);
+    // ---- Off -> Auto-fix (per-site, narrow permission) --------------------
+    await popup.cdp.eval(`document.getElementById("modeAuto").click()`, { userGesture: true });
+    const enabled = await waitMode((s) =>
+      s.auto === "true" && s.off === "false" && s.rtl === "false" &&
+      s.findings === 0 && /Auto-fix is on/.test(s.hint)
+    );
     assert.ok(enabled, "auto-fix did not enable");
 
-    const registration = JSON.parse(await popup.cdp.eval(`(async () => {
-      const regs = await chrome.scripting.getRegisteredContentScripts();
-      const key = "bidi-lens:site:http://127.0.0.1";
-      const data = await chrome.storage.sync.get(key);
-      return JSON.stringify({
-        ids: regs.map((r) => r.id),
-        auto: regs.filter((r) => r.id.startsWith("bidi-lens-auto-")).map((r) => ({ matches: r.matches, js: r.js })),
-        cfg: data[key] || null
-      });
-    })()`));
-    assert.ok(registration.ids.includes("bidi-lens-auto-http___127_0_0_1"), "content script registered");
-    assert.deepEqual(registration.auto[0].matches, ["http://127.0.0.1/*"]);
-    assert.deepEqual(registration.auto[0].js, [
-      "core/chars.js", "core/tokens.js", "core/controls.js", "core/rules.js", "core/dom.js", "autofix.js"
-    ]);
-    assert.equal(registration.cfg.auto, true);
+    const regAuto = await regInfo();
+    const siteAuto = regAuto.regs.find((r) => r.id === SITE_SCRIPT_ID);
+    assert.ok(siteAuto, "per-site content script registered");
+    assert.deepEqual(siteAuto.matches, ["http://127.0.0.1/*"]);
+    assert.deepEqual(siteAuto.js, AUTO_FILES_LIST);
+    assert.equal(siteAuto.runAt, "document_idle");
+    assert.equal(regAuto.regs.some((r) => r.id === GLOBAL_SCRIPT_ID), false);
+    assert.equal(regAuto.cfg.mode, "auto");
+    assert.equal(regAuto.settings, null);
 
-    const initialText = await page.cdp.eval(`document.getElementById("initial").textContent`);
-    assert.ok(initialText.includes("\u20661–9\u2069"), "range isolated in the live page");
-    assert.ok(initialText.includes("\u2066user@example.com\u2069"), "email isolated in the live page");
+    const fixedText = await initialText();
+    assert.ok(fixedText.includes("\u20661–9\u2069"), "range isolated in the live page");
+    assert.ok(fixedText.includes("\u2066user@example.com\u2069"), "email isolated in the live page");
     assert.equal(await page.cdp.eval(`document.querySelectorAll("[data-bidi-lens]").length`), 0);
     assert.equal(await page.cdp.eval(`!!document.getElementById("bidi-lens-style")`), false);
 
@@ -885,7 +935,7 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     assert.ok(attrFixed, "placeholder of added input was auto-fixed");
 
     // Reload: auto-fix must run on page load without any popup interaction.
-    await page.cdp.eval(`location.reload()`);
+    await reloadPage();
     const autoOnLoad = await poll(
       () => page.cdp.eval(`(() => {
         const p = document.getElementById("initial");
@@ -897,56 +947,283 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     assert.ok(autoOnLoad, "auto-fix should run on page load");
     assert.equal(await page.cdp.eval(`document.querySelectorAll("[data-bidi-lens]").length`), 0);
 
-    // Disable auto-fix from the popup.
-    assert.equal(await popup.cdp.eval(`document.getElementById("auto").checked`), true);
-    await popup.cdp.eval(`document.getElementById("auto").click()`, { userGesture: true });
-    const disabled = await poll(async () => {
-      const s = await popup.cdp.eval(`(() => ({
-        checked: document.getElementById("auto").checked,
-        disabled: document.getElementById("auto").disabled,
-        hint: document.getElementById("hint").textContent
-      }))()`);
-      return !s.checked && !s.disabled && /Auto-fix is off/.test(s.hint) ? s : null;
-    }, 10000);
-    assert.ok(disabled, "auto-fix did not disable");
+    // ---- Auto-fix -> Force RTL --------------------------------------------
+    await popup.cdp.eval(`document.getElementById("modeRtl").click()`, { userGesture: true });
+    const rtlOn = await waitMode((s) =>
+      s.rtl === "true" && s.auto === "false" && /Force RTL is on/.test(s.hint)
+    );
+    assert.ok(rtlOn, "force RTL did not enable");
+    const regRtl = await regInfo();
+    const siteRtl = regRtl.regs.find((r) => r.id === SITE_SCRIPT_ID);
+    assert.equal(regRtl.cfg.mode, "rtl");
+    assert.equal(siteRtl.runAt, "document_start", "rtl registration runs at document_start");
+    assert.deepEqual(siteRtl.js, AUTO_FILES_LIST);
+    assert.equal(await page.cdp.eval(`!!document.getElementById("bidi-lens-force-rtl")`), true, "force RTL style added");
 
-    const cleanup = JSON.parse(await popup.cdp.eval(`(async () => {
-      const regs = await chrome.scripting.getRegisteredContentScripts();
-      const key = "bidi-lens:site:http://127.0.0.1";
-      const data = await chrome.storage.sync.get(key);
-      return JSON.stringify({ ids: regs.map((r) => r.id), cfg: data[key] || null });
-    })()`));
-    assert.equal(cleanup.ids.includes("bidi-lens-auto-http___127_0_0_1"), false);
-    assert.equal(cleanup.cfg, null);
+    // The observer must be stopped: a node added now is not auto-fixed.
+    await page.cdp.eval(`window.addLater()`);
+    await sleep(700);
+    const afterSwitch = await page.cdp.eval(`(() => {
+      const p = document.getElementById("added");
+      return { exists: !!p, text: p ? p.textContent : "" };
+    })()`);
+    assert.equal(afterSwitch.exists, true);
+    assert.equal(afterSwitch.text.includes("\u2066"), false, "auto-fix observer stopped in Force RTL mode");
 
-    // Reload again: no auto-fix, original text is back, scan finds 2 again.
-    await page.cdp.eval(`location.reload()`);
-    const reloaded = await poll(
-      () => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("initial")`),
+    // ---- Force RTL -> Off --------------------------------------------------
+    await popup.cdp.eval(`document.getElementById("modeOff").click()`, { userGesture: true });
+    const offAgain = await waitMode((s) =>
+      s.off === "true" && s.rtl === "false" && /Site mode is off/.test(s.hint)
+    );
+    assert.ok(offAgain, "site mode did not turn off");
+    const regOff = await regInfo();
+    assert.equal(regOff.regs.some((r) => r.id === SITE_SCRIPT_ID), false);
+    assert.equal(regOff.cfg, null);
+    assert.equal(await page.cdp.eval(`!!document.getElementById("bidi-lens-force-rtl")`), false, "force RTL style removed");
+
+    await reloadPage();
+    await sleep(700);
+    assert.equal(await initialText(), ORIGINAL_INITIAL, "reload restores the original text");
+    assert.equal(await page.cdp.eval(`!!document.getElementById("bidi-lens-force-rtl")`), false);
+    await rescan(2);
+    const afterOffReload = await modeState();
+    assert.equal(afterOffReload.off, "true");
+    assert.equal(afterOffReload.autoDefault, false);
+
+    // ---- Auto-fix by default (global optional permission) ------------------
+    await popup.cdp.eval(`document.getElementById("autoDefault").click()`, { userGesture: true });
+    const defaultOn = await waitMode((s) =>
+      s.autoDefault === true && s.auto === "true" && s.off === "false" &&
+      s.findings === 0 && /Auto-fix by default is on/.test(s.hint)
+    );
+    assert.ok(defaultOn, "auto-fix by default did not enable");
+    const regDefault = await regInfo();
+    const globalReg = regDefault.regs.find((r) => r.id === GLOBAL_SCRIPT_ID);
+    assert.ok(globalReg, "global default content script registered");
+    assert.deepEqual(globalReg.matches, ["http://*/*", "https://*/*"]);
+    assert.deepEqual(globalReg.js, AUTO_FILES_LIST);
+    assert.equal(globalReg.runAt, "document_idle");
+    assert.equal(regDefault.regs.some((r) => r.id === SITE_SCRIPT_ID), false, "no per-site script for a default site");
+    assert.equal(regDefault.cfg, null);
+    assert.equal(regDefault.settings.autoDefault, true);
+    assert.ok((await initialText()).includes("\u20661–9\u2069"), "default auto-fix applied to the open tab");
+
+    // Reload with no per-site config: the global default script fixes the page.
+    await reloadPage();
+    const defaultOnLoad = await poll(
+      () => page.cdp.eval(`(() => {
+        const p = document.getElementById("initial");
+        return !!p && p.textContent.includes("\\u20661–9\\u2069");
+      })()`),
       8000
     );
-    assert.ok(reloaded, "page did not reload");
-    await sleep(800);
-    assert.equal(
-      await page.cdp.eval(`document.getElementById("initial").textContent`),
-      "المدة 1–9 دقائق. راسلنا على user@example.com"
-    );
-    await popup.cdp.eval(`document.getElementById("scan").click()`);
-    const rescanned = await poll(async () => {
-      const s = await popup.cdp.eval(`(() => ({
-        findings: document.querySelectorAll("#findings .finding").length,
-        disabled: document.getElementById("scan").disabled
-      }))()`);
-      return !s.disabled && s.findings === 2 ? s : null;
-    }, 8000);
-    assert.ok(rescanned, "scan after disabling should show the 2 findings again");
+    assert.ok(defaultOnLoad, "auto-fix by default should run on page load");
+    await rescan(0);
+    const defaultAfterScan = await modeState();
+    assert.equal(defaultAfterScan.auto, "true", "selector shows Auto from the default");
+    assert.equal(defaultAfterScan.autoDefault, true);
 
-    console.log("  ok  Auto-fix: opt-in, registered script, live fixes, dynamic nodes/text/attrs, on-load, disable reverts");
+    // ---- Per-site Off overrides the default --------------------------------
+    await popup.cdp.eval(`document.getElementById("modeOff").click()`, { userGesture: true });
+    const offOverride = await waitMode((s) =>
+      s.off === "true" && s.autoDefault === true && /Site mode is off/.test(s.hint)
+    );
+    assert.ok(offOverride, "per-site Off did not override the default");
+    const regOverride = await regInfo();
+    assert.equal(regOverride.cfg.mode, "off");
+    assert.equal(regOverride.settings.autoDefault, true);
+    assert.equal(regOverride.regs.some((r) => r.id === GLOBAL_SCRIPT_ID), true, "global default stays registered");
+    assert.equal(regOverride.regs.some((r) => r.id === SITE_SCRIPT_ID), false);
+
+    await reloadPage();
+    await sleep(800);
+    assert.equal(await initialText(), ORIGINAL_INITIAL, "per-site Off stops the default auto-fix on load");
+    await rescan(2);
+    const overrideAfterReload = await modeState();
+    assert.equal(overrideAfterReload.off, "true");
+    assert.equal(overrideAfterReload.autoDefault, true);
+
+    // ---- Explicit Auto on a default site -----------------------------------
+    await popup.cdp.eval(`document.getElementById("modeAuto").click()`, { userGesture: true });
+    const explicitAuto = await waitMode((s) =>
+      s.auto === "true" && s.autoDefault === true && s.findings === 0 && /Auto-fix is on/.test(s.hint)
+    );
+    assert.ok(explicitAuto, "explicit Auto did not enable on a default site");
+    const regExplicit = await regInfo();
+    assert.equal(regExplicit.cfg.mode, "auto");
+    assert.equal(regExplicit.regs.some((r) => r.id === SITE_SCRIPT_ID), true);
+    assert.equal(regExplicit.regs.some((r) => r.id === GLOBAL_SCRIPT_ID), true);
+
+    await reloadPage();
+    const explicitOnLoad = await poll(
+      () => page.cdp.eval(`(() => {
+        const p = document.getElementById("initial");
+        return !!p && p.textContent.includes("\\u20661–9\\u2069");
+      })()`),
+      8000
+    );
+    assert.ok(explicitOnLoad, "explicit Auto should run on page load alongside the default");
+
+    // ---- Turn the default off while the site is explicitly Auto ------------
+    await popup.cdp.eval(`document.getElementById("autoDefault").click()`, { userGesture: true });
+    const defaultOff = await waitMode((s) =>
+      s.autoDefault === false && s.auto === "true" && /Auto-fix by default is off/.test(s.hint)
+    );
+    assert.ok(defaultOff, "auto-fix by default did not turn off");
+    const regAfterDefaultOff = await regInfo();
+    assert.equal(regAfterDefaultOff.settings.autoDefault, false);
+    assert.equal(regAfterDefaultOff.cfg.mode, "auto", "explicit site mode survives turning the default off");
+    assert.equal(regAfterDefaultOff.regs.some((r) => r.id === GLOBAL_SCRIPT_ID), false);
+    assert.equal(regAfterDefaultOff.regs.some((r) => r.id === SITE_SCRIPT_ID), true);
+
+    // The observer keeps running for the explicit site.
+    await page.cdp.eval(`window.addLater()`);
+    const explicitAdded = await poll(
+      () => page.cdp.eval(`(() => {
+        const p = document.getElementById("added");
+        return !!p && p.textContent.includes("\\u2066onyxyem.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(explicitAdded, "explicit Auto still watches the page after the default is off");
+
+    // ---- Explicit site -> Off cleans everything ----------------------------
+    await popup.cdp.eval(`document.getElementById("modeOff").click()`, { userGesture: true });
+    const offClean = await waitMode((s) =>
+      s.off === "true" && s.autoDefault === false && /Site mode is off/.test(s.hint)
+    );
+    assert.ok(offClean, "site mode did not turn off after default off");
+    const regClean = await regInfo();
+    assert.equal(regClean.cfg, null);
+    assert.equal(regClean.settings.autoDefault, false);
+    assert.equal(regClean.regs.some((r) => r.id === SITE_SCRIPT_ID), false);
+    assert.equal(regClean.regs.some((r) => r.id === GLOBAL_SCRIPT_ID), false);
+
+    await reloadPage();
+    await sleep(700);
+    assert.equal(await initialText(), ORIGINAL_INITIAL);
+    await rescan(2);
+
+    // ---- Default on with no per-site config, then default off --------------
+    await popup.cdp.eval(`document.getElementById("autoDefault").click()`, { userGesture: true });
+    assert.ok(await waitMode((s) =>
+      s.autoDefault === true && s.auto === "true" && s.findings === 0 && /Auto-fix by default is on/.test(s.hint)
+    ), "auto-fix by default did not re-enable");
+    await reloadPage();
+    assert.ok(await poll(
+      () => page.cdp.eval(`(() => {
+        const p = document.getElementById("initial");
+        return !!p && p.textContent.includes("\\u20661–9\\u2069");
+      })()`),
+      8000
+    ), "auto-fix by default should apply on load without a per-site config");
+
+    await popup.cdp.eval(`document.getElementById("autoDefault").click()`, { userGesture: true });
+    const defaultOffAgain = await waitMode((s) =>
+      s.autoDefault === false && s.off === "true" && /Auto-fix by default is off/.test(s.hint)
+    );
+    assert.ok(defaultOffAgain, "turning the default off should switch a default site to Off");
+    const regFinal = await regInfo();
+    assert.equal(regFinal.cfg, null);
+    assert.equal(regFinal.settings.autoDefault, false);
+    assert.equal(regFinal.regs.length, 0, "all registrations removed");
+
+    await reloadPage();
+    await sleep(800);
+    assert.equal(await initialText(), ORIGINAL_INITIAL, "no auto-fix after turning the default off");
+    await rescan(2);
+    const finalMode = await modeState();
+    assert.equal(finalMode.off, "true");
+    assert.equal(finalMode.autoDefault, false);
+
+    console.log("  ok  Site modes: Off/Auto-fix/Force RTL, per-site registration, auto-fix by default, overrides, cleanup");
   } finally {
     popup.cdp.close();
     page.cdp.close();
     await closeTarget(browser, popup.target.id);
     await closeTarget(browser, page.target.id);
+  }
+
+  // Force RTL on an LTR page: direction flips, survives reload, Off restores.
+  {
+    const { page, popup, state } = await runPopupOnUrl(
+      sw, browser, port, extensionId, `${origin}/bidi-lens/tests/fixtures/e2e-dom.html`
+    );
+    try {
+      assert.equal(state.findings, 4);
+      const directions = () => page.cdp.eval(`({
+        html: getComputedStyle(document.documentElement).direction,
+        body: getComputedStyle(document.body).direction,
+        style: !!document.getElementById("bidi-lens-force-rtl"),
+        token: document.getElementById("token").textContent
+      })`);
+      const before = await directions();
+      assert.equal(before.html, "ltr");
+      assert.equal(before.body, "ltr");
+      assert.equal(before.style, false);
+
+      await popup.cdp.eval(`document.getElementById("modeRtl").click()`, { userGesture: true });
+      const rtl = await poll(async () => {
+        const s = await popup.cdp.eval(`({
+          rtl: document.getElementById("modeRtl").getAttribute("aria-pressed"),
+          hint: document.getElementById("hint").textContent
+        })`);
+        return s.rtl === "true" && /Force RTL is on/.test(s.hint) ? s : null;
+      }, 10000);
+      assert.ok(rtl, "force RTL did not enable on the LTR page");
+      const afterRtl = await directions();
+      assert.equal(afterRtl.html, "rtl");
+      assert.equal(afterRtl.body, "rtl");
+      assert.equal(afterRtl.style, true);
+      assert.equal(afterRtl.token.includes("\u2066"), false, "Force RTL does not rewrite text");
+
+      await page.cdp.eval(`location.reload()`);
+      assert.ok(await poll(
+        () => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("token") && !!document.getElementById("bidi-lens-force-rtl")`),
+        8000
+      ), "force RTL should apply on page load");
+      const reloadedRtl = await directions();
+      assert.equal(reloadedRtl.html, "rtl");
+      assert.equal(reloadedRtl.body, "rtl");
+      assert.equal(reloadedRtl.token.includes("\u2066"), false);
+
+      await popup.cdp.eval(`document.getElementById("scan").click()`);
+      await poll(async () => {
+        const s = await popup.cdp.eval(`({
+          disabled: document.getElementById("scan").disabled,
+          rtl: document.getElementById("modeRtl").getAttribute("aria-pressed")
+        })`);
+        return !s.disabled && s.rtl === "true" ? s : null;
+      }, 8000);
+
+      await popup.cdp.eval(`document.getElementById("modeOff").click()`, { userGesture: true });
+      const off = await poll(async () => {
+        const s = await popup.cdp.eval(`({
+          off: document.getElementById("modeOff").getAttribute("aria-pressed"),
+          hint: document.getElementById("hint").textContent
+        })`);
+        return s.off === "true" && /Site mode is off/.test(s.hint) ? s : null;
+      }, 10000);
+      assert.ok(off, "force RTL did not turn off");
+      const afterOff = await directions();
+      assert.equal(afterOff.html, "ltr");
+      assert.equal(afterOff.body, "ltr");
+      assert.equal(afterOff.style, false);
+
+      await page.cdp.eval(`location.reload()`);
+      await poll(() => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("token")`), 8000);
+      await sleep(500);
+      const afterReload = await directions();
+      assert.equal(afterReload.html, "ltr");
+      assert.equal(afterReload.style, false);
+
+      console.log("  ok  Force RTL on an LTR page: direction flips, survives reload, Off restores");
+    } finally {
+      popup.cdp.close();
+      page.cdp.close();
+      await closeTarget(browser, popup.target.id);
+      await closeTarget(browser, page.target.id);
+    }
   }
 }
 
@@ -962,17 +1239,18 @@ if (!browserPath) {
   process.exit(2);
 }
 
-// A temp copy of the extension adds a tiny service worker and a host
-// permission for the local test server. The worker only exists so the test can
-// call chrome.action.openPopup() from CDP, and the host permission stands in
-// for activeTab, which Chrome only grants on a real toolbar click. Every other
-// file (popup, core, all other manifest fields) is byte-identical to
-// extension/.
+// A temp copy of the extension adds a tiny service worker and host
+// permissions for the local test server and for http(s) origins. The worker
+// only exists so the test can call chrome.action.openPopup() from CDP, and the
+// host permissions stand in for the optional permissions a real user grants
+// through Chrome's prompt (activeTab on a toolbar click, and the broad grant
+// behind "Auto-fix by default"). Every other file (popup, core, all other
+// manifest fields) is byte-identical to extension/.
 const extCopy = fs.mkdtempSync(path.join(os.tmpdir(), "bidi-lens-ext-"));
 fs.cpSync(extensionDir, extCopy, { recursive: true });
 const manifest = JSON.parse(fs.readFileSync(path.join(extCopy, "manifest.json"), "utf8"));
 manifest.background = { service_worker: "sw.js" };
-manifest.host_permissions = ["http://127.0.0.1/*"];
+manifest.host_permissions = ["http://127.0.0.1/*", "http://*/*", "https://*/*"];
 fs.writeFileSync(path.join(extCopy, "manifest.json"), JSON.stringify(manifest, null, 2));
 fs.writeFileSync(
   path.join(extCopy, "sw.js"),

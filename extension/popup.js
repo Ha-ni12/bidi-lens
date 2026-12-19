@@ -12,6 +12,9 @@ const CORE_FILES = [
 
 const AUTO_FILES = [...CORE_FILES, "autofix.js"];
 const AUTO_STORAGE_PREFIX = "bidi-lens:site:";
+const SETTINGS_KEY = "bidi-lens:settings";
+const BROAD_ORIGINS = ["http://*/*", "https://*/*"];
+const GLOBAL_SCRIPT_ID = "bidi-lens-auto-default";
 
 const ui = {
   scan: document.getElementById("scan"),
@@ -26,8 +29,14 @@ const ui = {
   viewBefore: document.getElementById("viewBefore"),
   viewAfter: document.getElementById("viewAfter"),
   siteBar: document.getElementById("siteBar"),
-  auto: document.getElementById("auto"),
-  autoLabel: document.getElementById("autoLabel"),
+  siteLabel: document.getElementById("siteLabel"),
+  siteMode: document.getElementById("siteMode"),
+  modeOff: document.getElementById("modeOff"),
+  modeAuto: document.getElementById("modeAuto"),
+  modeRtl: document.getElementById("modeRtl"),
+  autoDefault: document.getElementById("autoDefault"),
+  autoDefaultLabel: document.getElementById("autoDefaultLabel"),
+  autoDefaultRow: document.getElementById("autoDefaultRow"),
   empty: document.getElementById("empty"),
   list: document.getElementById("findings"),
   hint: document.getElementById("hint")
@@ -42,8 +51,9 @@ let pageInfo = { title: "", url: "" };
 let phase = "idle"; // idle | loading | done | error
 let errorInfo = null; // { key } or { detail }
 let siteBase = null; // "https://example.com" for http(s) pages
-let autoEnabled = false;
-let autoBusy = false;
+let siteMode = "off"; // effective mode for this site: off | auto | rtl
+let autoDefault = false; // "Auto-fix by default" setting
+let modeBusy = false;
 let viewBusy = false;
 
 function t(key, params) {
@@ -255,77 +265,200 @@ function autoStorageKey(base) {
   return AUTO_STORAGE_PREFIX + base;
 }
 
-async function readAutoEnabled(base) {
-  if (!base) return false;
+function modeFromConfig(cfg) {
+  if (!cfg) return null;
+  if (cfg.mode === "off" || cfg.mode === "auto" || cfg.mode === "rtl") return cfg.mode;
+  if (cfg.auto) return "auto"; // legacy { auto: true }
+  return null;
+}
+
+async function readSiteConfig(base) {
+  if (!base) return null;
   try {
     const key = autoStorageKey(base);
     const data = await chrome.storage.sync.get(key);
-    return !!(data && data[key] && data[key].auto);
+    const cfg = data && data[key];
+    const mode = modeFromConfig(cfg);
+    return mode ? { mode, updatedAt: (cfg && cfg.updatedAt) || 0 } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readSettings() {
+  try {
+    const data = await chrome.storage.sync.get(SETTINGS_KEY);
+    const cfg = data && data[SETTINGS_KEY];
+    return { autoDefault: !!(cfg && cfg.autoDefault) };
+  } catch {
+    return { autoDefault: false };
+  }
+}
+
+async function originsGranted(origins) {
+  try {
+    return await chrome.permissions.contains({ origins });
   } catch {
     return false;
   }
 }
 
-async function unregisterAuto(base) {
-  if (!base) return;
+async function ensureOrigins(origins) {
+  if (await originsGranted(origins)) return true;
   try {
-    await chrome.scripting.unregisterContentScripts({ ids: [autoScriptId(base)] });
+    return await chrome.permissions.request({ origins });
+  } catch {
+    return false;
+  }
+}
+
+async function unregisterScript(id) {
+  try {
+    await chrome.scripting.unregisterContentScripts({ ids: [id] });
   } catch {
     // not registered
   }
 }
 
-async function registerAuto(base) {
+async function getRegistration(id) {
+  try {
+    const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+    return regs && regs.length ? regs[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+async function unregisterSite(base) {
+  if (!base) return;
+  await unregisterScript(autoScriptId(base));
+}
+
+async function registerSite(base, mode) {
   const id = autoScriptId(base);
-  // Replace any stale registration so files and matches are always current.
-  await unregisterAuto(base);
+  // Replace any stale registration so files, runAt and matches are current.
+  await unregisterSite(base);
   await chrome.scripting.registerContentScripts([{
     id,
     matches: [base + "/*"],
+    js: AUTO_FILES,
+    runAt: mode === "rtl" ? "document_start" : "document_idle",
+    persistAcrossSessions: true
+  }]);
+}
+
+async function registerGlobalAuto() {
+  await unregisterScript(GLOBAL_SCRIPT_ID);
+  await chrome.scripting.registerContentScripts([{
+    id: GLOBAL_SCRIPT_ID,
+    matches: BROAD_ORIGINS,
     js: AUTO_FILES,
     runAt: "document_idle",
     persistAcrossSessions: true
   }]);
 }
 
-// Storage can say "auto" while the host permission was revoked from Chrome's
-// settings, or the script registration was lost. Reconcile so the checkbox
-// never lies, and repair a missing registration when access is still granted.
-async function reconcileAuto(base) {
-  if (!base) return false;
-  const enabled = await readAutoEnabled(base);
-  if (!enabled) return false;
-  let permitted = false;
+// Reads every stored explicit site mode (used when turning the global default
+// off, so sites the user configured keep working with narrow permissions).
+async function explicitSites() {
   try {
-    permitted = await chrome.permissions.contains({ origins: [base + "/*"] });
+    const all = await chrome.storage.sync.get(null);
+    const out = [];
+    for (const key of Object.keys(all || {})) {
+      if (!key.startsWith(AUTO_STORAGE_PREFIX)) continue;
+      const mode = modeFromConfig(all[key]);
+      if (mode === "auto" || mode === "rtl") {
+        out.push({ key, base: key.slice(AUTO_STORAGE_PREFIX.length), mode });
+      }
+    }
+    return out;
   } catch {
-    permitted = false;
+    return [];
   }
-  if (!permitted) {
+}
+
+async function cleanupExplicitSites() {
+  const sites = await explicitSites();
+  for (const site of sites) {
+    if (await originsGranted([site.base + "/*"])) continue;
     try {
-      await chrome.storage.sync.remove(autoStorageKey(base));
+      await chrome.storage.sync.remove(site.key);
     } catch {
       // ignore
     }
-    await unregisterAuto(base);
-    return false;
+    await unregisterScript(autoScriptId(site.base));
   }
-  let registered = false;
-  try {
-    const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [autoScriptId(base)] });
-    registered = !!(regs && regs.length);
-  } catch {
-    registered = false;
-  }
-  if (!registered) {
+}
+
+// Storage can say "auto"/"rtl" while the host permission was revoked from
+// Chrome's settings, or the script registration was lost. Reconcile so the
+// selector never lies, and repair a missing registration when access is still
+// granted. Returns the effective site mode and the global default.
+async function reconcileSite(base) {
+  const settings = await readSettings();
+  let autoDefault = settings.autoDefault;
+
+  const broad = await originsGranted(BROAD_ORIGINS);
+  if (autoDefault && !broad) {
+    // Host access was revoked in Chrome's settings: stop claiming the default.
+    autoDefault = false;
     try {
-      await registerAuto(base);
+      await chrome.storage.sync.set({ [SETTINGS_KEY]: { autoDefault: false } });
     } catch {
-      // If repair fails the switch still reflects the stored choice; the
-      // next toggle attempt will surface any real error.
+      // ignore
     }
   }
-  return true;
+  if (autoDefault) {
+    const reg = await getRegistration(GLOBAL_SCRIPT_ID);
+    if (!reg || reg.runAt !== "document_idle") {
+      try {
+        await registerGlobalAuto();
+      } catch {
+        // The switch still reflects the stored choice; the next toggle
+        // surfaces any real error.
+      }
+    }
+  } else {
+    await unregisterScript(GLOBAL_SCRIPT_ID);
+  }
+
+  if (!base) return { siteMode: "off", autoDefault };
+
+  let stored = await readSiteConfig(base);
+  if (stored && (stored.mode === "auto" || stored.mode === "rtl")) {
+    const permitted = await originsGranted([base + "/*"]);
+    if (!permitted) {
+      // Permission was revoked: drop the explicit mode and fall back to default.
+      try {
+        await chrome.storage.sync.remove(autoStorageKey(base));
+      } catch {
+        // ignore
+      }
+      stored = null;
+      await unregisterSite(base);
+    } else {
+      const expectedRunAt = stored.mode === "rtl" ? "document_start" : "document_idle";
+      const reg = await getRegistration(autoScriptId(base));
+      if (!reg || reg.runAt !== expectedRunAt) {
+        try {
+          await registerSite(base, stored.mode);
+        } catch {
+          // If repair fails the selector still reflects the stored choice; the
+          // next toggle attempt will surface any real error.
+        }
+      }
+    }
+  } else {
+    await unregisterSite(base);
+  }
+
+  const explicit = stored && (stored.mode === "off" || stored.mode === "auto" || stored.mode === "rtl")
+    ? stored.mode
+    : null;
+  return {
+    siteMode: explicit || (autoDefault ? "auto" : "off"),
+    autoDefault
+  };
 }
 
 function renderPhase() {
@@ -334,7 +467,13 @@ function renderPhase() {
   ui.lang.setAttribute("aria-label", t("langSwitch"));
   ui.copy.textContent = t("copy");
   ui.fix.textContent = t("fixButton");
-  ui.autoLabel.textContent = t("autoLabel");
+  ui.siteLabel.textContent = t("siteLabel");
+  ui.siteMode.setAttribute("aria-label", t("siteModeLabel"));
+  ui.modeOff.textContent = t("modeOff");
+  ui.modeAuto.textContent = t("modeAuto");
+  ui.modeRtl.textContent = t("modeRtl");
+  ui.autoDefaultLabel.textContent = t("autoDefaultLabel");
+  ui.autoDefaultRow.title = t("autoDefaultTitle");
   ui.viewBefore.textContent = t("before");
   ui.viewAfter.textContent = t("after");
   ui.compare.setAttribute("aria-label", t("compareLabel"));
@@ -344,8 +483,14 @@ function renderPhase() {
   const showSiteBar = phase === "done" && !!siteBase;
   ui.siteBar.hidden = !showSiteBar;
   if (showSiteBar) {
-    ui.auto.checked = autoEnabled;
-    ui.auto.disabled = autoBusy;
+    ui.modeOff.setAttribute("aria-pressed", String(siteMode === "off"));
+    ui.modeAuto.setAttribute("aria-pressed", String(siteMode === "auto"));
+    ui.modeRtl.setAttribute("aria-pressed", String(siteMode === "rtl"));
+    ui.modeOff.disabled = modeBusy;
+    ui.modeAuto.disabled = modeBusy;
+    ui.modeRtl.disabled = modeBusy;
+    ui.autoDefault.checked = autoDefault;
+    ui.autoDefault.disabled = modeBusy;
   }
 
   if (phase === "idle" || phase === "loading") {
@@ -382,7 +527,7 @@ function renderPhase() {
   render(findings);
   ui.copy.disabled = false;
 
-  const showCompare = !!lastFix;
+  const showCompare = !!lastFix && siteMode === "off";
   ui.compare.hidden = !showCompare;
   if (showCompare) {
     const view = lastFix.view === "before" ? "before" : "after";
@@ -457,11 +602,13 @@ async function runScan() {
       url: activeTab.url || ""
     };
     siteBase = siteBaseFromUrl(pageInfo.url);
-    autoEnabled = await reconcileAuto(siteBase);
+    const reconciled = await reconcileSite(siteBase);
+    siteMode = reconciled.siteMode;
+    autoDefault = reconciled.autoDefault;
 
     const scanned = await scan(activeTab.id);
     lastFindings = scanned.findings;
-    lastFix = scanned.fix && !autoEnabled
+    lastFix = scanned.fix && siteMode === "off"
       ? { applied: scanned.fix.applied || 0, remaining: scanned.fix.remaining || 0, view: scanned.fix.view }
       : null;
     phase = "done";
@@ -471,7 +618,8 @@ async function runScan() {
     lastFindings = null;
     lastReport = null;
     siteBase = null;
-    autoEnabled = false;
+    siteMode = "off";
+    autoDefault = false;
     phase = "error";
     errorInfo = describeError(err);
     renderPhase();
@@ -546,97 +694,173 @@ async function onViewChange(view) {
   }
 }
 
-async function onAutoToggle() {
-  if (!activeTab || !siteBase || autoBusy || phase !== "done") return;
+// Injects the core + autofix scripts into the current tab (a no-op when the
+// content script is already loaded) and switches its mode immediately.
+async function applyTabMode(tabId, mode) {
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    files: AUTO_FILES
+  });
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    func: (nextMode) => {
+      if (globalThis.BidiLens && globalThis.BidiLens.autofix && globalThis.BidiLens.autofix.setMode) {
+        globalThis.BidiLens.autofix.setMode(nextMode);
+      }
+    },
+    args: [mode]
+  });
+}
 
-  const want = ui.auto.checked;
+async function onSiteModeChange(mode) {
+  if (!activeTab || !siteBase || modeBusy || phase !== "done") return;
+  if (mode === siteMode) return;
+
   const base = siteBase;
   const pattern = base + "/*";
-  autoBusy = true;
-  ui.auto.disabled = true;
+  modeBusy = true;
+  renderPhase();
 
   try {
-    if (want) {
-      let granted = false;
-      try {
-        granted = await chrome.permissions.contains({ origins: [pattern] });
-      } catch {
-        granted = false;
-      }
+    if (mode !== "off") {
+      const granted = await ensureOrigins([pattern]);
       if (!granted) {
-        granted = await chrome.permissions.request({ origins: [pattern] });
-      }
-      if (!granted) {
-        ui.auto.checked = false;
-        autoEnabled = false;
+        modeBusy = false;
+        renderPhase();
         setHint(t("autoDenied"), "error");
         return;
       }
+    }
 
-      await registerAuto(base);
-      try {
+    if (mode === "off") {
+      if (autoDefault) {
+        // Explicit Off overrides the global default on this site.
         await chrome.storage.sync.set({
-          [autoStorageKey(base)]: { auto: true, updatedAt: Date.now() }
+          [autoStorageKey(base)]: { mode: "off", updatedAt: Date.now() }
         });
-      } catch (err) {
-        await unregisterAuto(base);
-        throw err;
-      }
-
-      autoEnabled = true;
-      // Fix the page that is already open and start the observer right away.
-      await chrome.scripting.executeScript({
-        target: { tabId: activeTab.id },
-        files: AUTO_FILES
-      });
-      lastFix = null;
-      await runScan();
-      setHint(t("autoOnHint"), "info");
-    } else {
-      autoEnabled = false;
-      try {
+      } else {
         await chrome.storage.sync.remove(autoStorageKey(base));
-      } catch {
-        // ignore
       }
-      await unregisterAuto(base);
-      try {
-        await chrome.scripting.executeScript({
-          target: { tabId: activeTab.id },
-          func: () => {
-            if (globalThis.BidiLens && globalThis.BidiLens.autofix) {
-              globalThis.BidiLens.autofix.stop();
-            }
-          }
-        });
-      } catch {
-        // page may be gone
+      await unregisterSite(base);
+      if (!autoDefault) {
+        try {
+          await chrome.permissions.remove({ origins: [pattern] });
+        } catch {
+          // permission may be required by the host manifest (tests) or already gone
+        }
       }
+    } else {
+      await chrome.storage.sync.set({
+        [autoStorageKey(base)]: { mode, updatedAt: Date.now() }
+      });
+      await registerSite(base, mode);
+    }
+
+    // Apply to the page that is already open right away.
+    await applyTabMode(activeTab.id, mode);
+    modeBusy = false;
+    lastFix = null;
+    await runScan();
+    setHint(
+      t(mode === "auto" ? "autoOnHint" : mode === "rtl" ? "rtlOnHint" : "autoOffHint"),
+      "info"
+    );
+  } catch (err) {
+    modeBusy = false;
+    const detail = err && err.message ? " (" + err.message + ")" : "";
+    await runScan().catch(() => {});
+    setHint(t("autoFailed") + detail, "error");
+  }
+}
+
+async function onAutoDefaultToggle() {
+  if (!activeTab || modeBusy || phase !== "done") return;
+  const want = ui.autoDefault.checked;
+  modeBusy = true;
+  renderPhase();
+
+  try {
+    if (want) {
+      const granted = await ensureOrigins(BROAD_ORIGINS);
+      if (!granted) {
+        modeBusy = false;
+        renderPhase();
+        setHint(t("autoDenied"), "error");
+        return;
+      }
+      await chrome.storage.sync.set({ [SETTINGS_KEY]: { autoDefault: true } });
+      await registerGlobalAuto();
+      autoDefault = true;
+
+      // Apply to the current tab when its effective mode is now Auto.
+      const stored = siteBase ? await readSiteConfig(siteBase) : null;
+      const effective = stored && stored.mode ? stored.mode : "auto";
+      if (siteBase && stored && (stored.mode === "auto" || stored.mode === "rtl")) {
+        // Explicit site modes keep their own registration.
+        try {
+          await registerSite(siteBase, stored.mode);
+        } catch {
+          // reconcile on the next scan repairs it
+        }
+      }
+      if (effective === "auto" && activeTab && activeTab.id != null) {
+        try {
+          await applyTabMode(activeTab.id, "auto");
+        } catch {
+          // page may be gone
+        }
+      }
+      modeBusy = false;
+      await runScan();
+      setHint(t("autoDefaultOnHint"), "info");
+    } else {
+      await chrome.storage.sync.set({ [SETTINGS_KEY]: { autoDefault: false } });
+      await unregisterScript(GLOBAL_SCRIPT_ID);
+      autoDefault = false;
+
+      // Release the broad grant. Explicit per-site modes keep working when
+      // their narrow origins survive (or are granted in the same gesture).
       try {
-        await chrome.permissions.remove({ origins: [pattern] });
+        await chrome.permissions.remove({ origins: BROAD_ORIGINS });
       } catch {
         // permission may be required by the host manifest (tests) or already gone
       }
-      lastFix = null;
+      const sites = await explicitSites();
+      const missing = [];
+      for (const site of sites) {
+        if (!(await originsGranted([site.base + "/*"]))) missing.push(site.base + "/*");
+      }
+      if (missing.length) {
+        try {
+          await chrome.permissions.request({ origins: missing });
+        } catch {
+          // denied or user activation expired
+        }
+      }
+      await cleanupExplicitSites();
+
+      // Stop the current tab if it was running on the default or lost access.
+      if (activeTab && activeTab.id != null) {
+        const stored = siteBase ? await readSiteConfig(siteBase) : null;
+        const explicit = stored && (stored.mode === "auto" || stored.mode === "rtl");
+        const permitted = explicit && siteBase ? await originsGranted([siteBase + "/*"]) : false;
+        if (!(explicit && permitted)) {
+          try {
+            await applyTabMode(activeTab.id, "off");
+          } catch {
+            // page may be gone
+          }
+        }
+      }
+      modeBusy = false;
       await runScan();
-      setHint(t("autoOffHint"), "info");
+      setHint(t("autoDefaultOffHint"), "info");
     }
   } catch (err) {
-    ui.auto.checked = autoEnabled;
-    if (want && !autoEnabled) {
-      // Roll back partial enable: no stale registration or site access.
-      await unregisterAuto(base);
-      try {
-        await chrome.permissions.remove({ origins: [pattern] });
-      } catch {
-        // ignore
-      }
-    }
+    modeBusy = false;
     const detail = err && err.message ? " (" + err.message + ")" : "";
+    await runScan().catch(() => {});
     setHint(t("autoFailed") + detail, "error");
-  } finally {
-    autoBusy = false;
-    ui.auto.disabled = false;
   }
 }
 
@@ -658,7 +882,10 @@ ui.scan.addEventListener("click", runScan);
 ui.fix.addEventListener("click", runFix);
 ui.viewBefore.addEventListener("click", () => onViewChange("before"));
 ui.viewAfter.addEventListener("click", () => onViewChange("after"));
-ui.auto.addEventListener("change", onAutoToggle);
+ui.modeOff.addEventListener("click", () => onSiteModeChange("off"));
+ui.modeAuto.addEventListener("click", () => onSiteModeChange("auto"));
+ui.modeRtl.addEventListener("click", () => onSiteModeChange("rtl"));
+ui.autoDefault.addEventListener("change", onAutoDefaultToggle);
 ui.copy.addEventListener("click", copyReport);
 ui.lang.addEventListener("click", () => {
   locale = locale === "ar" ? "en" : "ar";
