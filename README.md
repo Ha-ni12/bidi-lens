@@ -7,7 +7,7 @@ Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whethe
 It ships as two front ends over one shared rule engine:
 
 - **CLI**: scans HTML and CSS files, **fixes what it finds** with `--fix` (or previews with `--fix-dry-run`), prints code frames, emits JSON, sets CI exit codes.
-- **Browser extension (Manifest V3)**: scans the live rendered DOM of the tab you are on, highlights findings in place, copies a JSON report.
+- **Browser extension (Manifest V3)**: scans the live rendered DOM of the tab you are on, highlights findings in place, **fixes the page for that tab** with one click (even on sites you don't own), copies a JSON report.
 
 No runtime dependencies. No build step. Node 20+ for the CLI; Chromium 105+ for the extension.
 
@@ -25,18 +25,18 @@ tests/fixtures/rtl-tokens.html  6 findings
 
 ## Rules
 
-| Rule | Severity | Where | What it catches | Fix | Auto-fixed by `--fix` |
+| Rule | Severity | Where | What it catches | Fix | Auto-fixed |
 |---|---|---|---|---|---|
-| `page-direction` | error | CLI + DOM | `<html lang="ar">` (or `he`, `fa`, `ur`, ...) without `dir="rtl"` or `dir="auto"` | `dir="rtl"` on `<html>` | Yes, when `dir` is missing (an explicit `dir="ltr"` is left alone) |
-| `rtl-block-ltr` | warning | CLI + DOM | A prose block that is majority RTL but inherits LTR | `dir="rtl"`, or `dir="auto"` for user content | Yes, adds `dir="rtl"` |
-| `unisolated-token` | warning | CLI + DOM | Email, URL or bare domain inside RTL text with no isolate | `<bdi dir="ltr">` or LRI/PDI | Yes |
-| `flipped-range` | warning | CLI + DOM | `1–9`, `10 — 20`, `3 - 5`, `1…9`: digits split by a neutral | `<bdi dir="ltr">1–9</bdi>` or LRI/PDI | Yes |
-| `flipped-number` | warning | CLI + DOM | `+90 555 123 4567` (leading `+`), space-separated digit groups | `<bdi dir="ltr">` or LRI/PDI | Yes |
-| `bidi-controls` | error | CLI + DOM | Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF | Close or remove the control | Yes (closes unclosed controls at the end of the text, removes stray closers) |
+| `page-direction` | error | CLI + DOM | `<html lang="ar">` (or `he`, `fa`, `ur`, ...) without `dir="rtl"` or `dir="auto"` | `dir="rtl"` on `<html>` | Both, when `dir` is missing (an explicit `dir="ltr"` is left alone) |
+| `rtl-block-ltr` | warning | CLI + DOM | A prose block that is majority RTL but inherits LTR | `dir="rtl"`, or `dir="auto"` for user content | Both, adds `dir="rtl"` |
+| `unisolated-token` | warning | CLI + DOM | Email, URL or bare domain inside RTL text with no isolate | `<bdi dir="ltr">` or LRI/PDI | Both |
+| `flipped-range` | warning | CLI + DOM | `1–9`, `10 — 20`, `3 - 5`, `1…9`: digits split by a neutral | `<bdi dir="ltr">1–9</bdi>` or LRI/PDI | Both |
+| `flipped-number` | warning | CLI + DOM | `+90 555 123 4567` (leading `+`), space-separated digit groups | `<bdi dir="ltr">` or LRI/PDI | Both |
+| `bidi-controls` | error | CLI + DOM | Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF | Close or remove the control | Both (close unclosed controls at the end of the text, remove stray closers) |
 | `bidi-override` | warning | CLI + DOM | LRO/RLO in text (the Trojan Source class of visual reordering) | Remove it; use `<bdi>` or `dir` | No, manual review |
-| `invalid-dir` | warning | CLI + DOM | `dir="sideways"`, `dir=""` | `ltr`, `rtl` or `auto` | Yes, removes the attribute (browsers ignore it anyway) |
-| `physical-css` | warning | CLI (CSS) | Physical `left`/`right` properties in an explicit RTL scope (`[dir="rtl"]`, `:dir(rtl)`, `[lang="ar"]`, ...) | Logical equivalents, e.g. `margin-inline-end` | Yes |
-| `rtl-text-align` | warning | DOM only | Computed `text-align: left` on an RTL-majority block | `text-align: start` | No (computed style; not visible in static source) |
+| `invalid-dir` | warning | CLI + DOM | `dir="sideways"`, `dir=""` | `ltr`, `rtl` or `auto` | Both, removes the attribute (browsers ignore it anyway) |
+| `physical-css` | warning | CLI (CSS) | Physical `left`/`right` properties in an explicit RTL scope (`[dir="rtl"]`, `:dir(rtl)`, `[lang="ar"]`, ...) | Logical equivalents, e.g. `margin-inline-end` | CLI `--fix` only (the extension scans the DOM, not CSS files) |
+| `rtl-text-align` | warning | DOM only | Computed `text-align: left` on an RTL-majority block | `text-align: start` | Extension "Fix page" (inline `text-align: start`); CLI cannot see it |
 
 `rtl-text-align` needs computed style, so it only exists in the extension. Everything else is shared between both front ends.
 
@@ -199,6 +199,7 @@ CSS findings add a `selector` field naming the RTL-scoped selector. Control find
 
 - Injects the shared core files with `chrome.scripting` into the active tab, then runs the DOM scanner.
 - Lists findings in the popup with severity, rule, message and fix. Clicking a finding scrolls the page to it.
+- **Fix page** repairs the page in the current tab, for sites you don't own: tokens and ranges get U+2066 / U+2069 (LRI / PDI) around them in text and attributes, RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get inline `text-align: start`, unclosed controls are closed and stray ones removed. The popup then re-scans and lists whatever needs a human (for example overrides). Nothing is persisted: reloading the tab restores the original page.
 - Language button in the header: switches the popup between English and Arabic (RTL layout), persists the choice, and follows the browser language on first run.
 - Highlights findings in the page: text-level findings use the CSS Custom Highlight API (amber for warnings, red for errors), element-level findings get an outline.
 - **Copy JSON** puts `{ page: { title, url }, findings }` on the clipboard.
@@ -219,6 +220,7 @@ Server-rendered source and the rendered DOM disagree more often than they should
 - **`dir` is only read from markup.** CSS `direction` / `unicode-bidi` that changes a block's direction without a `dir` attribute is visible only to the extension.
 - **The HTML parser is tolerant, not spec-complete.** It handles comments, raw-text elements (`script`, `style`, `textarea`, ...), void elements, implicit closing of `p`/`li`/table cells, and named/numeric entities. Malformed nesting may shift a reported line or miss a construct. The DOM mode is the accurate mode.
 - **Autofix is mechanical and scoped.** `--fix` repairs the rules listed in the table and nothing else. Overrides, an explicit `dir="ltr"` on `<html>`, computed `text-align`, and anything generated by JavaScript are left for a human. Review the diff like any codemod before committing.
+- **"Fix page" is per-tab and temporary.** It changes the live DOM of the current tab only; other visitors and the site's source are untouched, reloading restores the original page, and a framework that re-renders text can undo it (click Fix page again). It cannot change external CSS files; it fixes alignment by setting inline `text-align: start`.
 - **No JSX/TSX/Vue/Svelte/MDX parsing.** HTML and CSS files only. Rendered component libraries are covered by the extension.
 - **The CSS rule is intentionally narrow.** Only explicitly RTL-scoped selectors are checked. Common at-rules (`@media`, `@supports`, `@layer`, ...) are traversed; `@keyframes` is skipped, and rules nested inside a selector are not resolved against their parent selector.
 - **Heuristic token detection.** Bare domains require a known TLD list. Email, URL, international phone and digit-group patterns are intentionally conservative, but unusual copy can still slip through or be flagged. Use config to silence a rule that does not suit your content.
@@ -264,7 +266,8 @@ The rule engine is plain classic scripts attached to `globalThis.BidiLens`, so t
 `npm run e2e` launches a real browser over the DevTools protocol (using Node's built-in `fetch` and `WebSocket`, no Playwright package) and checks:
 
 1. **DOM scanner** against live pages: the fixture set, a page with DOM-only rules (`rtl-text-align`, visibility, `dir="auto"`), and an Arabic portfolio page that must come back clean.
-2. **The actual extension popup**: opens the action popup, verifies findings render, element-level highlights land in the page, the click-to-focus handler runs, **Copy JSON** gives feedback, a clean page reports clean, and `chrome://version/` shows the restricted-page error.
+2. **DOM fixer** on a live page: text and attribute tokens isolated, unclosed control closed, stray control removed, override left alone, and a second pass is a no-op.
+3. **The actual extension popup**: opens the action popup, verifies findings render, element-level highlights land in the page, the click-to-focus handler runs, **Copy JSON** gives feedback, the English/Arabic toggle flips the popup to RTL and back, **Fix page** repairs the live DOM and re-scans clean, reloading restores the original findings, a clean page reports clean, and `chrome://version/` shows the restricted-page error.
 
 The test uses a temporary copy of `extension/` with two test-only additions: a tiny service worker (so the script can call `chrome.action.openPopup()`) and a host permission for the local test server (standing in for `activeTab`, which Chrome only grants on a real toolbar click). The shipped extension is unchanged.
 

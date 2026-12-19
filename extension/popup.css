@@ -161,14 +161,24 @@ h1 { margin: 0; font-size: 14px; letter-spacing: 0.01em; }
 
 .foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   padding: 10px 14px;
   border-top: 1px solid var(--line);
 }
 
-.hint { font-size: 10.5px; color: var(--muted); }
+.foot-actions { display: flex; gap: 8px; }
+
+.btn-fix {
+  background: #214434;
+  border-color: #2f5e49;
+  color: #d6f3e3;
+}
+
+.btn-fix:hover:not(:disabled) { background: #275241; border-color: #3b7359; }
+
+.hint { font-size: 10.5px; color: var(--muted); line-height: 1.5; }
 
 .clean {
   margin: 0;

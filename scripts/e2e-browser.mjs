@@ -322,6 +322,57 @@ async function phaseDomScanner(port, server, browser) {
   return origin;
 }
 
+/* ------------------------------------------------------- Phase A2: fixer */
+
+async function phaseDomFixer(port, server, browser) {
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/fix-dom.html`);
+  try {
+    const before = await pageFindings(cdp);
+    const count = (list, rule) => list.filter((f) => f.rule === rule).length;
+    assert.equal(before.length, 8);
+    assert.equal(count(before, "flipped-range"), 2);
+    assert.equal(count(before, "unisolated-token"), 3);
+    assert.equal(count(before, "bidi-controls"), 2);
+    assert.equal(count(before, "bidi-override"), 1);
+    assert.equal(before.filter((f) => f.fixable).length, 7);
+
+    const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
+    assert.equal(fixed.applied, 7);
+    assert.deepEqual(fixed.findings.map((f) => f.rule + ":" + (f.control || "")), ["bidi-override:RLO"]);
+    assert.equal(fixed.findings[0].fixable, false);
+
+    const dom = JSON.parse(await cdp.eval(`JSON.stringify({
+      tokens: document.getElementById("tokens").textContent,
+      ph: document.getElementById("ph").placeholder,
+      alt: document.getElementById("alt").alt,
+      ttl: document.getElementById("ttl").title,
+      unclosed: document.getElementById("unclosed").textContent,
+      stray: document.getElementById("stray").textContent,
+      override: document.getElementById("override").textContent
+    })`));
+    assert.ok(dom.tokens.includes("\u20661–9\u2069"), "range isolated in text");
+    assert.ok(dom.tokens.includes("\u2066user@example.com\u2069"), "email isolated in text");
+    assert.ok(dom.ph.includes("\u2066user@example.com\u2069"), "placeholder isolated");
+    assert.ok(dom.alt.includes("\u2066onyxyem.com\u2069"), "alt isolated");
+    assert.ok(dom.ttl.includes("\u20661–9\u2069"), "title isolated");
+    assert.equal((dom.unclosed.match(/\u2066/g) || []).length, 1);
+    assert.equal((dom.unclosed.match(/\u2069/g) || []).length, 1, "unclosed LRI got its PDI");
+    assert.equal(dom.stray.includes("\u2069"), false, "stray PDI removed");
+    assert.ok(dom.override.includes("\u202E") && dom.override.includes("\u202C"), "override untouched");
+
+    // Second pass is a no-op; the override stays for a human.
+    const again = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
+    assert.equal(again.applied, 0);
+    assert.deepEqual(again.findings.map((f) => f.rule), ["bidi-override"]);
+
+    console.log("  ok  DOM fixer on fix-dom.html: 7 fixed in the live DOM, override kept");
+  } finally {
+    cdp.close();
+    await closeTarget(browser, target.id);
+  }
+}
+
 /* ---------------------------------------------------------------- Phase B */
 
 async function waitForExtensionSw(port) {
@@ -478,7 +529,67 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       assert.equal(backToEn.dir, "ltr");
       assert.equal(backToEn.scan, "Scan page");
 
-      console.log(`  ok  popup on e2e-dom.html: 4 findings, highlights, copy feedback (${copyState.label}), EN/AR toggle`);
+      // Fix page: safe fixes land in the live DOM, the popup re-scans, and
+      // only manual findings (none here) would remain.
+      assert.equal(await popup.cdp.eval(`document.getElementById("fix").disabled`), false);
+      await popup.cdp.eval(`document.getElementById("fix").click()`);
+      const fixedState = await poll(async () => {
+        const s = await popup.cdp.eval(`(() => ({
+          hint: document.getElementById("hint").textContent,
+          findings: document.querySelectorAll("#findings .finding").length,
+          empty: document.getElementById("empty").textContent,
+          emptyHidden: document.getElementById("empty").hidden,
+          fixDisabled: document.getElementById("fix").disabled
+        }))()`);
+        return /Fixed 4 issues/.test(s.hint) ? s : null;
+      }, 8000);
+      assert.ok(fixedState, "fix summary did not appear");
+      assert.equal(fixedState.findings, 0);
+      assert.equal(fixedState.emptyHidden, false);
+      assert.equal(fixedState.empty, "No bidi issues found on this page.");
+      assert.equal(fixedState.fixDisabled, true);
+      assert.match(fixedState.hint, /Reload to restore the original page\./);
+
+      const pageAfter = JSON.parse(await page.cdp.eval(`JSON.stringify({
+        blockDir: document.getElementById("block-bad").getAttribute("dir"),
+        align: document.getElementById("align-bad").style.textAlign,
+        token: document.getElementById("token").textContent,
+        auto: document.getElementById("auto-bad").textContent,
+        marks: document.querySelectorAll("[data-bidi-lens]").length
+      })`));
+      assert.equal(pageAfter.blockDir, "rtl");
+      assert.equal(pageAfter.align, "start");
+      assert.ok(pageAfter.token.includes("\u2066bad@example.com\u2069"));
+      assert.ok(pageAfter.auto.includes("\u2066user@example.com\u2069"));
+      assert.equal(pageAfter.marks, 0);
+
+      // The fix summary follows the language toggle.
+      await popup.cdp.eval(`document.getElementById("lang").click()`);
+      await sleep(100);
+      const arFixHint = await popup.cdp.eval(`document.getElementById("hint").textContent`);
+      assert.match(arFixHint, /الإصلاحات المطبقة: 4/);
+      assert.match(arFixHint, /أعد تحميل الصفحة/);
+      await popup.cdp.eval(`document.getElementById("lang").click()`);
+      await sleep(100);
+
+      // Reloading restores the original page; scanning finds the 4 issues again.
+      await page.cdp.eval(`location.reload()`);
+      const reloaded = await poll(
+        () => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("block-bad") && !document.getElementById("block-bad").hasAttribute("dir")`),
+        8000
+      );
+      assert.ok(reloaded, "page did not reload");
+      await popup.cdp.eval(`document.getElementById("scan").click()`);
+      const rescanned = await poll(async () => {
+        const s = await popup.cdp.eval(`(() => ({
+          findings: document.querySelectorAll("#findings .finding").length,
+          disabled: document.getElementById("scan").disabled
+        }))()`);
+        return !s.disabled && s.findings === 4 ? s : null;
+      }, 8000);
+      assert.ok(rescanned, "rescan after reload should find the 4 issues again");
+
+      console.log(`  ok  popup on e2e-dom.html: 4 findings, highlights, copy feedback (${copyState.label}), EN/AR toggle, Fix page (reload restores)`);
     } finally {
       popup.cdp.close();
       page.cdp.close();
@@ -571,6 +682,7 @@ try {
 
   try {
     const origin = await phaseDomScanner(port, server, browser);
+    await phaseDomFixer(port, server, browser);
 
     const { target: swTarget, extensionId } = await waitForExtensionSw(port);
     swCdp = new CDP(swTarget.webSocketDebuggerUrl);

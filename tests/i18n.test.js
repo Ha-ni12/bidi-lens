@@ -106,18 +106,20 @@ test("fix descriptions render in Arabic", () => {
 test("UI and CLI strings exist in both languages", () => {
   const keys = [
     "scan", "scanning", "checkingTab", "thisTab", "emptyInitial", "clean", "scanFailed",
-    "copy", "copied", "hintInitial", "hintFindings", "clickToScroll", "fixPrefix",
+    "copy", "copied", "fixButton", "fixing", "fixDone", "fixRemaining", "fixReload",
+    "fixNone", "fixFailed", "hintInitial", "hintFindings", "clickToScroll", "fixPrefix",
     "sev.error", "sev.warning", "langSwitch", "err.offLimits", "err.noTab", "err.clipboard",
     "cli.fixLabel", "cli.atLabel", "cli.headingFixesApplied", "cli.headingFixesAvailable",
     "cli.headingFindings", "cli.clean", "cli.cleanFixed", "cli.cleanAvailable",
     "cli.scanned", "cli.inFiles", "cli.extraFixed", "cli.extraAvailable"
   ];
   for (const key of keys) {
-    const en = i18n.t("en", key, { n: 1, files: "1 file" });
-    const ar = i18n.t("ar", key, { n: 1, files: "ملف واحد" });
+    const en = i18n.t("en", key, { n: 1, fixed: "1 issue", remaining: "1 finding", files: "1 file" });
+    const ar = i18n.t("ar", key, { n: 1, fixed: "1 issue", remaining: "1 finding", files: "ملف واحد" });
     assert.notEqual(en, key, `en ${key}`);
     assert.notEqual(ar, key, `ar ${key}`);
     assert.match(ar, AR, `ar ${key} is Arabic`);
     assert.equal(/\{\w+\}/.test(ar), false, `ar ${key} has no leftover placeholder`);
+    assert.equal(/\{\w+\}/.test(en), false, `en ${key} has no leftover placeholder`);
   }
 });

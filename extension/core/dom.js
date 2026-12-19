@@ -29,6 +29,7 @@
   var state = {
     elements: new Map(),
     ranges: new Map(),
+    targets: new Map(),
     findings: []
   };
 
@@ -120,6 +121,7 @@
     list.push(finding);
     if (el) state.elements.set(id, el);
     if (extra && extra.range) state.ranges.set(id, extra.range);
+    if (extra && extra.fix) state.targets.set(id, extra.fix);
     return finding;
   }
 
@@ -163,13 +165,28 @@
     for (var i = 0; i < result.length; i++) {
       var f = result[i];
       var excerpt = text.slice(Math.max(0, f.index - 20), f.index + f.length + 20).trim();
+      var fix = null;
+      if (f.rule === "unisolated-token" || f.rule === "flipped-range" || f.rule === "flipped-number") {
+        fix = { kind: "text", node: node, start: f.index, end: f.index + f.length, action: "isolate" };
+      } else if (f.rule === "bidi-controls") {
+        fix = {
+          kind: "text",
+          node: node,
+          start: f.index,
+          end: f.index + 1,
+          action: f.controlKind === "unclosed" ? "close" : "remove",
+          control: f.control,
+          controlKind: f.controlKind
+        };
+      }
       pushFinding(list, f.rule, parent, f.message, f.suggestion, {
         token: f.token,
         control: f.control,
         controlKind: f.controlKind,
         text: excerpt,
         selector: describe(parent),
-        range: tokenRange(node, f.index, f.length)
+        range: tokenRange(node, f.index, f.length),
+        fix: fix
       });
     }
   }
@@ -197,12 +214,28 @@
         });
         for (var r = 0; r < result.length; r++) {
           var f = result[r];
+          var fix = null;
+          if (f.rule === "unisolated-token" || f.rule === "flipped-range" || f.rule === "flipped-number") {
+            fix = { kind: "attr", el: el, attr: name, start: f.index, end: f.index + f.length, action: "isolate" };
+          } else if (f.rule === "bidi-controls") {
+            fix = {
+              kind: "attr",
+              el: el,
+              attr: name,
+              start: f.index,
+              end: f.index + 1,
+              action: f.controlKind === "unclosed" ? "close" : "remove",
+              control: f.control,
+              controlKind: f.controlKind
+            };
+          }
           pushFinding(list, f.rule, el, f.message, f.suggestion, {
             token: f.token,
             control: f.control,
             controlKind: f.controlKind,
             text: text,
-            selector: describe(el)
+            selector: describe(el),
+            fix: fix
           });
         }
       }
@@ -254,14 +287,17 @@
       });
       for (var b = 0; b < blockFindings.length; b++) {
         var bf = blockFindings[b];
-        pushFinding(list, bf.rule, el, bf.message, bf.suggestion, { selector: describe(el) });
+        pushFinding(list, bf.rule, el, bf.message, bf.suggestion, {
+          selector: describe(el),
+          fix: { kind: "dir", el: el }
+        });
       }
 
       if (ratio >= 0.5 && dir === "rtl" && styleOf(el, cache).textAlign === "left") {
         pushFinding(list, "rtl-text-align", el,
           "This right-to-left block is explicitly left-aligned, so its text starts on the wrong side.",
           "Use `text-align: start`, or remove the override so it follows the direction.",
-          { selector: describe(el) });
+          { selector: describe(el), fix: { kind: "text-align", el: el } });
       }
     }
   }
@@ -275,7 +311,7 @@
         pushFinding(list, "invalid-dir", el,
           value ? "dir=\"" + value + "\" is not a valid direction." : "The dir attribute has no value.",
           "Use dir=\"ltr\", dir=\"rtl\", or dir=\"auto\".",
-          { selector: describe(el), dirValue: el.getAttribute("dir") });
+          { selector: describe(el), dirValue: el.getAttribute("dir"), fix: { kind: "remove-dir", el: el } });
       }
     }
   }
@@ -291,7 +327,10 @@
       {
         selector: "html",
         lang: lang,
-        dirDetail: html.hasAttribute("dir") ? "ltr" : "missing"
+        dirDetail: html.hasAttribute("dir") ? "ltr" : "missing",
+        // An explicit dir="ltr" on an Arabic page may be deliberate; only
+        // the missing-dir case is auto-fixed.
+        fix: html.hasAttribute("dir") ? null : { kind: "dir", el: html }
       });
     return true;
   }
@@ -367,9 +406,170 @@
     return false;
   }
 
+  /* ------------------------------------------------------------- live fixes
+   *
+   * Applies the safe fixes straight to the rendered DOM, for the current tab
+   * only. Text and attribute tokens are wrapped with U+2066 / U+2069 (LRI /
+   * PDI), which isolates them without touching the element tree; blocks and
+   * pages get dir="rtl"; left-aligned RTL blocks get inline text-align:
+   * start; stray controls are removed and unclosed ones are closed at the end
+   * of their text. Nothing is persisted; reloading restores the original DOM.
+   */
+
+  function closeControlFor(control) {
+    return control === "LRE" || control === "RLE" || control === "LRO" || control === "RLO"
+      ? "\u202c"
+      : "\u2069";
+  }
+
+  // Applies non-overlapping string edits to one text surface. Zero-length
+  // inserts at the same position are emitted in reverse finding order so
+  // nested unclosed controls close inner-first (the outer opener is found
+  // first, so its closer must come last).
+  function applyStringEdits(data, edits) {
+    var sorted = edits.slice().sort(function (a, b) {
+      return (a.start - b.start) || (a.end - b.end) || (a.order - b.order);
+    });
+    var out = "";
+    var pos = 0;
+    var i = 0;
+
+    while (i < sorted.length) {
+      var e = sorted[i];
+      if (e.start === e.end) {
+        var group = [];
+        while (i < sorted.length && sorted[i].start === e.start && sorted[i].end === e.start) {
+          group.push(sorted[i]);
+          i++;
+        }
+        if (e.start > pos) {
+          out += data.slice(pos, e.start);
+          pos = e.start;
+        }
+        for (var k = group.length - 1; k >= 0; k--) out += group[k].replacement;
+        continue;
+      }
+      if (e.start < pos) {
+        i++;
+        continue;
+      }
+      out += data.slice(pos, e.start) + e.replacement;
+      pos = e.end;
+      i++;
+    }
+
+    out += data.slice(pos);
+    return out;
+  }
+
+  function applyFixPass() {
+    var textEdits = new Map();
+    var attrEdits = new Map();
+    var applied = 0;
+    var order = 0;
+
+    function queueText(node, start, end, replacement) {
+      if (!textEdits.has(node)) textEdits.set(node, []);
+      textEdits.get(node).push({ start: start, end: end, replacement: replacement, order: order });
+    }
+
+    function queueAttr(el, attr, start, end, replacement) {
+      if (!attrEdits.has(el)) attrEdits.set(el, new Map());
+      var byAttr = attrEdits.get(el);
+      if (!byAttr.has(attr)) byAttr.set(attr, []);
+      byAttr.get(attr).push({ start: start, end: end, replacement: replacement, order: order });
+    }
+
+    state.findings.forEach(function (finding) {
+      var target = state.targets.get(finding.id);
+      if (!target) return;
+
+      if (target.kind === "text") {
+        var data = target.node.data;
+        if (target.action === "isolate") {
+          queueText(target.node, target.start, target.end,
+            "\u2066" + data.slice(target.start, target.end) + "\u2069");
+        } else if (target.action === "remove") {
+          queueText(target.node, target.start, target.end, "");
+        } else if (target.action === "close") {
+          var end = data.length;
+          queueText(target.node, end, end, closeControlFor(target.control));
+        }
+        applied++;
+      } else if (target.kind === "attr") {
+        var value = target.el.getAttribute(target.attr);
+        if (value == null) return;
+        if (target.action === "isolate") {
+          queueAttr(target.el, target.attr, target.start, target.end,
+            "\u2066" + value.slice(target.start, target.end) + "\u2069");
+        } else if (target.action === "remove") {
+          queueAttr(target.el, target.attr, target.start, target.end, "");
+        } else if (target.action === "close") {
+          var len = value.length;
+          queueAttr(target.el, target.attr, len, len, closeControlFor(target.control));
+        }
+        applied++;
+      } else if (target.kind === "dir") {
+        if (!target.el.hasAttribute("dir")) target.el.setAttribute("dir", "rtl");
+        applied++;
+      } else if (target.kind === "remove-dir") {
+        target.el.removeAttribute("dir");
+        applied++;
+      } else if (target.kind === "text-align") {
+        target.el.style.setProperty("text-align", "start", "important");
+        applied++;
+      }
+      order++;
+    });
+
+    textEdits.forEach(function (edits, node) {
+      var next = applyStringEdits(node.data, edits);
+      if (next !== node.data) node.data = next;
+    });
+
+    attrEdits.forEach(function (byAttr, el) {
+      byAttr.forEach(function (edits, attr) {
+        var current = el.getAttribute(attr);
+        if (current == null) return;
+        var next = applyStringEdits(current, edits);
+        if (next !== current) el.setAttribute(attr, next);
+      });
+    });
+
+    return applied;
+  }
+
+  function publicFindings() {
+    return state.findings.map(function (finding) {
+      var out = {
+        id: finding.id,
+        rule: finding.rule,
+        severity: finding.severity,
+        message: finding.message,
+        suggestion: finding.suggestion,
+        token: finding.token,
+        text: finding.text,
+        tag: finding.tag,
+        selector: finding.selector,
+        fixable: state.targets.has(finding.id)
+      };
+      if (finding.control) {
+        out.control = finding.control;
+        out.controlKind = finding.controlKind;
+      }
+      if (finding.lang) {
+        out.lang = finding.lang;
+        out.dirDetail = finding.dirDetail;
+      }
+      if ("dirValue" in finding) out.dirValue = finding.dirValue;
+      return out;
+    });
+  }
+
   function scanPage() {
     state.elements.clear();
     state.ranges.clear();
+    state.targets.clear();
     state.findings = [];
 
     var cache = new Map();
@@ -398,33 +598,26 @@
     state.findings = list;
     applyHighlights();
 
-    return list.map(function (finding) {
-      var out = {
-        id: finding.id,
-        rule: finding.rule,
-        severity: finding.severity,
-        message: finding.message,
-        suggestion: finding.suggestion,
-        token: finding.token,
-        text: finding.text,
-        tag: finding.tag,
-        selector: finding.selector
-      };
-      if (finding.control) {
-        out.control = finding.control;
-        out.controlKind = finding.controlKind;
-      }
-      if (finding.lang) {
-        out.lang = finding.lang;
-        out.dirDetail = finding.dirDetail;
-      }
-      if ("dirValue" in finding) out.dirValue = finding.dirValue;
-      return out;
-    });
+    return publicFindings();
+  }
+
+  // Applies every safe fix, re-scanning between passes because one fix can
+  // uncover the next (adding dir="rtl" to a page reveals tokens inside it).
+  function fixPage() {
+    var applied = 0;
+    for (var pass = 0; pass < 5; pass++) {
+      if (!state.findings.length) break;
+      var count = applyFixPass();
+      if (!count) break;
+      applied += count;
+      scanPage();
+    }
+    return { applied: applied, findings: publicFindings() };
   }
 
   NS.dom = {
     scanPage: scanPage,
+    fixPage: fixPage,
     focusFinding: focusFinding,
     clearHighlights: clearHighlights,
     state: state

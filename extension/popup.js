@@ -12,6 +12,7 @@ const CORE_FILES = [
 
 const ui = {
   scan: document.getElementById("scan"),
+  fix: document.getElementById("fix"),
   copy: document.getElementById("copy"),
   lang: document.getElementById("lang"),
   title: document.getElementById("pageTitle"),
@@ -27,6 +28,7 @@ let locale = loadLocale();
 let activeTab = null;
 let lastFindings = null;
 let lastReport = null;
+let lastFix = null; // { applied, remaining }
 let pageInfo = { title: "", url: "" };
 let phase = "idle"; // idle | loading | done | error
 let errorInfo = null; // { key } or { detail }
@@ -177,16 +179,27 @@ function render(findings) {
   }
 }
 
+function buildFixHint(info) {
+  let hint = t("fixDone", { n: info.applied, fixed: count("issue", info.applied) });
+  if (info.remaining > 0) {
+    hint += " " + t("fixRemaining", { n: info.remaining, remaining: count("finding", info.remaining) });
+  }
+  hint += " " + t("fixReload");
+  return hint;
+}
+
 function renderPhase() {
   ui.lang.textContent = locale === "ar" ? "EN" : "ع";
   ui.lang.title = t("langSwitch");
   ui.lang.setAttribute("aria-label", t("langSwitch"));
   ui.copy.textContent = t("copy");
+  ui.fix.textContent = t("fixButton");
   ui.title.textContent = pageInfo.title || t(phase === "idle" || phase === "loading" ? "checkingTab" : "thisTab");
 
   if (phase === "idle" || phase === "loading") {
     ui.scan.disabled = phase === "loading";
     ui.scan.textContent = t(phase === "loading" ? "scanning" : "scan");
+    ui.fix.disabled = true;
     ui.copy.disabled = true;
     ui.counts.hidden = true;
     ui.list.hidden = true;
@@ -201,6 +214,7 @@ function renderPhase() {
   ui.scan.textContent = t("scan");
 
   if (phase === "error") {
+    ui.fix.disabled = true;
     ui.copy.disabled = true;
     ui.counts.hidden = true;
     ui.list.hidden = true;
@@ -215,7 +229,12 @@ function renderPhase() {
   const findings = lastFindings || [];
   render(findings);
   ui.copy.disabled = false;
-  setHint(findings.length ? t("hintFindings") : t("hintInitial"), "info");
+  ui.fix.disabled = !findings.some((f) => f.fixable);
+  if (lastFix) {
+    setHint(buildFixHint(lastFix), "info");
+  } else {
+    setHint(findings.length ? t("hintFindings") : t("hintInitial"), "info");
+  }
 }
 
 function applyLocale() {
@@ -248,6 +267,7 @@ async function scan(tabId) {
 
 async function runScan() {
   phase = "loading";
+  lastFix = null;
   renderPhase();
 
   try {
@@ -275,6 +295,39 @@ async function runScan() {
   }
 }
 
+async function runFix() {
+  if (!activeTab || phase !== "done") return;
+
+  ui.fix.disabled = true;
+  ui.fix.textContent = t("fixing");
+
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: activeTab.id },
+      func: () => globalThis.BidiLens.dom.fixPage()
+    });
+    const value = result && result.result;
+    if (!value || typeof value.applied !== "number") throw new Error("fix failed");
+
+    lastFindings = Array.isArray(value.findings) ? value.findings : [];
+    if (value.applied === 0) {
+      lastFix = null;
+      buildReport();
+      renderPhase();
+      setHint(t("fixNone"), "info");
+      return;
+    }
+
+    lastFix = { applied: value.applied, remaining: lastFindings.length };
+    buildReport();
+    renderPhase();
+  } catch (err) {
+    lastFix = null;
+    renderPhase();
+    setHint(t("fixFailed"), "error");
+  }
+}
+
 async function copyReport() {
   if (!lastReport) return;
   const text = JSON.stringify(lastReport, null, 2);
@@ -290,6 +343,7 @@ async function copyReport() {
 }
 
 ui.scan.addEventListener("click", runScan);
+ui.fix.addEventListener("click", runFix);
 ui.copy.addEventListener("click", copyReport);
 ui.lang.addEventListener("click", () => {
   locale = locale === "ar" ? "en" : "ar";
