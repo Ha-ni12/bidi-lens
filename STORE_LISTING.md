@@ -23,7 +23,7 @@ Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Hebrew, Persia
 
 **Scan page** checks the live rendered page and lists every finding with severity, rule, message, and the exact fix. Click a finding to scroll to it; text is highlighted in place and blocks get an outline.
 
-**Fix page** repairs the page in the current tab: tokens and ranges are wrapped with Unicode isolates (U+2066 / U+2069), RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get `text-align: start`, unclosed controls are closed and stray ones removed. Overrides (RLO/LRO) are left for manual review. Nothing is persisted: reloading the tab restores the original page.
+**Fix page** repairs the page in the current tab: tokens and ranges are wrapped with Unicode isolates (U+2066 / U+2069), RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get `text-align: start`, unclosed controls are closed and stray ones removed. Overrides (RLO/LRO) are left for manual review. A **Before / After** switch then flips the page between the original and fixed states in place, without reloading, so you can compare; nothing is persisted, and reloading the tab restores the original page.
 
 **Auto-fix on this site** is off by default. Ticking it asks for access to that site only, fixes the page immediately, and keeps fixing new content as it appears (single-page apps, infinite scroll). Untick it to remove the stored setting, the registration, and the site access.
 

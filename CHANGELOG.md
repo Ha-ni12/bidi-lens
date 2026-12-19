@@ -18,6 +18,7 @@ First packaged release.
 - Scans the live DOM of the active tab; adds `rtl-text-align` (computed style).
 - Findings list, click-to-scroll, in-page highlights, Copy JSON.
 - **Fix page**: applies safe fixes to the live DOM of the current tab.
+- **Before / After** switch: flips the tab between the original DOM and the fixed DOM without reloading; the recorded diff survives closing and reopening the popup until the page reloads.
 - **Auto-fix on this site**: opt-in per-site content script with optional host permission, scoped mutation observer for added nodes and in-place text changes.
 - English / Arabic popup with RTL layout, remembered choice, browser-language default.
 - Popup follows the portfolio design system (dark default, light via `prefers-color-scheme`, reduced-motion support).

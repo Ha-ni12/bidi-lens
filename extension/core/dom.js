@@ -442,6 +442,24 @@
    * of their text. Nothing is persisted; reloading restores the original DOM.
    */
 
+  // Manual "Fix page" changes are recorded so the popup can switch between
+  // the original page and the fixed one without reloading. The history lives
+  // on the shared namespace rather than in this closure: re-injecting the
+  // core scripts (for example when the popup is reopened) must not lose it.
+  var history = NS.fixHistory || (NS.fixHistory = {
+    entries: [],
+    view: null,
+    applied: 0,
+    remaining: 0
+  });
+
+  function clearFixHistory() {
+    history.entries = [];
+    history.view = null;
+    history.applied = 0;
+    history.remaining = 0;
+  }
+
   function closeControlFor(control) {
     return control === "LRE" || control === "RLE" || control === "LRO" || control === "RLO"
       ? "\u202c"
@@ -488,7 +506,7 @@
     return out;
   }
 
-  function applyFixPass() {
+  function applyFixPass(log) {
     var textEdits = new Map();
     var attrEdits = new Map();
     var applied = 0;
@@ -536,29 +554,56 @@
         }
         applied++;
       } else if (target.kind === "dir") {
-        if (!target.el.hasAttribute("dir")) target.el.setAttribute("dir", "rtl");
+        if (!target.el.hasAttribute("dir")) {
+          target.el.setAttribute("dir", "rtl");
+          if (log) log.push({ kind: "attr", el: target.el, attr: "dir", before: null, after: "rtl" });
+        }
         applied++;
       } else if (target.kind === "remove-dir") {
+        var oldDir = target.el.getAttribute("dir");
         target.el.removeAttribute("dir");
+        if (log && oldDir != null) {
+          log.push({ kind: "attr", el: target.el, attr: "dir", before: oldDir, after: null });
+        }
         applied++;
       } else if (target.kind === "text-align") {
+        var beforeValue = target.el.style.getPropertyValue("text-align");
+        var beforePriority = target.el.style.getPropertyPriority("text-align");
         target.el.style.setProperty("text-align", "start", "important");
+        if (log && (beforeValue !== "start" || beforePriority !== "important")) {
+          log.push({
+            kind: "style",
+            el: target.el,
+            prop: "text-align",
+            beforeValue: beforeValue,
+            beforePriority: beforePriority,
+            afterValue: "start",
+            afterPriority: "important"
+          });
+        }
         applied++;
       }
       order++;
     });
 
     textEdits.forEach(function (edits, node) {
-      var next = applyStringEdits(node.data, edits);
-      if (next !== node.data) node.data = next;
+      var before = node.data;
+      var next = applyStringEdits(before, edits);
+      if (next !== before) {
+        node.data = next;
+        if (log) log.push({ kind: "text", node: node, before: before, after: next });
+      }
     });
 
     attrEdits.forEach(function (byAttr, el) {
       byAttr.forEach(function (edits, attr) {
-        var current = el.getAttribute(attr);
-        if (current == null) return;
-        var next = applyStringEdits(current, edits);
-        if (next !== current) el.setAttribute(attr, next);
+        var before = el.getAttribute(attr);
+        if (before == null) return;
+        var next = applyStringEdits(before, edits);
+        if (next !== before) {
+          el.setAttribute(attr, next);
+          if (log) log.push({ kind: "attr", el: el, attr: attr, before: before, after: next });
+        }
       });
     });
 
@@ -650,7 +695,7 @@
   // Applies every safe fix within the given roots, re-scanning between passes
   // because one fix can uncover the next (adding dir="rtl" to a page reveals
   // tokens inside it).
-  function fixRoots(roots, includePage, silent) {
+  function fixRoots(roots, includePage, silent, log) {
     var applied = 0;
     var fresh = false;
 
@@ -658,7 +703,7 @@
       collectFindings(roots, includePage, silent);
       fresh = true;
       if (!state.findings.length) break;
-      var count = applyFixPass();
+      var count = applyFixPass(log);
       if (!count) break;
       applied += count;
       fresh = false;
@@ -668,8 +713,74 @@
     return { applied: applied, findings: publicFindings() };
   }
 
-  function fixPage() {
-    return fixRoots([document.body || document.documentElement], true, false);
+  // Applies manual fixes and records each mutation so setFixView() can flip
+  // the page between the original and fixed states. Auto-fix passes
+  // { record: false } so it never creates or touches the compare history.
+  function fixPage(options) {
+    var record = !options || options.record !== false;
+    var log = record ? [] : null;
+
+    var result = fixRoots([document.body || document.documentElement], true, false, log);
+
+    if (record && log && log.length) {
+      if (history.view === "after" && history.entries.length) {
+        // A later manual pass on the same page: keep earlier changes so
+        // Before still returns to the original page.
+        history.entries = history.entries.concat(log);
+        history.applied += result.applied;
+      } else {
+        history.entries = log;
+        history.applied = result.applied;
+      }
+      history.view = "after";
+      history.remaining = result.findings.length;
+    }
+    return result;
+  }
+
+  function getFixState() {
+    if (!history.view || !history.entries.length) return null;
+    return {
+      view: history.view,
+      applied: history.applied,
+      remaining: history.view === "after" ? state.findings.length : history.remaining
+    };
+  }
+
+  function applyHistoryEntry(entry, side) {
+    if (entry.kind === "text") {
+      if (entry.node) entry.node.data = side === "before" ? entry.before : entry.after;
+    } else if (entry.kind === "attr") {
+      if (!entry.el) return;
+      var value = side === "before" ? entry.before : entry.after;
+      if (value == null) entry.el.removeAttribute(entry.attr);
+      else entry.el.setAttribute(entry.attr, value);
+    } else if (entry.kind === "style") {
+      if (!entry.el) return;
+      var propValue = side === "before" ? entry.beforeValue : entry.afterValue;
+      var priority = side === "before" ? entry.beforePriority : entry.afterPriority;
+      if (propValue) entry.el.style.setProperty(entry.prop, propValue, priority);
+      else entry.el.style.removeProperty(entry.prop);
+    }
+  }
+
+  function setFixView(view) {
+    var target = view === "before" ? "before" : "after";
+    if (history.view && history.entries.length && target !== history.view) {
+      var i;
+      if (target === "before") {
+        for (i = history.entries.length - 1; i >= 0; i--) {
+          applyHistoryEntry(history.entries[i], "before");
+        }
+      } else {
+        for (i = 0; i < history.entries.length; i++) {
+          applyHistoryEntry(history.entries[i], "after");
+        }
+      }
+      history.view = target;
+    }
+    collectFindings([document.body || document.documentElement], true, false);
+    return { view: history.view, findings: publicFindings() };
   }
 
   // Scoped fix used by the auto-fix content script: only the added/changed
@@ -710,6 +821,9 @@
     scanPage: scanPage,
     fixPage: fixPage,
     fixNodes: fixNodes,
+    getFixState: getFixState,
+    setFixView: setFixView,
+    clearFixHistory: clearFixHistory,
     focusFinding: focusFinding,
     clearHighlights: clearHighlights,
     state: state

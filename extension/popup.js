@@ -22,6 +22,9 @@ const ui = {
   counts: document.getElementById("counts"),
   errors: document.getElementById("errorCount"),
   warnings: document.getElementById("warningCount"),
+  compare: document.getElementById("compare"),
+  viewBefore: document.getElementById("viewBefore"),
+  viewAfter: document.getElementById("viewAfter"),
   siteBar: document.getElementById("siteBar"),
   auto: document.getElementById("auto"),
   autoLabel: document.getElementById("autoLabel"),
@@ -34,13 +37,14 @@ let locale = loadLocale();
 let activeTab = null;
 let lastFindings = null;
 let lastReport = null;
-let lastFix = null; // { applied, remaining }
+let lastFix = null; // { applied, remaining, view: "after" | "before" }
 let pageInfo = { title: "", url: "" };
 let phase = "idle"; // idle | loading | done | error
 let errorInfo = null; // { key } or { detail }
 let siteBase = null; // "https://example.com" for http(s) pages
 let autoEnabled = false;
 let autoBusy = false;
+let viewBusy = false;
 
 function t(key, params) {
   return i18n.t(locale, key, params);
@@ -221,11 +225,14 @@ function render(findings) {
 }
 
 function buildFixHint(info) {
+  if (info.view === "before") {
+    return t("fixViewBefore");
+  }
   let hint = t("fixDone", { n: info.applied, fixed: count("issue", info.applied) });
   if (info.remaining > 0) {
     hint += " " + t("fixRemaining", { n: info.remaining, remaining: count("finding", info.remaining) });
   }
-  hint += " " + t("fixReload");
+  hint += " " + t("fixCompare");
   return hint;
 }
 
@@ -328,6 +335,10 @@ function renderPhase() {
   ui.copy.textContent = t("copy");
   ui.fix.textContent = t("fixButton");
   ui.autoLabel.textContent = t("autoLabel");
+  ui.viewBefore.textContent = t("before");
+  ui.viewAfter.textContent = t("after");
+  ui.compare.setAttribute("aria-label", t("compareLabel"));
+  ui.compare.hidden = true;
   ui.title.textContent = pageInfo.title || t(phase === "idle" || phase === "loading" ? "checkingTab" : "thisTab");
 
   const showSiteBar = phase === "done" && !!siteBase;
@@ -370,7 +381,22 @@ function renderPhase() {
   const findings = lastFindings || [];
   render(findings);
   ui.copy.disabled = false;
-  ui.fix.disabled = !findings.some((f) => f.fixable);
+
+  const showCompare = !!lastFix;
+  ui.compare.hidden = !showCompare;
+  if (showCompare) {
+    const view = lastFix.view === "before" ? "before" : "after";
+    ui.viewBefore.setAttribute("aria-pressed", String(view === "before"));
+    ui.viewAfter.setAttribute("aria-pressed", String(view === "after"));
+    ui.viewBefore.disabled = viewBusy;
+    ui.viewAfter.disabled = viewBusy;
+  }
+
+  // In the Before view the fixes are already applied in the After state;
+  // the toggle re-applies them, so Fix page is not offered there.
+  const inBefore = !!lastFix && lastFix.view === "before";
+  ui.fix.disabled = inBefore || !findings.some((f) => f.fixable);
+
   if (lastFix) {
     setHint(buildFixHint(lastFix), "info");
   } else {
@@ -401,9 +427,18 @@ async function scan(tabId) {
   await injectCore(tabId);
   const [result] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: () => globalThis.BidiLens.dom.scanPage()
+    func: () => {
+      const dom = globalThis.BidiLens.dom;
+      const findings = dom.scanPage();
+      return { findings, fix: dom.getFixState ? dom.getFixState() : null };
+    }
   });
-  return Array.isArray(result && result.result) ? result.result : [];
+  const value = result && result.result;
+  if (Array.isArray(value)) return { findings: value, fix: null };
+  return {
+    findings: value && Array.isArray(value.findings) ? value.findings : [],
+    fix: value && value.fix && value.fix.view ? value.fix : null
+  };
 }
 
 async function runScan() {
@@ -424,8 +459,11 @@ async function runScan() {
     siteBase = siteBaseFromUrl(pageInfo.url);
     autoEnabled = await reconcileAuto(siteBase);
 
-    const findings = await scan(activeTab.id);
-    lastFindings = findings;
+    const scanned = await scan(activeTab.id);
+    lastFindings = scanned.findings;
+    lastFix = scanned.fix && !autoEnabled
+      ? { applied: scanned.fix.applied || 0, remaining: scanned.fix.remaining || 0, view: scanned.fix.view }
+      : null;
     phase = "done";
     buildReport();
     renderPhase();
@@ -456,20 +494,55 @@ async function runFix() {
 
     lastFindings = Array.isArray(value.findings) ? value.findings : [];
     if (value.applied === 0) {
-      lastFix = null;
-      buildReport();
-      renderPhase();
-      setHint(t("fixNone"), "info");
+      if (lastFix) {
+        lastFix.remaining = lastFindings.length;
+        buildReport();
+        renderPhase();
+      } else {
+        buildReport();
+        renderPhase();
+        setHint(t("fixNone"), "info");
+      }
       return;
     }
 
-    lastFix = { applied: value.applied, remaining: lastFindings.length };
+    lastFix = { applied: value.applied, remaining: lastFindings.length, view: "after" };
     buildReport();
     renderPhase();
   } catch (err) {
-    lastFix = null;
     renderPhase();
     setHint(t("fixFailed"), "error");
+  }
+}
+
+async function onViewChange(view) {
+  if (!activeTab || !lastFix || viewBusy || phase !== "done") return;
+  const current = lastFix.view === "before" ? "before" : "after";
+  if (view === current) return;
+
+  viewBusy = true;
+  renderPhase();
+
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: activeTab.id },
+      func: (targetView) => globalThis.BidiLens.dom.setFixView(targetView),
+      args: [view]
+    });
+    const value = result && result.result;
+    if (!value || (value.view !== "before" && value.view !== "after")) {
+      throw new Error("view switch failed");
+    }
+    lastFindings = Array.isArray(value.findings) ? value.findings : [];
+    lastFix.view = value.view;
+    if (value.view === "after") lastFix.remaining = lastFindings.length;
+    viewBusy = false;
+    buildReport();
+    renderPhase();
+  } catch (err) {
+    viewBusy = false;
+    renderPhase();
+    setHint(t("fixViewFailed"), "error");
   }
 }
 
@@ -583,6 +656,8 @@ async function copyReport() {
 
 ui.scan.addEventListener("click", runScan);
 ui.fix.addEventListener("click", runFix);
+ui.viewBefore.addEventListener("click", () => onViewChange("before"));
+ui.viewAfter.addEventListener("click", () => onViewChange("after"));
 ui.auto.addEventListener("change", onAutoToggle);
 ui.copy.addEventListener("click", copyReport);
 ui.lang.addEventListener("click", () => {

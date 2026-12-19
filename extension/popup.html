@@ -23,8 +23,14 @@
   </header>
 
   <div class="counts" id="counts" hidden>
-    <span class="count count-error" id="errorCount"></span>
-    <span class="count count-warning" id="warningCount"></span>
+    <div class="counts-list">
+      <span class="count count-error" id="errorCount"></span>
+      <span class="count count-warning" id="warningCount"></span>
+    </div>
+    <div class="seg" id="compare" role="group" aria-label="Compare before and after fixes" hidden>
+      <button id="viewBefore" class="seg-btn" type="button" aria-pressed="false">Before</button>
+      <button id="viewAfter" class="seg-btn" type="button" aria-pressed="true">After</button>
+    </div>
   </div>
 
   <div class="site-bar" id="siteBar" hidden>

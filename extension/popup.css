@@ -263,7 +263,8 @@ html[lang="ar"] .btn { font-family: var(--arabic); font-size: 13px; }
 .counts {
   display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: space-between;
+  gap: 10px;
   padding: 9px 14px;
   border-bottom: 1px solid var(--line);
   font-family: var(--mono);
@@ -273,6 +274,60 @@ html[lang="ar"] .btn { font-family: var(--arabic); font-size: 13px; }
   line-height: 1.4;
   color: var(--muted);
 }
+
+.counts-list {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Before / After compare switch, shown once Fix page has a recorded diff. */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+
+.seg[hidden] { display: none; }
+
+.seg-btn {
+  height: 22px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background .18s var(--ease),
+    color .18s var(--ease),
+    opacity .18s var(--ease);
+}
+
+html[lang="ar"] .seg-btn { font-family: var(--arabic); font-size: 11.5px; }
+
+.seg-btn:hover:not(:disabled) { color: var(--ink); }
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-hi);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.seg-btn:disabled { opacity: .5; cursor: default; }
 
 .count { display: inline-flex; align-items: center; gap: 6px; }
 

@@ -328,6 +328,17 @@ async function phaseDomFixer(port, server, browser) {
   const origin = `http://127.0.0.1:${server.address().port}`;
   const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/fix-dom.html`);
   try {
+    const snapshot = `JSON.stringify({
+      tokens: document.getElementById("tokens").textContent,
+      ph: document.getElementById("ph").placeholder,
+      alt: document.getElementById("alt").alt,
+      ttl: document.getElementById("ttl").title,
+      unclosed: document.getElementById("unclosed").textContent,
+      stray: document.getElementById("stray").textContent,
+      override: document.getElementById("override").textContent
+    })`;
+    const original = JSON.parse(await cdp.eval(snapshot));
+
     const before = await pageFindings(cdp);
     const count = (list, rule) => list.filter((f) => f.rule === rule).length;
     assert.equal(before.length, 8);
@@ -342,15 +353,7 @@ async function phaseDomFixer(port, server, browser) {
     assert.deepEqual(fixed.findings.map((f) => f.rule + ":" + (f.control || "")), ["bidi-override:RLO"]);
     assert.equal(fixed.findings[0].fixable, false);
 
-    const dom = JSON.parse(await cdp.eval(`JSON.stringify({
-      tokens: document.getElementById("tokens").textContent,
-      ph: document.getElementById("ph").placeholder,
-      alt: document.getElementById("alt").alt,
-      ttl: document.getElementById("ttl").title,
-      unclosed: document.getElementById("unclosed").textContent,
-      stray: document.getElementById("stray").textContent,
-      override: document.getElementById("override").textContent
-    })`));
+    const dom = JSON.parse(await cdp.eval(snapshot));
     assert.ok(dom.tokens.includes("\u20661–9\u2069"), "range isolated in text");
     assert.ok(dom.tokens.includes("\u2066user@example.com\u2069"), "email isolated in text");
     assert.ok(dom.ph.includes("\u2066user@example.com\u2069"), "placeholder isolated");
@@ -361,12 +364,31 @@ async function phaseDomFixer(port, server, browser) {
     assert.equal(dom.stray.includes("\u2069"), false, "stray PDI removed");
     assert.ok(dom.override.includes("\u202E") && dom.override.includes("\u202C"), "override untouched");
 
-    // Second pass is a no-op; the override stays for a human.
+    // Before / After: switching back restores the exact original strings,
+    // switching forward re-applies the same fixes, and the override stays.
+    const stateAfter = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.getFixState())"));
+    assert.equal(stateAfter.view, "after");
+    assert.equal(stateAfter.applied, 7);
+
+    const beforeView = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.setFixView('before'))"));
+    assert.equal(beforeView.view, "before");
+    assert.equal(beforeView.findings.length, 8);
+    assert.equal(beforeView.findings.filter((f) => f.fixable).length, 7);
+    assert.deepEqual(JSON.parse(await cdp.eval(snapshot)), original, "Before view restores the original DOM");
+
+    const afterView = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.setFixView('after'))"));
+    assert.equal(afterView.view, "after");
+    assert.deepEqual(afterView.findings.map((f) => f.rule + ":" + (f.control || "")), ["bidi-override:RLO"]);
+    assert.deepEqual(JSON.parse(await cdp.eval(snapshot)), dom, "After view re-applies the same DOM");
+
+    // Second pass is a no-op; the override stays for a human, and the
+    // compare history survives so Before still works.
     const again = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
     assert.equal(again.applied, 0);
     assert.deepEqual(again.findings.map((f) => f.rule), ["bidi-override"]);
+    assert.equal(JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.getFixState())")).view, "after");
 
-    console.log("  ok  DOM fixer on fix-dom.html: 7 fixed in the live DOM, override kept");
+    console.log("  ok  DOM fixer on fix-dom.html: 7 fixed in the live DOM, override kept, Before/After round-trips");
   } finally {
     cdp.close();
     await closeTarget(browser, target.id);
@@ -540,6 +562,13 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
 
       // Fix page: safe fixes land in the live DOM, the popup re-scans, and
       // only manual findings (none here) would remain.
+      const pageSnapshot = `JSON.stringify({
+        blockDir: document.getElementById("block-bad").getAttribute("dir"),
+        align: document.getElementById("align-bad").style.textAlign,
+        token: document.getElementById("token").textContent,
+        auto: document.getElementById("auto-bad").textContent,
+        marks: document.querySelectorAll("[data-bidi-lens]").length
+      })`;
       assert.equal(await popup.cdp.eval(`document.getElementById("fix").disabled`), false);
       await popup.cdp.eval(`document.getElementById("fix").click()`);
       const fixedState = await poll(async () => {
@@ -548,7 +577,12 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
           findings: document.querySelectorAll("#findings .finding").length,
           empty: document.getElementById("empty").textContent,
           emptyHidden: document.getElementById("empty").hidden,
-          fixDisabled: document.getElementById("fix").disabled
+          fixDisabled: document.getElementById("fix").disabled,
+          compareHidden: document.getElementById("compare").hidden,
+          beforeLabel: document.getElementById("viewBefore").textContent,
+          afterLabel: document.getElementById("viewAfter").textContent,
+          beforePressed: document.getElementById("viewBefore").getAttribute("aria-pressed"),
+          afterPressed: document.getElementById("viewAfter").getAttribute("aria-pressed")
         }))()`);
         return /Fixed 4 issues/.test(s.hint) ? s : null;
       }, 8000);
@@ -557,48 +591,169 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       assert.equal(fixedState.emptyHidden, false);
       assert.equal(fixedState.empty, "No bidi issues found on this page.");
       assert.equal(fixedState.fixDisabled, true);
-      assert.match(fixedState.hint, /Reload to restore the original page\./);
+      assert.match(fixedState.hint, /Use Before \/ After to compare/);
+      assert.equal(fixedState.compareHidden, false, "Before / After toggle is shown after fixing");
+      assert.equal(fixedState.beforeLabel, "Before");
+      assert.equal(fixedState.afterLabel, "After");
+      assert.equal(fixedState.beforePressed, "false");
+      assert.equal(fixedState.afterPressed, "true");
 
-      const pageAfter = JSON.parse(await page.cdp.eval(`JSON.stringify({
-        blockDir: document.getElementById("block-bad").getAttribute("dir"),
-        align: document.getElementById("align-bad").style.textAlign,
-        token: document.getElementById("token").textContent,
-        auto: document.getElementById("auto-bad").textContent,
-        marks: document.querySelectorAll("[data-bidi-lens]").length
-      })`));
+      const pageAfter = JSON.parse(await page.cdp.eval(pageSnapshot));
       assert.equal(pageAfter.blockDir, "rtl");
       assert.equal(pageAfter.align, "start");
       assert.ok(pageAfter.token.includes("\u2066bad@example.com\u2069"));
       assert.ok(pageAfter.auto.includes("\u2066user@example.com\u2069"));
       assert.equal(pageAfter.marks, 0);
 
-      // The fix summary follows the language toggle.
+      // Before: the popup lists the original findings and the live DOM is
+      // restored (dir attribute, inline text-align, text nodes), with the
+      // original element findings highlighted again.
+      await popup.cdp.eval(`document.getElementById("viewBefore").click()`);
+      const beforeState = await poll(async () => {
+        const s = await popup.cdp.eval(`(() => ({
+          hint: document.getElementById("hint").textContent,
+          findings: document.querySelectorAll("#findings .finding").length,
+          emptyHidden: document.getElementById("empty").hidden,
+          fixDisabled: document.getElementById("fix").disabled,
+          compareHidden: document.getElementById("compare").hidden,
+          beforePressed: document.getElementById("viewBefore").getAttribute("aria-pressed"),
+          afterPressed: document.getElementById("viewAfter").getAttribute("aria-pressed")
+        }))()`);
+        return /Showing the page before fixes/.test(s.hint) && s.findings === 4 ? s : null;
+      }, 8000);
+      assert.ok(beforeState, "Before view did not render");
+      assert.equal(beforeState.beforePressed, "true");
+      assert.equal(beforeState.afterPressed, "false");
+      assert.equal(beforeState.fixDisabled, true, "Fix page is not offered while viewing Before");
+      assert.equal(beforeState.compareHidden, false);
+      assert.equal(beforeState.emptyHidden, true);
+
+      const pageBefore = JSON.parse(await page.cdp.eval(pageSnapshot));
+      assert.equal(pageBefore.blockDir, null, "Before view removes the added dir");
+      assert.equal(pageBefore.align, "", "Before view removes the inline text-align");
+      assert.equal(pageBefore.token.includes("\u2066"), false, "Before view restores the token text");
+      assert.equal(pageBefore.auto.includes("\u2066"), false, "Before view restores the auto-dir text");
+      assert.equal(pageBefore.marks, 2, "Before view highlights the original element findings");
+
+      // After: switching forward re-applies the same fixes and clean state.
+      await popup.cdp.eval(`document.getElementById("viewAfter").click()`);
+      const afterState = await poll(async () => {
+        const s = await popup.cdp.eval(`(() => ({
+          hint: document.getElementById("hint").textContent,
+          findings: document.querySelectorAll("#findings .finding").length,
+          empty: document.getElementById("empty").textContent,
+          emptyHidden: document.getElementById("empty").hidden,
+          fixDisabled: document.getElementById("fix").disabled,
+          beforePressed: document.getElementById("viewBefore").getAttribute("aria-pressed"),
+          afterPressed: document.getElementById("viewAfter").getAttribute("aria-pressed")
+        }))()`);
+        return /Fixed 4 issues/.test(s.hint) && s.findings === 0 ? s : null;
+      }, 8000);
+      assert.ok(afterState, "After view did not render");
+      assert.equal(afterState.afterPressed, "true");
+      assert.equal(afterState.beforePressed, "false");
+      assert.equal(afterState.empty, "No bidi issues found on this page.");
+      assert.equal(afterState.emptyHidden, false);
+      assert.equal(afterState.fixDisabled, true);
+      assert.deepEqual(JSON.parse(await page.cdp.eval(pageSnapshot)), pageAfter, "After view re-applies the same DOM");
+
+      // The fix summary and the compare switch follow the language toggle.
       await popup.cdp.eval(`document.getElementById("lang").click()`);
       await sleep(100);
-      const arFixHint = await popup.cdp.eval(`document.getElementById("hint").textContent`);
-      assert.match(arFixHint, /الإصلاحات المطبقة: 4/);
-      assert.match(arFixHint, /أعد تحميل الصفحة/);
+      const arFix = await popup.cdp.eval(`({
+        hint: document.getElementById("hint").textContent,
+        before: document.getElementById("viewBefore").textContent,
+        after: document.getElementById("viewAfter").textContent,
+        label: document.getElementById("compare").getAttribute("aria-label")
+      })`);
+      assert.match(arFix.hint, /الإصلاحات المطبقة: 4/);
+      assert.match(arFix.hint, /قبل \/ بعد/);
+      assert.equal(arFix.before, "قبل");
+      assert.equal(arFix.after, "بعد");
+      assert.match(arFix.label, /[\u0600-\u06FF]/);
       await popup.cdp.eval(`document.getElementById("lang").click()`);
       await sleep(100);
 
-      // Reloading restores the original page; scanning finds the 4 issues again.
+      // Reopening the popup re-injects the core scripts; the compare history
+      // must survive, show the After view and still switch to Before.
+      popup.cdp.close();
+      await closeTarget(browser, popup.target.id);
+      const popup2 = await openPopup(sw, browser, port, extensionId);
+      try {
+        const state2 = await waitForPopupScan(popup2);
+        assert.equal(state2.findings, 0);
+        assert.match(state2.hint, /Fixed 4 issues/);
+        const persisted = await popup2.cdp.eval(`({
+          compareHidden: document.getElementById("compare").hidden,
+          afterPressed: document.getElementById("viewAfter").getAttribute("aria-pressed"),
+          beforePressed: document.getElementById("viewBefore").getAttribute("aria-pressed")
+        })`);
+        assert.equal(persisted.compareHidden, false, "compare toggle persists across popup reopen");
+        assert.equal(persisted.afterPressed, "true");
+        assert.equal(persisted.beforePressed, "false");
+
+        await popup2.cdp.eval(`document.getElementById("viewBefore").click()`);
+        const beforeAgain = await poll(async () => {
+          const s = await popup2.cdp.eval(`(() => ({
+            hint: document.getElementById("hint").textContent,
+            findings: document.querySelectorAll("#findings .finding").length
+          }))()`);
+          return /Showing the page before fixes/.test(s.hint) && s.findings === 4 ? s : null;
+        }, 8000);
+        assert.ok(beforeAgain, "Before view should work after popup reopen");
+        assert.equal(
+          await page.cdp.eval(`document.getElementById("block-bad").hasAttribute("dir")`),
+          false,
+          "Before after reopen restores the page"
+        );
+
+        await popup2.cdp.eval(`document.getElementById("viewAfter").click()`);
+        const afterAgain = await poll(async () => {
+          const s = await popup2.cdp.eval(`(() => ({
+            hint: document.getElementById("hint").textContent,
+            findings: document.querySelectorAll("#findings .finding").length
+          }))()`);
+          return /Fixed 4 issues/.test(s.hint) && s.findings === 0 ? s : null;
+        }, 8000);
+        assert.ok(afterAgain, "After view should work after popup reopen");
+        assert.deepEqual(JSON.parse(await page.cdp.eval(pageSnapshot)), pageAfter);
+      } finally {
+        popup2.cdp.close();
+        await closeTarget(browser, popup2.target.id);
+      }
+
+      // Reloading restores the original page and clears the compare history;
+      // scanning finds the 4 issues again and the toggle is hidden.
       await page.cdp.eval(`location.reload()`);
       const reloaded = await poll(
         () => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("block-bad") && !document.getElementById("block-bad").hasAttribute("dir")`),
         8000
       );
       assert.ok(reloaded, "page did not reload");
-      await popup.cdp.eval(`document.getElementById("scan").click()`);
-      const rescanned = await poll(async () => {
-        const s = await popup.cdp.eval(`(() => ({
-          findings: document.querySelectorAll("#findings .finding").length,
-          disabled: document.getElementById("scan").disabled
-        }))()`);
-        return !s.disabled && s.findings === 4 ? s : null;
-      }, 8000);
-      assert.ok(rescanned, "rescan after reload should find the 4 issues again");
+      const popup3 = await openPopup(sw, browser, port, extensionId);
+      try {
+        const state3 = await waitForPopupScan(popup3);
+        assert.equal(state3.findings, 4, "reload clears the fix history and restores the 4 findings");
+        assert.equal(
+          await popup3.cdp.eval(`document.getElementById("compare").hidden`),
+          true,
+          "compare toggle is hidden after reload"
+        );
+        await popup3.cdp.eval(`document.getElementById("scan").click()`);
+        const rescanned = await poll(async () => {
+          const s = await popup3.cdp.eval(`(() => ({
+            findings: document.querySelectorAll("#findings .finding").length,
+            disabled: document.getElementById("scan").disabled
+          }))()`);
+          return !s.disabled && s.findings === 4 ? s : null;
+        }, 8000);
+        assert.ok(rescanned, "rescan after reload should find the 4 issues again");
+      } finally {
+        popup3.cdp.close();
+        await closeTarget(browser, popup3.target.id);
+      }
 
-      console.log(`  ok  popup on e2e-dom.html: 4 findings, highlights, copy feedback (${copyState.label}), EN/AR toggle, Fix page (reload restores)`);
+      console.log(`  ok  popup on e2e-dom.html: 4 findings, highlights, copy feedback (${copyState.label}), EN/AR toggle, Fix page + Before/After (survives popup reopen, reload restores)`);
     } finally {
       popup.cdp.close();
       page.cdp.close();

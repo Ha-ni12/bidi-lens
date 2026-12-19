@@ -50,9 +50,12 @@
     if (state.observer) return;
 
     // Initial pass over the whole page. Highlights are cleared right away:
-    // auto mode should leave the page looking normal, not annotated.
+    // auto mode should leave the page looking normal, not annotated. The
+    // pass is not recorded: auto-fix keeps running, so a manual Before view
+    // would be re-fixed by the observer.
     try {
-      NS.dom.fixPage();
+      if (NS.dom.clearFixHistory) NS.dom.clearFixHistory();
+      NS.dom.fixPage({ record: false });
     } catch (err) {
       // Never let a page-specific failure break the host page.
     }
