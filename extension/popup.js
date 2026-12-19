@@ -10,6 +10,9 @@ const CORE_FILES = [
   "core/dom.js"
 ];
 
+const AUTO_FILES = [...CORE_FILES, "autofix.js"];
+const AUTO_STORAGE_PREFIX = "bidi-lens:site:";
+
 const ui = {
   scan: document.getElementById("scan"),
   fix: document.getElementById("fix"),
@@ -19,6 +22,9 @@ const ui = {
   counts: document.getElementById("counts"),
   errors: document.getElementById("errorCount"),
   warnings: document.getElementById("warningCount"),
+  siteBar: document.getElementById("siteBar"),
+  auto: document.getElementById("auto"),
+  autoLabel: document.getElementById("autoLabel"),
   empty: document.getElementById("empty"),
   list: document.getElementById("findings"),
   hint: document.getElementById("hint")
@@ -32,6 +38,9 @@ let lastFix = null; // { applied, remaining }
 let pageInfo = { title: "", url: "" };
 let phase = "idle"; // idle | loading | done | error
 let errorInfo = null; // { key } or { detail }
+let siteBase = null; // "https://example.com" for http(s) pages
+let autoEnabled = false;
+let autoBusy = false;
 
 function t(key, params) {
   return i18n.t(locale, key, params);
@@ -188,13 +197,113 @@ function buildFixHint(info) {
   return hint;
 }
 
+function siteBaseFromUrl(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    // Match patterns ignore ports, so the config key is protocol + hostname.
+    return u.protocol + "//" + u.hostname;
+  } catch {
+    return null;
+  }
+}
+
+function autoScriptId(base) {
+  return "bidi-lens-auto-" + base.replace(/[^a-zA-Z0-9]/g, "_");
+}
+
+function autoStorageKey(base) {
+  return AUTO_STORAGE_PREFIX + base;
+}
+
+async function readAutoEnabled(base) {
+  if (!base) return false;
+  try {
+    const key = autoStorageKey(base);
+    const data = await chrome.storage.sync.get(key);
+    return !!(data && data[key] && data[key].auto);
+  } catch {
+    return false;
+  }
+}
+
+async function unregisterAuto(base) {
+  if (!base) return;
+  try {
+    await chrome.scripting.unregisterContentScripts({ ids: [autoScriptId(base)] });
+  } catch {
+    // not registered
+  }
+}
+
+async function registerAuto(base) {
+  const id = autoScriptId(base);
+  // Replace any stale registration so files and matches are always current.
+  await unregisterAuto(base);
+  await chrome.scripting.registerContentScripts([{
+    id,
+    matches: [base + "/*"],
+    js: AUTO_FILES,
+    runAt: "document_idle",
+    persistAcrossSessions: true
+  }]);
+}
+
+// Storage can say "auto" while the host permission was revoked from Chrome's
+// settings, or the script registration was lost. Reconcile so the checkbox
+// never lies, and repair a missing registration when access is still granted.
+async function reconcileAuto(base) {
+  if (!base) return false;
+  const enabled = await readAutoEnabled(base);
+  if (!enabled) return false;
+  let permitted = false;
+  try {
+    permitted = await chrome.permissions.contains({ origins: [base + "/*"] });
+  } catch {
+    permitted = false;
+  }
+  if (!permitted) {
+    try {
+      await chrome.storage.sync.remove(autoStorageKey(base));
+    } catch {
+      // ignore
+    }
+    await unregisterAuto(base);
+    return false;
+  }
+  let registered = false;
+  try {
+    const regs = await chrome.scripting.getRegisteredContentScripts({ ids: [autoScriptId(base)] });
+    registered = !!(regs && regs.length);
+  } catch {
+    registered = false;
+  }
+  if (!registered) {
+    try {
+      await registerAuto(base);
+    } catch {
+      // If repair fails the switch still reflects the stored choice; the
+      // next toggle attempt will surface any real error.
+    }
+  }
+  return true;
+}
+
 function renderPhase() {
   ui.lang.textContent = locale === "ar" ? "EN" : "ع";
   ui.lang.title = t("langSwitch");
   ui.lang.setAttribute("aria-label", t("langSwitch"));
   ui.copy.textContent = t("copy");
   ui.fix.textContent = t("fixButton");
+  ui.autoLabel.textContent = t("autoLabel");
   ui.title.textContent = pageInfo.title || t(phase === "idle" || phase === "loading" ? "checkingTab" : "thisTab");
+
+  const showSiteBar = phase === "done" && !!siteBase;
+  ui.siteBar.hidden = !showSiteBar;
+  if (showSiteBar) {
+    ui.auto.checked = autoEnabled;
+    ui.auto.disabled = autoBusy;
+  }
 
   if (phase === "idle" || phase === "loading") {
     ui.scan.disabled = phase === "loading";
@@ -280,6 +389,8 @@ async function runScan() {
       title: activeTab.title || activeTab.url || "",
       url: activeTab.url || ""
     };
+    siteBase = siteBaseFromUrl(pageInfo.url);
+    autoEnabled = await reconcileAuto(siteBase);
 
     const findings = await scan(activeTab.id);
     lastFindings = findings;
@@ -289,6 +400,8 @@ async function runScan() {
   } catch (err) {
     lastFindings = null;
     lastReport = null;
+    siteBase = null;
+    autoEnabled = false;
     phase = "error";
     errorInfo = describeError(err);
     renderPhase();
@@ -328,6 +441,100 @@ async function runFix() {
   }
 }
 
+async function onAutoToggle() {
+  if (!activeTab || !siteBase || autoBusy || phase !== "done") return;
+
+  const want = ui.auto.checked;
+  const base = siteBase;
+  const pattern = base + "/*";
+  autoBusy = true;
+  ui.auto.disabled = true;
+
+  try {
+    if (want) {
+      let granted = false;
+      try {
+        granted = await chrome.permissions.contains({ origins: [pattern] });
+      } catch {
+        granted = false;
+      }
+      if (!granted) {
+        granted = await chrome.permissions.request({ origins: [pattern] });
+      }
+      if (!granted) {
+        ui.auto.checked = false;
+        autoEnabled = false;
+        setHint(t("autoDenied"), "error");
+        return;
+      }
+
+      await registerAuto(base);
+      try {
+        await chrome.storage.sync.set({
+          [autoStorageKey(base)]: { auto: true, updatedAt: Date.now() }
+        });
+      } catch (err) {
+        await unregisterAuto(base);
+        throw err;
+      }
+
+      autoEnabled = true;
+      // Fix the page that is already open and start the observer right away.
+      await chrome.scripting.executeScript({
+        target: { tabId: activeTab.id },
+        files: AUTO_FILES
+      });
+      lastFix = null;
+      await runScan();
+      setHint(t("autoOnHint"), "info");
+    } else {
+      autoEnabled = false;
+      try {
+        await chrome.storage.sync.remove(autoStorageKey(base));
+      } catch {
+        // ignore
+      }
+      await unregisterAuto(base);
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: activeTab.id },
+          func: () => {
+            if (globalThis.BidiLens && globalThis.BidiLens.autofix) {
+              globalThis.BidiLens.autofix.stop();
+            }
+          }
+        });
+      } catch {
+        // page may be gone
+      }
+      try {
+        await chrome.permissions.remove({ origins: [pattern] });
+      } catch {
+        // permission may be required by the host manifest (tests) or already gone
+      }
+      lastFix = null;
+      await runScan();
+      setHint(t("autoOffHint"), "info");
+    }
+  } catch (err) {
+    ui.auto.checked = autoEnabled;
+    if (want && !autoEnabled) {
+      // Roll back partial enable: no stale registration or site access.
+      await unregisterAuto(base);
+      try {
+        await chrome.permissions.remove({ origins: [pattern] });
+      } catch {
+        // ignore
+      }
+    }
+    const detail = err && err.message ? " (" + err.message + ")" : "";
+    setHint(t("autoFailed") + detail, "error");
+  } finally {
+    autoBusy = false;
+    ui.auto.disabled = false;
+  }
+}
+
 async function copyReport() {
   if (!lastReport) return;
   const text = JSON.stringify(lastReport, null, 2);
@@ -344,6 +551,7 @@ async function copyReport() {
 
 ui.scan.addEventListener("click", runScan);
 ui.fix.addEventListener("click", runFix);
+ui.auto.addEventListener("change", onAutoToggle);
 ui.copy.addEventListener("click", copyReport);
 ui.lang.addEventListener("click", () => {
   locale = locale === "ar" ? "en" : "ar";

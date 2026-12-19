@@ -107,7 +107,8 @@ test("UI and CLI strings exist in both languages", () => {
   const keys = [
     "scan", "scanning", "checkingTab", "thisTab", "emptyInitial", "clean", "scanFailed",
     "copy", "copied", "fixButton", "fixing", "fixDone", "fixRemaining", "fixReload",
-    "fixNone", "fixFailed", "hintInitial", "hintFindings", "clickToScroll", "fixPrefix",
+    "fixNone", "fixFailed", "autoLabel", "autoOnHint", "autoOffHint", "autoDenied",
+    "autoFailed", "hintInitial", "hintFindings", "clickToScroll", "fixPrefix",
     "sev.error", "sev.warning", "langSwitch", "err.offLimits", "err.noTab", "err.clipboard",
     "cli.fixLabel", "cli.atLabel", "cli.headingFixesApplied", "cli.headingFixesAvailable",
     "cli.headingFindings", "cli.clean", "cli.cleanFixed", "cli.cleanAvailable",

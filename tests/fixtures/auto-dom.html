@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Bidi Lens auto-fix e2e</title>
+</head>
+<body>
+  <p id="initial">المدة 1–9 دقائق. راسلنا على user@example.com</p>
+  <div id="dynamic"></div>
+  <script>
+    window.addLater = function () {
+      var p = document.createElement("p");
+      p.id = "added";
+      p.textContent = "زيارة onyxyem.com للحصول على التفاصيل.";
+      document.getElementById("dynamic").appendChild(p);
+    };
+    window.changeLater = function () {
+      var node = document.getElementById("initial").firstChild;
+      node.nodeValue = "المدة 10–20 دقيقة. راسلنا على other@example.com";
+    };
+    window.addAttrLater = function () {
+      var input = document.createElement("input");
+      input.id = "later-input";
+      input.placeholder = "بريدك later@example.com";
+      document.body.appendChild(input);
+    };
+  </script>
+</body>
+</html>

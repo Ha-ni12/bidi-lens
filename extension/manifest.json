@@ -2,9 +2,10 @@
   "manifest_version": 3,
   "name": "Bidi Lens",
   "version": "0.1.0",
-  "description": "Find real bidi bugs in the page you are looking at: flipped ranges, unisolated emails, unbalanced controls.",
+  "description": "Find and fix bidi bugs: flipped ranges, unisolated emails, unbalanced controls. Scan, fix the page, or auto-fix chosen sites.",
   "minimum_chrome_version": "105",
-  "permissions": ["activeTab", "scripting"],
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "action": {
     "default_title": "Scan this page for bidi issues",
     "default_popup": "popup.html"

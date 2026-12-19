@@ -98,6 +98,30 @@ h1 { margin: 0; font-size: 14px; letter-spacing: 0.01em; }
 .count-error { color: var(--error); }
 .count-warning { color: var(--warning); }
 
+.site-bar {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.auto-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.auto-toggle input {
+  margin: 0;
+  accent-color: #4f8f6d;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.auto-toggle input:disabled { cursor: default; }
+
 .empty {
   margin: 0;
   padding: 22px 18px;

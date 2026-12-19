@@ -191,17 +191,29 @@
     }
   }
 
-  function scanAttributes(root, list, cache) {
-    var selector = "[placeholder], [title], [alt]";
-    var nodes;
-    try {
-      nodes = root.querySelectorAll(selector);
-    } catch (err) {
-      return;
+  // Runs fn over root itself (when it is an element matching the selector)
+  // and every matching descendant. Used so scoped scans of added subtrees
+  // treat the subtree root exactly like a full-page scan would.
+  function eachInRoot(root, selector, fn) {
+    if (!root) return;
+    if (root.nodeType === 1) {
+      var selfMatch = false;
+      try {
+        selfMatch = root.matches(selector);
+      } catch (err) {
+        selfMatch = false;
+      }
+      if (selfMatch) fn(root);
     }
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (isSkipped(el) || !isVisible(el, cache)) continue;
+    if (root.querySelectorAll) {
+      var nodes = root.querySelectorAll(selector);
+      for (var i = 0; i < nodes.length; i++) fn(nodes[i]);
+    }
+  }
+
+  function scanAttributes(root, list, cache) {
+    eachInRoot(root, "[placeholder], [title], [alt]", function (el) {
+      if (isSkipped(el) || !isVisible(el, cache)) return;
       for (var a = 0; a < TEXT_ATTRS.length; a++) {
         var name = TEXT_ATTRS[a];
         if (!el.hasAttribute(name)) continue;
@@ -239,7 +251,7 @@
           });
         }
       }
-    }
+    });
   }
 
   // The block's own text, ignoring subtrees that set their own direction.
@@ -261,22 +273,24 @@
   }
 
   function scanBlocks(root, list, cache, skipBlockDirection) {
-    var all = root.querySelectorAll("*");
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i];
-      if (isSkipped(el) || !isVisible(el, cache)) continue;
-      if (isCodeLike(el)) continue;
+    eachInRoot(root, "*", function (el) {
+      // <body>/<html> are the page container, not a content block: flagging
+      // them would turn a single Arabic paragraph on an English page into a
+      // page-level finding.
+      if (el === document.body || el === document.documentElement) return;
+      if (isSkipped(el) || !isVisible(el, cache)) return;
+      if (isCodeLike(el)) return;
 
       var display = styleOf(el, cache).display;
-      if (!BLOCK_DISPLAY[display]) continue;
+      if (!BLOCK_DISPLAY[display]) return;
 
       var text = blockText(el).trim();
-      if (text.length < 4) continue;
+      if (text.length < 4) return;
 
       var dir = dirOf(el, cache);
       var c = chars.counts(text);
       var total = c.rtl + c.ltr;
-      if (!total || c.rtl < 4) continue;
+      if (!total || c.rtl < 4) return;
       var ratio = c.rtl / total;
 
       var blockFindings = skipBlockDirection ? [] : rules.evaluateBlock({
@@ -299,13 +313,11 @@
           "Use `text-align: start`, or remove the override so it follows the direction.",
           { selector: describe(el), fix: { kind: "text-align", el: el } });
       }
-    }
+    });
   }
 
   function scanDirections(root, list) {
-    var all = root.querySelectorAll("[dir]");
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i];
+    eachInRoot(root, "[dir]", function (el) {
       var value = String(el.getAttribute("dir") || "").toLowerCase();
       if (value !== "ltr" && value !== "rtl" && value !== "auto") {
         pushFinding(list, "invalid-dir", el,
@@ -313,7 +325,7 @@
           "Use dir=\"ltr\", dir=\"rtl\", or dir=\"auto\".",
           { selector: describe(el), dirValue: el.getAttribute("dir"), fix: { kind: "remove-dir", el: el } });
       }
-    }
+    });
   }
 
   function scanPageDirection(list, cache) {
@@ -341,13 +353,27 @@
 
     var styleId = "bidi-lens-style";
     var style = doc.getElementById(styleId);
-    if (!style) {
+
+    // The outline stylesheet is only needed for element-level findings; text
+    // findings use the CSS Custom Highlight API. Keep the DOM clean otherwise.
+    var needsOutline = false;
+    for (var n = 0; n < state.findings.length; n++) {
+      var fid = state.findings[n].id;
+      if (!state.ranges.has(fid) && state.elements.has(fid)) {
+        needsOutline = true;
+        break;
+      }
+    }
+
+    if (needsOutline && !style) {
       style = doc.createElement("style");
       style.id = styleId;
       style.textContent =
         "[data-bidi-lens='error']{outline:2px solid #ff5a5a!important;outline-offset:2px!important}" +
         "[data-bidi-lens='warning']{outline:2px solid #f0a33c!important;outline-offset:2px!important}";
       (doc.head || doc.documentElement).appendChild(style);
+    } else if (!needsOutline && style && style.parentNode) {
+      style.parentNode.removeChild(style);
     }
 
     var marked = doc.querySelectorAll("[data-bidi-lens]");
@@ -566,7 +592,10 @@
     });
   }
 
-  function scanPage() {
+  // Scans the given roots (document body for a full page, or added/changed
+  // nodes for incremental auto-fixing). Returns the internal finding list and
+  // fills state. `silent` skips highlight painting.
+  function collectFindings(roots, includePage, silent) {
     state.elements.clear();
     state.ranges.clear();
     state.targets.clear();
@@ -574,50 +603,113 @@
 
     var cache = new Map();
     var list = [];
-    var root = document.body || document.documentElement;
+    var pageError = includePage ? scanPageDirection(list, cache) : false;
 
-    var pageError = scanPageDirection(list, cache);
+    for (var r = 0; r < roots.length; r++) {
+      var root = roots[r];
+      if (!root || !root.isConnected) continue;
 
-    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: function (node) {
-        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-        var parent = node.parentElement;
-        if (!parent || isSkipped(parent)) return NodeFilter.FILTER_REJECT;
-        if (!isVisible(parent, cache)) return NodeFilter.FILTER_REJECT;
-        return NodeFilter.FILTER_ACCEPT;
+      if (root.nodeType === 3) {
+        var parent = root.parentElement;
+        if (root.nodeValue && root.nodeValue.trim() && parent &&
+            !isSkipped(parent) && isVisible(parent, cache)) {
+          scanTextNode(root, list, cache);
+        }
+        continue;
       }
-    });
+      if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) continue;
 
-    var node;
-    while ((node = walker.nextNode())) scanTextNode(node, list, cache);
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: function (node) {
+          if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          var parentEl = node.parentElement;
+          if (!parentEl || isSkipped(parentEl)) return NodeFilter.FILTER_REJECT;
+          if (!isVisible(parentEl, cache)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
 
-    scanAttributes(root, list, cache);
-    scanDirections(root, list);
-    scanBlocks(root, list, cache, pageError);
+      var node;
+      while ((node = walker.nextNode())) scanTextNode(node, list, cache);
+
+      scanAttributes(root, list, cache);
+      scanDirections(root, list);
+      scanBlocks(root, list, cache, pageError);
+    }
 
     state.findings = list;
-    applyHighlights();
+    if (!silent) applyHighlights();
+    return list;
+  }
 
+  function scanPage() {
+    collectFindings([document.body || document.documentElement], true, false);
     return publicFindings();
   }
 
-  // Applies every safe fix, re-scanning between passes because one fix can
-  // uncover the next (adding dir="rtl" to a page reveals tokens inside it).
-  function fixPage() {
+  // Applies every safe fix within the given roots, re-scanning between passes
+  // because one fix can uncover the next (adding dir="rtl" to a page reveals
+  // tokens inside it).
+  function fixRoots(roots, includePage, silent) {
     var applied = 0;
+    var fresh = false;
+
     for (var pass = 0; pass < 5; pass++) {
+      collectFindings(roots, includePage, silent);
+      fresh = true;
       if (!state.findings.length) break;
       var count = applyFixPass();
       if (!count) break;
       applied += count;
-      scanPage();
+      fresh = false;
     }
+
+    if (!fresh) collectFindings(roots, includePage, silent);
     return { applied: applied, findings: publicFindings() };
+  }
+
+  function fixPage() {
+    return fixRoots([document.body || document.documentElement], true, false);
+  }
+
+  // Scoped fix used by the auto-fix content script: only the added/changed
+  // nodes are scanned, not the whole page. Highlight painting is skipped so
+  // the auto-fixer's own DOM writes never feed back into its observer.
+  function fixNodes(nodes) {
+    var unique = [];
+    var seen = new Set();
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (!n || !n.isConnected) continue;
+      if (n.nodeType !== 1 && n.nodeType !== 3) continue;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      unique.push(n);
+    }
+
+    // Drop nodes contained by another root: scanning the parent covers them.
+    var roots = [];
+    for (var a = 0; a < unique.length; a++) {
+      var inner = false;
+      for (var b = 0; b < unique.length; b++) {
+        if (a === b) continue;
+        var other = unique[b];
+        if (other.nodeType === 1 && other.contains(unique[a])) {
+          inner = true;
+          break;
+        }
+      }
+      if (!inner) roots.push(unique[a]);
+    }
+
+    if (!roots.length) return { applied: 0, findings: [] };
+    return fixRoots(roots, false, true);
   }
 
   NS.dom = {
     scanPage: scanPage,
     fixPage: fixPage,
+    fixNodes: fixNodes,
     focusFinding: focusFinding,
     clearHighlights: clearHighlights,
     state: state

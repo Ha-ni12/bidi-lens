@@ -398,13 +398,21 @@ async function waitForPopup(port, extensionId, timeout = 8000) {
 }
 
 async function openPopup(sw, browser, port, extensionId) {
-  const before = await listTargets(port);
-  const existing = before.find((t) => t.url === `chrome-extension://${extensionId}/popup.html`);
-  if (existing) await closeTarget(browser, existing.id);
-
-  const opened = await sw.eval("chrome.action.openPopup().then(() => 'opened', (err) => { throw err; })", {
-    userGesture: true
-  }).catch((err) => `error: ${err.message}`);
+  // openPopup can transiently fail right after a previous popup closed;
+  // retry briefly before failing the phase.
+  let opened = null;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const existing = (await listTargets(port)).find((t) => t.url === `chrome-extension://${extensionId}/popup.html`);
+    if (existing) {
+      await closeTarget(browser, existing.id);
+      await sleep(150);
+    }
+    opened = await sw.eval("chrome.action.openPopup().then(() => 'opened', (err) => { throw err; })", {
+      userGesture: true
+    }).catch((err) => `error: ${err.message}`);
+    if (opened === "opened") break;
+    await sleep(200);
+  }
   assert.equal(opened, "opened", "chrome.action.openPopup failed");
 
   const popup = await waitForPopup(port, extensionId);
@@ -609,6 +617,8 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       assert.equal(state.warnings, "0");
       assert.equal(state.empty, "No bidi issues found on this page.");
       assert.match(state.hint, /No data leaves the browser/);
+      assert.equal(await popup.cdp.eval(`document.getElementById("siteBar").hidden`), false);
+      assert.equal(await popup.cdp.eval(`document.getElementById("auto").checked`), false);
       console.log("  ok  popup on portfolio AR page: clean");
     } finally {
       popup.cdp.close();
@@ -627,6 +637,7 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       assert.equal(state.findings, 0);
       assert.equal(state.empty, "Scan failed.");
       assert.match(state.hint, /off limits to extensions/);
+      assert.equal(await popup.cdp.eval(`document.getElementById("siteBar").hidden`), true);
       console.log("  ok  popup on chrome://version/: friendly restricted-page error");
     } finally {
       popup.cdp.close();
@@ -634,6 +645,152 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       await closeTarget(browser, popup.target.id);
       await closeTarget(browser, page.target.id);
     }
+  }
+}
+
+/* ------------------------------------------------------- Phase C: auto-fix */
+
+async function phaseAutoFix(port, sw, browser, extensionId, origin) {
+  const { page, popup, state } = await runPopupOnUrl(
+    sw, browser, port, extensionId, `${origin}/bidi-lens/tests/fixtures/auto-dom.html`
+  );
+  try {
+    assert.equal(state.findings, 2, "auto-dom.html starts with 2 findings");
+    assert.equal(await popup.cdp.eval(`document.getElementById("siteBar").hidden`), false);
+    assert.equal(await popup.cdp.eval(`document.getElementById("auto").checked`), false);
+
+    // Enable auto-fix for this site (the checkbox click is a user gesture).
+    await popup.cdp.eval(`document.getElementById("auto").click()`, { userGesture: true });
+    const enabled = await poll(async () => {
+      const s = await popup.cdp.eval(`(() => ({
+        checked: document.getElementById("auto").checked,
+        disabled: document.getElementById("auto").disabled,
+        findings: document.querySelectorAll("#findings .finding").length,
+        hint: document.getElementById("hint").textContent
+      }))()`);
+      return s.checked && !s.disabled && s.findings === 0 && /Auto-fix is on/.test(s.hint) ? s : null;
+    }, 10000);
+    assert.ok(enabled, "auto-fix did not enable");
+
+    const registration = JSON.parse(await popup.cdp.eval(`(async () => {
+      const regs = await chrome.scripting.getRegisteredContentScripts();
+      const key = "bidi-lens:site:http://127.0.0.1";
+      const data = await chrome.storage.sync.get(key);
+      return JSON.stringify({
+        ids: regs.map((r) => r.id),
+        auto: regs.filter((r) => r.id.startsWith("bidi-lens-auto-")).map((r) => ({ matches: r.matches, js: r.js })),
+        cfg: data[key] || null
+      });
+    })()`));
+    assert.ok(registration.ids.includes("bidi-lens-auto-http___127_0_0_1"), "content script registered");
+    assert.deepEqual(registration.auto[0].matches, ["http://127.0.0.1/*"]);
+    assert.deepEqual(registration.auto[0].js, [
+      "core/chars.js", "core/tokens.js", "core/controls.js", "core/rules.js", "core/dom.js", "autofix.js"
+    ]);
+    assert.equal(registration.cfg.auto, true);
+
+    const initialText = await page.cdp.eval(`document.getElementById("initial").textContent`);
+    assert.ok(initialText.includes("\u20661–9\u2069"), "range isolated in the live page");
+    assert.ok(initialText.includes("\u2066user@example.com\u2069"), "email isolated in the live page");
+    assert.equal(await page.cdp.eval(`document.querySelectorAll("[data-bidi-lens]").length`), 0);
+    assert.equal(await page.cdp.eval(`!!document.getElementById("bidi-lens-style")`), false);
+
+    // SPA-style added node.
+    await page.cdp.eval(`window.addLater()`);
+    const addedFixed = await poll(
+      () => page.cdp.eval(`(() => {
+        const p = document.getElementById("added");
+        return !!p && p.textContent.includes("\\u2066onyxyem.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(addedFixed, "added node was auto-fixed");
+
+    // In-place characterData change (e.g. framework updating text).
+    await page.cdp.eval(`window.changeLater()`);
+    const changeFixed = await poll(
+      () => page.cdp.eval(`(() => {
+        const t = document.getElementById("initial").textContent;
+        return t.includes("\\u206610–20\\u2069") && t.includes("\\u2066other@example.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(changeFixed, "in-place text change was auto-fixed");
+
+    // Attribute on a newly added element.
+    await page.cdp.eval(`window.addAttrLater()`);
+    const attrFixed = await poll(
+      () => page.cdp.eval(`(() => {
+        const i = document.getElementById("later-input");
+        return !!i && i.placeholder.includes("\\u2066later@example.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(attrFixed, "placeholder of added input was auto-fixed");
+
+    // Reload: auto-fix must run on page load without any popup interaction.
+    await page.cdp.eval(`location.reload()`);
+    const autoOnLoad = await poll(
+      () => page.cdp.eval(`(() => {
+        const p = document.getElementById("initial");
+        if (!p || document.readyState !== "complete") return false;
+        return p.textContent.includes("\\u20661–9\\u2069") && p.textContent.includes("\\u2066user@example.com\\u2069");
+      })()`),
+      8000
+    );
+    assert.ok(autoOnLoad, "auto-fix should run on page load");
+    assert.equal(await page.cdp.eval(`document.querySelectorAll("[data-bidi-lens]").length`), 0);
+
+    // Disable auto-fix from the popup.
+    assert.equal(await popup.cdp.eval(`document.getElementById("auto").checked`), true);
+    await popup.cdp.eval(`document.getElementById("auto").click()`, { userGesture: true });
+    const disabled = await poll(async () => {
+      const s = await popup.cdp.eval(`(() => ({
+        checked: document.getElementById("auto").checked,
+        disabled: document.getElementById("auto").disabled,
+        hint: document.getElementById("hint").textContent
+      }))()`);
+      return !s.checked && !s.disabled && /Auto-fix is off/.test(s.hint) ? s : null;
+    }, 10000);
+    assert.ok(disabled, "auto-fix did not disable");
+
+    const cleanup = JSON.parse(await popup.cdp.eval(`(async () => {
+      const regs = await chrome.scripting.getRegisteredContentScripts();
+      const key = "bidi-lens:site:http://127.0.0.1";
+      const data = await chrome.storage.sync.get(key);
+      return JSON.stringify({ ids: regs.map((r) => r.id), cfg: data[key] || null });
+    })()`));
+    assert.equal(cleanup.ids.includes("bidi-lens-auto-http___127_0_0_1"), false);
+    assert.equal(cleanup.cfg, null);
+
+    // Reload again: no auto-fix, original text is back, scan finds 2 again.
+    await page.cdp.eval(`location.reload()`);
+    const reloaded = await poll(
+      () => page.cdp.eval(`document.readyState === "complete" && !!document.getElementById("initial")`),
+      8000
+    );
+    assert.ok(reloaded, "page did not reload");
+    await sleep(800);
+    assert.equal(
+      await page.cdp.eval(`document.getElementById("initial").textContent`),
+      "المدة 1–9 دقائق. راسلنا على user@example.com"
+    );
+    await popup.cdp.eval(`document.getElementById("scan").click()`);
+    const rescanned = await poll(async () => {
+      const s = await popup.cdp.eval(`(() => ({
+        findings: document.querySelectorAll("#findings .finding").length,
+        disabled: document.getElementById("scan").disabled
+      }))()`);
+      return !s.disabled && s.findings === 2 ? s : null;
+    }, 8000);
+    assert.ok(rescanned, "scan after disabling should show the 2 findings again");
+
+    console.log("  ok  Auto-fix: opt-in, registered script, live fixes, dynamic nodes/text/attrs, on-load, disable reverts");
+  } finally {
+    popup.cdp.close();
+    page.cdp.close();
+    await closeTarget(browser, popup.target.id);
+    await closeTarget(browser, page.target.id);
   }
 }
 
@@ -690,6 +847,7 @@ try {
 
     console.log("Extension popup (temp copy with e2e service worker):");
     await phasePopup(port, swCdp, browser, extensionId, origin);
+    await phaseAutoFix(port, swCdp, browser, extensionId, origin);
   } catch (err) {
     exitCode = 1;
     console.error("e2e failed:", err.message);
