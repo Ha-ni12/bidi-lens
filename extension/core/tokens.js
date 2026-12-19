@@ -14,7 +14,7 @@
   var EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
   var URL_RE = /(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
 
-  // Bare domains are common in Arabic copy ("onyxyem.com"). Restricting the
+  // Bare domains are common in Arabic copy ("example.org"). Restricting the
   // TLD list keeps filenames like styles.css or main.js out of the report.
   var DOMAIN_RE = /\b[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.(?:com|net|org|io|dev|app|ai|co|me|edu|gov|info|xyz|site|store|online|tech|design|studio|cloud|page|blog|shop|tr|sa|ae|eg|ye|sy|jo|iq|ma|dz|tn|ly|qa|kw|bh|om|ps|ir|pk|in|de|uk|us|fr|it|es|nl|se|no|fi|dk|pl|cz|ru|ua|cn|jp|kr|au|ca|br|mx)\b(?:\/[^\s<>"'`]*)?/gi;
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bidi Lens — find and fix bidi bugs in RTL text</title>
-  <meta name="description" content="Bidi Lens is a zero-dependency bidi linter and safe autofixer for Arabic, Hebrew, Persian, Urdu and other RTL text. Browser extension + CLI: find flipped ranges, unisolated emails and URLs, unbalanced controls, and fix them safely.">
+  <meta name="description" content="Bidi Lens is a zero-dependency bidi linter and safe autofixer for Arabic, Persian, Urdu and other RTL text. Browser extension + CLI: find unisolated emails and URLs, phone numbers that lose their shape, unbalanced controls, and fix them safely.">
   <meta name="theme-color" content="#08090a">
   <link rel="canonical" href="https://ha-ni12.github.io/bidi-lens/">
   <link rel="alternate" hreflang="en" href="https://ha-ni12.github.io/bidi-lens/">
@@ -52,10 +52,10 @@
           <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v0.1.0 · MIT · zero runtime dependencies</p>
           <h1>Find and fix bidi bugs <span class="grad">before your users see them.</span></h1>
           <p class="lead">
-            Bidi Lens is a linter and safe autofixer for bidirectional text on Arabic, Hebrew, Persian,
-            Urdu and other RTL pages. It catches the bugs a mirrored layout does not: ranges that flip,
-            emails and URLs that drift, invisible control characters, and blocks that inherit the wrong
-            direction — then fixes them in the live page or in your source files.
+            Bidi Lens is a linter and safe autofixer for bidirectional text on Arabic, Persian,
+            Urdu and other RTL pages. It catches the bugs a mirrored layout does not: emails and URLs
+            that drift, phone numbers that lose their shape, invisible control characters, and blocks
+            that inherit the wrong direction — then fixes them in the live page or in your source files.
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#install">Install the extension</a>
@@ -95,18 +95,17 @@
 
         <div class="grid grid-4">
           <article class="card">
-            <span class="tag tag-amber">flipped-range</span>
-            <h3>Neutral characters flip ranges</h3>
-            <p>An en dash, em dash or ellipsis between two numbers has no direction of its own, so in RTL
-              text <code>1–9</code> can display as <bdi dir="ltr">9–1</bdi> and <code>10–20</code> as
-              <bdi dir="ltr">20–10</bdi>. An ASCII hyphen <code>1-9</code> is safe; a neutral dash is not.</p>
+            <span class="tag tag-amber">flipped-number</span>
+            <h3>Phone numbers lose their shape</h3>
+            <p>A leading <code>+</code> is neutral, and space-separated digit groups reorder as separate
+              runs in RTL text. <code>+90 555 123 4567</code> can show its <code>+</code> at the wrong end
+              unless it is isolated as one LTR token.</p>
           </article>
           <article class="card">
             <span class="tag tag-amber">unisolated-token</span>
             <h3>LTR tokens drift at the edges</h3>
-            <p>Emails, URLs, bare domains and phone numbers inside RTL prose can lose their punctuation or
-              reorder when a line wraps. Browsers resolve each run on its own; without an isolate, the
-              paragraph decides.</p>
+            <p>Emails, URLs and bare domains inside RTL prose can lose their punctuation or reorder when a
+              line wraps. Browsers resolve each run on its own; without an isolate, the paragraph decides.</p>
           </article>
           <article class="card">
             <span class="tag tag-red">bidi-controls · bidi-override</span>
@@ -135,23 +134,12 @@
 
           <div class="demo-row">
             <div class="demo-meta">
-              <code class="tag tag-amber">flipped-range</code>
-              <span>An en dash between digits takes the paragraph direction and flips the range.</span>
-            </div>
-            <div class="demo-panels">
-              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="Before">المدة <span class="mark">1–9</span> دقائق، والسعر 10–20 دولارًا.</div>
-              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="After">المدة <bdi dir="ltr" class="mark">1–9</bdi> دقائق، والسعر <bdi dir="ltr" class="mark">10–20</bdi> دولارًا.</div>
-            </div>
-          </div>
-
-          <div class="demo-row">
-            <div class="demo-meta">
               <code class="tag tag-amber">unisolated-token</code>
               <span>Often invisible on one line; without an isolate, punctuation and line breaks can reorder an email or domain.</span>
             </div>
             <div class="demo-panels">
-              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="Before">راسلنا على <span class="mark">user@example.com</span> أو زر onyxyem.com.</div>
-              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="After">راسلنا على <bdi dir="ltr" class="mark">user@example.com</bdi> أو زر <bdi dir="ltr" class="mark">onyxyem.com</bdi>.</div>
+              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="Before">راسلنا على <span class="mark">user@example.com</span> أو زر example.org.</div>
+              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="After">راسلنا على <bdi dir="ltr" class="mark">user@example.com</bdi> أو زر <bdi dir="ltr" class="mark">example.org</bdi>.</div>
             </div>
           </div>
 
@@ -167,12 +155,20 @@
           </div>
         </div>
 
+        <p class="table-note">
+          <strong>A note on ranges:</strong> with a neutral dash, <code>1–9</code> follows the paragraph
+          direction, so in Arabic it reads right-to-left — start on the right, matching
+          <span lang="ar" dir="rtl">من 1 إلى 9</span>. Many readers expect exactly that. Isolating the range
+          pins it to left-to-right like <code>1-9</code> with an ASCII hyphen. Bidi Lens flags the choice so
+          you can make it deliberately; see the rule table below.
+        </p>
+
         <div class="precision">
           <article class="card precision-yes">
             <span class="tag tag-green">What gets flagged</span>
             <ul class="precision-list">
               <li>LTR tokens — emails, URLs, bare domains, phones — inside RTL prose</li>
-              <li>Digit ranges split by neutral characters: <code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code></li>
+              <li>Digit ranges split by a neutral dash — flagged so you can choose RTL flow or LTR isolation: <code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code></li>
               <li>Leading <code>+</code> and space-separated digit groups</li>
               <li>Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO and stray PDI/PDF</li>
               <li>LRO/RLO overrides, invalid <code>dir</code>, RTL blocks inheriting LTR</li>
@@ -302,7 +298,7 @@
                 <td><code>page-direction</code></td>
                 <td><span class="sev sev-error">error</span></td>
                 <td>CLI + DOM</td>
-                <td><code>&lt;html lang="ar"&gt;</code> (or <code>he</code>, <code>fa</code>, <code>ur</code>…) without <code>dir="rtl"</code> or <code>dir="auto"</code></td>
+                <td><code>&lt;html lang="ar"&gt;</code> (or <code>fa</code>, <code>ur</code>…) without <code>dir="rtl"</code> or <code>dir="auto"</code></td>
                 <td>Adds <code>dir="rtl"</code> when <code>dir</code> is missing; an explicit <code>dir="ltr"</code> is left for review</td>
               </tr>
               <tr>
@@ -323,8 +319,8 @@
                 <td><code>flipped-range</code></td>
                 <td><span class="sev sev-warning">warning</span></td>
                 <td>CLI + DOM</td>
-                <td><code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code>: digits split by a neutral</td>
-                <td>Wrap in an isolate</td>
+                <td><code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code>: digits split by a neutral dash, so the range follows paragraph direction</td>
+                <td>Wraps in an isolate to pin it left-to-right (use when LTR is the intended convention)</td>
               </tr>
               <tr>
                 <td><code>flipped-number</code></td>
@@ -374,7 +370,8 @@
         <p class="table-note">
           <code>rtl-text-align</code> needs computed style, so it exists only in the extension.
           <code>physical-css</code> reads stylesheets, so it exists only in the CLI. Everything else is
-          shared between both front ends.
+          shared between both front ends. <code>flipped-range</code> is a direction convention rather than
+          an unconditional bug: leave the range alone for RTL flow, or isolate it for LTR.
         </p>
       </div>
     </section>
@@ -618,7 +615,7 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
       </div>
       <div class="footer-col">
         <h3>Built by</h3>
-        <a href="https://onyxyem.com">Hani Al-Shalal · onyxyem.com</a>
+        <p class="footer-name">Hani Al-Shalal</p>
         <a href="mailto:hani12122001@gmail.com">hani12122001@gmail.com</a>
         <a href="https://github.com/Ha-ni12">GitHub · Ha-ni12</a>
         <a href="https://www.linkedin.com/in/hani-al-salhal">LinkedIn</a>

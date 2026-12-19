@@ -11,7 +11,7 @@
   // Strong right-to-left scripts. Ordered ranges, kept deliberately broad so a
   // page in an uncommon RTL script still gets a direction check.
   var RTL_RANGES = [
-    [0x0590, 0x05ff], // Hebrew
+    [0x0590, 0x05ff], // RTL script block
     [0x0600, 0x06ff], // Arabic
     [0x0700, 0x074f], // Syriac
     [0x0750, 0x077f], // Arabic Supplement
@@ -20,7 +20,7 @@
     [0x0800, 0x083f], // Samaritan
     [0x0840, 0x085f], // Mandaic
     [0x0860, 0x08ff], // Syriac Supplement + Arabic Extended
-    [0xfb1d, 0xfdff], // Hebrew + Arabic presentation forms A
+    [0xfb1d, 0xfdff], // RTL presentation forms + Arabic presentation forms A
     [0xfe70, 0xfeff], // Arabic presentation forms B
     [0x1e900, 0x1e95f] // Adlam
   ];

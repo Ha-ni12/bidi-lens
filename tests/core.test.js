@@ -6,7 +6,7 @@ import { BidiLens } from "../src/core/browser.js";
 const { chars, tokens, controls, rules } = BidiLens;
 
 test("isRTLScriptLang recognizes RTL languages and subtags", () => {
-  for (const lang of ["ar", "ar-SA", "he", "he-IL", "fa", "ur", "ps", "sd", "ckb", "yi", "dv"]) {
+  for (const lang of ["ar", "ar-SA", "fa", "ur", "ps", "sd", "ckb", "yi", "dv"]) {
     assert.equal(chars.isRTLScriptLang(lang), true, lang);
   }
   for (const lang of ["en", "en-US", "fr", "tr", "ku", "de", "es", "", null, undefined]) {
@@ -31,10 +31,10 @@ test("findTokens detects emails, URLs, domains, ranges, phones, groups", () => {
   const types = (text) => tokens.findTokens(text).map((t) => [t.type, t.value]);
 
   assert.deepEqual(types("user@example.com"), [["email", "user@example.com"]]);
-  assert.deepEqual(types("https://onyxyem.com/pricing"), [["url", "https://onyxyem.com/pricing"]]);
+  assert.deepEqual(types("https://example.org/pricing"), [["url", "https://example.org/pricing"]]);
   assert.deepEqual(types("www.example.org/path"), [["url", "www.example.org/path"]]);
-  assert.deepEqual(types("onyxyem.com"), [["domain", "onyxyem.com"]]);
-  assert.deepEqual(types("(onyxyem.com)."), [["domain", "onyxyem.com"]]);
+  assert.deepEqual(types("example.org"), [["domain", "example.org"]]);
+  assert.deepEqual(types("(example.org)."), [["domain", "example.org"]]);
 
   // File names must not be mistaken for domains.
   assert.deepEqual(types("styles.css main.js index.html app.py"), []);
@@ -58,7 +58,7 @@ test("findTokens detects emails, URLs, domains, ranges, phones, groups", () => {
 });
 
 test("findTokens does not report the same span twice", () => {
-  const found = tokens.findTokens("زيارة https://onyxyem.com/pricing الآن");
+  const found = tokens.findTokens("زيارة https://example.org/pricing الآن");
   assert.deepEqual(found.map((t) => t.type), ["url"]);
   const email = tokens.findTokens("mail me at user@example.com");
   assert.equal(email.filter((t) => t.start === email[0].start).length, 1);

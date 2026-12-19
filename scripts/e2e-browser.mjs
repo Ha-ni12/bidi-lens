@@ -297,8 +297,8 @@ async function phaseDomScanner(port, server, browser) {
     "flipped-range:warning:10–20",
     "unisolated-token:warning:user@example.com",
     "flipped-number:warning:+90 555 123 4567",
-    "unisolated-token:warning:https://onyxyem.com/pricing",
-    "unisolated-token:warning:onyxyem.com"
+    "unisolated-token:warning:https://example.org/pricing",
+    "unisolated-token:warning:example.org"
   ]);
 
   await scan(`${origin}/bidi-lens/tests/fixtures/clean.html`, []);
@@ -357,7 +357,7 @@ async function phaseDomFixer(port, server, browser) {
     assert.ok(dom.tokens.includes("\u20661–9\u2069"), "range isolated in text");
     assert.ok(dom.tokens.includes("\u2066user@example.com\u2069"), "email isolated in text");
     assert.ok(dom.ph.includes("\u2066user@example.com\u2069"), "placeholder isolated");
-    assert.ok(dom.alt.includes("\u2066onyxyem.com\u2069"), "alt isolated");
+    assert.ok(dom.alt.includes("\u2066example.org\u2069"), "alt isolated");
     assert.ok(dom.ttl.includes("\u20661–9\u2069"), "title isolated");
     assert.equal((dom.unclosed.match(/\u2066/g) || []).length, 1);
     assert.equal((dom.unclosed.match(/\u2069/g) || []).length, 1, "unclosed LRI got its PDI");
@@ -906,7 +906,7 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     const addedFixed = await poll(
       () => page.cdp.eval(`(() => {
         const p = document.getElementById("added");
-        return !!p && p.textContent.includes("\\u2066onyxyem.com\\u2069");
+        return !!p && p.textContent.includes("\\u2066example.org\\u2069");
       })()`),
       5000
     );
@@ -1092,7 +1092,7 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     const explicitAdded = await poll(
       () => page.cdp.eval(`(() => {
         const p = document.getElementById("added");
-        return !!p && p.textContent.includes("\\u2066onyxyem.com\\u2069");
+        return !!p && p.textContent.includes("\\u2066example.org\\u2069");
       })()`),
       5000
     );

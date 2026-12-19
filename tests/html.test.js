@@ -37,8 +37,8 @@ test("rtl-tokens.html reports every unisolated token exactly once", () => {
     "10–20",
     "user@example.com",
     "+90 555 123 4567",
-    "https://onyxyem.com/pricing",
-    "onyxyem.com"
+    "https://example.org/pricing",
+    "example.org"
   ]);
   for (const f of findings) {
     assert.equal(f.severity, "warning");

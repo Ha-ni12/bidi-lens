@@ -19,7 +19,7 @@ Find and fix bidi bugs: flipped ranges, unisolated emails, unbalanced controls. 
 
 ## Detailed description
 
-Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Hebrew, Persian, Urdu and other right-to-left pages: number ranges that display reversed (`1–9` showing as `9–1`), emails, URLs and phone numbers that are not isolated, unbalanced or hidden bidi control characters, RTL blocks that inherit left-to-right direction, left-aligned RTL text, and invalid `dir` values.
+Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Persian, Urdu and other right-to-left pages: emails, URLs and phone numbers that are not isolated, digit ranges whose direction depends on the dash, unbalanced or hidden bidi control characters, RTL blocks that inherit left-to-right direction, left-aligned RTL text, and invalid `dir` values.
 
 **Scan page** checks the live rendered page and lists every finding with severity, rule, message, and the exact fix. Click a finding to scroll to it; text is highlighted in place and blocks get an outline.
 
@@ -29,7 +29,7 @@ Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Hebrew, Persia
 
 **Auto-fix by default** (optional) applies Auto-fix to every new http(s) site without opening the popup, while per-site Off or Force RTL still overrides it. It is off by default and asks for access to all http(s) sites only when you tick it; unticking it removes that access.
 
-**Why Bidi Lens instead of a direction toggle?** A direction toggle only flips alignment. Bidi Lens finds the actual bidi bugs — ranges that display reversed, unisolated emails and URLs, unbalanced control characters, overrides, wrong `dir`, left-aligned RTL blocks — explains each one, fixes it conservatively, and lets you flip between Before and After to verify. It never auto-changes RLO/LRO overrides or an explicit `dir="ltr"` on `<html>`. The same rule engine ships as a zero-dependency CLI for CI, and the popup is fully bilingual English/Arabic.
+**Why Bidi Lens instead of a direction toggle?** A direction toggle only flips alignment. Bidi Lens finds the actual bidi bugs — unisolated emails and URLs, phone numbers that lose their shape, ranges whose direction depends on the dash, unbalanced control characters, overrides, wrong `dir`, left-aligned RTL blocks — explains each one, fixes it conservatively, and lets you flip between Before and After to verify. It never auto-changes RLO/LRO overrides or an explicit `dir="ltr"` on `<html>`. The same rule engine ships as a zero-dependency CLI for CI, and the popup is fully bilingual English/Arabic.
 
 **English and Arabic** interface with a full RTL layout; the choice is remembered.
 

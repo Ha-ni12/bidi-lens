@@ -1,10 +1,10 @@
 # Bidi Lens
 
-A content-level bidirectional text linter for Arabic, Hebrew, Persian, Urdu and other RTL scripts.
+A content-level bidirectional text linter for Arabic, Persian, Urdu and other RTL scripts.
 
 **Website:** [ha-ni12.github.io/bidi-lens](https://ha-ni12.github.io/bidi-lens/) · [العربية](https://ha-ni12.github.io/bidi-lens/ar/) — the problem, how it works, the rules, how it compares, and install steps.
 
-Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whether your **text still reads correctly** after it does: numeric ranges that flip (`1–9` showing as `9–1`), emails and URLs whose punctuation gets stolen by the paragraph, phone numbers that lose their leading `+`, unbalanced bidi controls, and RTL blocks left inheriting LTR direction.
+Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whether your **text still reads correctly** after it does: emails and URLs whose punctuation gets stolen by the paragraph, phone numbers that lose their leading `+` or digit-group order, unbalanced bidi controls, RTL blocks left inheriting LTR direction, and digit ranges whose direction depends on the dash (see the note under the rules table).
 
 It ships as two front ends over one shared rule engine:
 
@@ -17,10 +17,10 @@ No runtime dependencies. No build step. Node 20+ for the CLI; Chromium 105+ for 
 tests/fixtures/rtl-tokens.html  6 findings
      5:12    warning  flipped-range  The range "1–9" can display reversed in RTL text (the dash is neutral, so the numbers order right to left).
               fix: Wrap it in <bdi dir="ltr">1–9</bdi>, or put U+2066 before it and U+2069 after it.
-   5 │   <p>المدة 1–9 دقائق، والسعر 10–20 دولارًا. راسلنا على user@example.com أو +90 555 123 4567.</p>
+   5 │   <p>المدة 1–9 دقائق، والسعر 10–20 دولاراً. راسلنا على user@example.com أو +90 555 123 4567.</p>
      5:56    warning  unisolated-token  "user@example.com" is an LTR token inside RTL text; punctuation and line breaks can reorder it.
               fix: Wrap it in <bdi dir="ltr">user@example.com</bdi>, or put U+2066 before it and U+2069 after it.
-   5 │   <p>المدة 1–9 دقائق، والسعر 10–20 دولارًا. راسلنا على user@example.com أو +90 555 123 4567.</p>
+   5 │   <p>المدة 1–9 دقائق، والسعر 10–20 دولاراً. راسلنا على user@example.com أو +90 555 123 4567.</p>
 
 ✖ 6 warnings in 1 file (scanned 1)
 ```
@@ -29,10 +29,10 @@ tests/fixtures/rtl-tokens.html  6 findings
 
 | Rule | Severity | Where | What it catches | Fix | Auto-fixed |
 |---|---|---|---|---|---|
-| `page-direction` | error | CLI + DOM | `<html lang="ar">` (or `he`, `fa`, `ur`, ...) without `dir="rtl"` or `dir="auto"` | `dir="rtl"` on `<html>` | Both, when `dir` is missing (an explicit `dir="ltr"` is left alone) |
+| `page-direction` | error | CLI + DOM | `<html lang="ar">` (or `fa`, `ur`, ...) without `dir="rtl"` or `dir="auto"` | `dir="rtl"` on `<html>` | Both, when `dir` is missing (an explicit `dir="ltr"` is left alone) |
 | `rtl-block-ltr` | warning | CLI + DOM | A prose block that is majority RTL but inherits LTR | `dir="rtl"`, or `dir="auto"` for user content | Both, adds `dir="rtl"` |
 | `unisolated-token` | warning | CLI + DOM | Email, URL or bare domain inside RTL text with no isolate | `<bdi dir="ltr">` or LRI/PDI | Both |
-| `flipped-range` | warning | CLI + DOM | `1–9`, `10 — 20`, `3 - 5`, `1…9`: digits split by a neutral | `<bdi dir="ltr">1–9</bdi>` or LRI/PDI | Both |
+| `flipped-range` | warning | CLI + DOM | `1–9`, `10 — 20`, `3 - 5`, `1…9`: digits split by a neutral dash, so the range follows paragraph direction | `<bdi dir="ltr">1–9</bdi>` or LRI/PDI to pin LTR | Both, when LTR is the intended convention (see note below) |
 | `flipped-number` | warning | CLI + DOM | `+90 555 123 4567` (leading `+`), space-separated digit groups | `<bdi dir="ltr">` or LRI/PDI | Both |
 | `bidi-controls` | error | CLI + DOM | Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF | Close or remove the control | Both (close unclosed controls at the end of the text, remove stray closers) |
 | `bidi-override` | warning | CLI + DOM | LRO/RLO in text (the Trojan Source class of visual reordering) | Remove it; use `<bdi>` or `dir` | No, manual review |
@@ -42,11 +42,13 @@ tests/fixtures/rtl-tokens.html  6 findings
 
 `rtl-text-align` needs computed style, so it only exists in the extension. Everything else is shared between both front ends.
 
+**A note on ranges.** With a neutral dash, `1–9` follows the paragraph direction, so in Arabic RTL text it reads right-to-left — start on the right, matching `من 1 إلى 9`. Many Arabic readers expect exactly that, and Arabic Wikipedia renders date and year ranges this way. Isolating the range pins it to LTR (`1–9` visually left-to-right), matching how `1-9` with an ASCII hyphen renders. `flipped-range` therefore flags a convention choice rather than an unconditional bug: leave the range alone for RTL flow, or use the isolate when LTR is the intended convention (the auto-fix applies the LTR convention).
+
 ## What counts as a bug (and what does not)
 
 The rules are deliberately narrow so that a clean report means something:
 
-- **`1-9` with an ASCII hyphen is safe** and is not reported. The hyphen is class ES, joins the digits into one number run, and does not flip. `1–9` (en dash), `1 — 9` (em dash), `3 - 5` (spaced hyphen), `1…9` and `1...9` are neutral between two numbers, so the runs order right-to-left.
+- **`1-9` with an ASCII hyphen is safe** and is not reported. The hyphen is class ES, joins the digits into one number run, and does not flip. `1–9` (en dash), `1 — 9` (em dash), `3 - 5` (spaced hyphen), `1…9` and `1...9` are neutral between two numbers, so the runs order right-to-left. In Arabic reading that RTL flow is often what is intended; the rule flags it so the author can choose between RTL flow and an LTR isolate (see the note under the rules table).
 - **A token alone is not reported.** `user@example.com` on its own line in an RTL block has nothing to reorder against. A token is reported when the surface (or its block, across sibling text nodes) contains RTL text. DOM mode applies the same rule, so a link that is just a domain is not flagged.
 - **Digits led by Latin text in the same run are left alone.** By rule W7 of the Unicode bidi algorithm, digits that follow Latin letters join that LTR run: in an RTL paragraph, `Tel. +90 555 123 4567` and `Bateson, 2003, pp. 96–103` already render left-to-right and are not flagged. The Arabic-led versions (`اتصل +90 555 123 4567`, `صفحات 96–103 هنا`) are. A range with no earlier strong character takes the paragraph direction and is flagged.
 - **A space inside a date/time is not a digit group.** `05/03/2011 02:03GMT` does not produce a bogus `2011 02` group; digit groups touching `/`, `:` or `-` are ignored.
@@ -118,8 +120,8 @@ tests/fixtures/rtl-tokens.html  6 fixes applied
   fixed      flipped-range  wrap 10–20 in <bdi dir="ltr">
   fixed      unisolated-token  wrap user@example.com in <bdi dir="ltr">
   fixed      flipped-number  wrap +90 555 123 4567 in <bdi dir="ltr">
-  fixed      unisolated-token  wrap https://onyxyem.com/pricing in <bdi dir="ltr">
-  fixed      unisolated-token  wrap onyxyem.com in <bdi dir="ltr">
+  fixed      unisolated-token  wrap https://example.org/pricing in <bdi dir="ltr">
+  fixed      unisolated-token  wrap example.org in <bdi dir="ltr">
 
 ✔ 6 issues fixed. No bidi issues found in 1 file.
 ```

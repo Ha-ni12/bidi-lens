@@ -34,7 +34,7 @@ test("Arabic counts follow Arabic plural rules", () => {
 test("every finding rule renders in Arabic with no leftover placeholders", () => {
   const samples = [
     { rule: "page-direction", lang: "ar", dirDetail: "missing", message: "m", suggestion: "s" },
-    { rule: "page-direction", lang: "he", dirDetail: "ltr", message: "m", suggestion: "s" },
+    { rule: "page-direction", lang: "fa", dirDetail: "ltr", message: "m", suggestion: "s" },
     { rule: "rtl-block-ltr", message: "m", suggestion: "s" },
     { rule: "unisolated-token", token: "user@example.com", message: "m", suggestion: "s" },
     { rule: "flipped-range", token: "1–9", message: "m", suggestion: "s" },

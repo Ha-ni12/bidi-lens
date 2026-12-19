@@ -102,6 +102,8 @@ html[lang="ar"] {
   --sans: var(--arabic);
 }
 
+[lang="ar"] { font-family: var(--arabic); }
+
 /* DESIGN.md rule carried over from the popup: no tracking in Arabic. */
 html[lang="ar"] * { letter-spacing: 0 !important; }
 
@@ -1071,6 +1073,14 @@ details p {
   overflow-wrap: anywhere;
 }
 .footer-col a:hover { color: var(--ink); }
+
+.footer-name {
+  margin: 0;
+  padding-block: 3px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
 
 .footer-bottom {
   display: flex;

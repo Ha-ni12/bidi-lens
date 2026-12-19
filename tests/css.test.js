@@ -72,7 +72,7 @@ test("RTL selectors covered: :dir(), [dir], [lang], :lang(), nested at-rules", (
     :dir(rtl) .a { margin-left: 1px; }
     [dir='rtl'] .b { padding-right: 1px; }
     [lang="ar"] .c { left: 0; }
-    :lang(he) .d { right: 0; }
+    :lang(fa) .d { right: 0; }
     [DIR="RTL"] .e { clear: left; }
     .f { margin-left: 1px; }
     [dir="ltr"] .g { margin-left: 1px; }
@@ -82,7 +82,7 @@ test("RTL selectors covered: :dir(), [dir], [lang], :lang(), nested at-rules", (
     ":dir(rtl) .a",
     "[dir='rtl'] .b",
     "[lang=\"ar\"] .c",
-    ":lang(he) .d",
+    ":lang(fa) .d",
     "[DIR=\"RTL\"] .e"
   ]);
   assert.match(findings[4].suggestion, /clear: inline-end/);

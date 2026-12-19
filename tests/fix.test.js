@@ -63,8 +63,8 @@ test("fixSource wraps tokens and ranges in <bdi> and leaves nothing behind", () 
   assert.match(fixed.source, /<bdi dir="ltr">10–20<\/bdi>/);
   assert.match(fixed.source, /<bdi dir="ltr">user@example\.com<\/bdi>/);
   assert.match(fixed.source, /<bdi dir="ltr">\+90 555 123 4567<\/bdi>/);
-  assert.match(fixed.source, /<bdi dir="ltr">https:\/\/onyxyem\.com\/pricing<\/bdi>/);
-  assert.match(fixed.source, /<bdi dir="ltr">onyxyem\.com<\/bdi>/);
+  assert.match(fixed.source, /<bdi dir="ltr">https:\/\/example\.org\/pricing<\/bdi>/);
+  assert.match(fixed.source, /<bdi dir="ltr">example\.org<\/bdi>/);
   // The already-isolated line must be untouched, not double-wrapped.
   assert.equal((fixed.source.match(/<bdi dir="ltr">1–9<\/bdi>/g) || []).length, 2);
 
@@ -101,13 +101,13 @@ test("fixSource closes unclosed controls, removes stray closers, keeps overrides
   assert.deepEqual(fixed.remaining.map((f) => [f.rule, f.severity]), [["bidi-override", "warning"]]);
 
   // The unclosed LRI (written as an entity) is closed at the end of its text.
-  assert.match(fixed.source, /&#x2066;והמשך\.\u2069<\/p>/);
+  assert.match(fixed.source, /&#x2066;والبقية\.\u2069<\/p>/);
   // The stray PDI is gone.
-  assert.equal(fixed.source.includes("סוגר ללא פותח &#x2069;"), false);
+  assert.equal(fixed.source.includes("محرف إغلاق بلا فتح &#x2069;"), false);
   // The RLO/PDF pair is untouched.
-  assert.match(fixed.source, /&#x202E;הפוך&#x202C;/);
+  assert.match(fixed.source, /&#x202E;مقلوب&#x202C;/);
   // Safe ASCII range untouched; spaced range and digit group wrapped.
-  assert.match(fixed.source, /הטווח 3-5 תקין/);
+  assert.match(fixed.source, /النطاق 3-5 سليم/);
   assert.match(fixed.source, /<bdi dir="ltr">3 - 5<\/bdi>/);
   assert.match(fixed.source, /<bdi dir="ltr">123 456 789<\/bdi>/);
 });
@@ -137,7 +137,7 @@ test("attribute tokens are isolated with LRI/PDI, text tokens with <bdi>", () =>
   assert.equal(fixed.applied.length, 4);
   assert.deepEqual(fixed.remaining, []);
   assert.match(fixed.source, /placeholder="بريدك \u2066user@example\.com\u2069"/);
-  assert.match(fixed.source, /alt="زيارة \u2066onyxyem\.com\u2069 الآن"/);
+  assert.match(fixed.source, /alt="زيارة \u2066example\.org\u2069 الآن"/);
   assert.match(fixed.source, /title="السعر \u20661–9\u2069 دولار"/);
   assert.match(fixed.source, /<p>راسلنا على <bdi dir="ltr">user@example\.com<\/bdi><\/p>/);
   // Untouched: aria-label, script, style, hidden, already isolated, code.
