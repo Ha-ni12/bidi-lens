@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>سياسة الخصوصية — Bidi Lens</title>
+  <meta name="description" content="سياسة خصوصية Bidi Lens: لا جمع بيانات، ولا طلبات شبكة، وإعدادات محلية فقط.">
+  <meta name="theme-color" content="#08090a">
+  <link rel="canonical" href="https://ha-ni12.github.io/bidi-lens/ar/privacy.html">
+  <link rel="alternate" hreflang="en" href="https://ha-ni12.github.io/bidi-lens/privacy.html">
+  <link rel="alternate" hreflang="ar" href="https://ha-ni12.github.io/bidi-lens/ar/privacy.html">
+  <link rel="icon" type="image/png" href="../assets/icon32.png">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="../" aria-label="الصفحة الرئيسية لـ Bidi Lens">
+        <img class="brand-logo" src="../assets/icon64.png" width="30" height="30" alt="">
+        <span><bdi dir="ltr">Bidi Lens</bdi></span>
+      </a>
+      <nav class="nav-links" aria-label="التنقل الرئيسي">
+        <a href="../#problem">المشكلة</a>
+        <a href="../#how">كيف تعمل</a>
+        <a href="../#rules">القواعد</a>
+        <a href="../#compare">المقارنة</a>
+        <a href="../#install">التثبيت</a>
+        <a href="https://github.com/Ha-ni12/bidi-lens"><bdi dir="ltr">GitHub</bdi></a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm btn-lang" href="../privacy.html" lang="en" hreflang="en" title="Switch to English" aria-label="Switch to English">EN</a>
+        <a class="btn btn-primary btn-sm" href="../#install">ابدأ الآن</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="section" style="border-top: 0;">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">الخصوصية</p>
+          <h1 style="font-size: clamp(30px, 4.2vw, 46px); margin-bottom: 14px;">سياسة الخصوصية</h1>
+          <p class="section-lead">
+            لا تجمع <bdi dir="ltr">Bidi Lens</bdi> أي بيانات شخصية ولا تخزّنها ولا ترسلها ولا تبيعها. لا
+            تحليلات ولا تتبّع ولا أي طلب شبكة إلى خادم خارجي.
+          </p>
+        </div>
+
+        <div class="grid grid-2">
+          <article class="card">
+            <span class="tag tag-green">CLI</span>
+            <h3>أداة سطر الأوامر</h3>
+            <p>تقرأ الأداة ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> التي تشير إليها وتكتب
+              الملفات المعدّلة فقط عند تمرير <code>--fix</code>. ولا تجري أي طلبات شبكة.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-green">الإضافة</span>
+            <h3>إضافة المتصفح</h3>
+            <p>الفحص و«إصلاح الصفحة» وأوضاع الموقع (إصلاح تلقائي، فرض <bdi dir="ltr">RTL</bdi>) و«إصلاح
+              تلقائي افتراضيًا» تعمل كلها داخل متصفحك. لا يُرسل محتوى الصفحات ولا الروابط ولا الملاحظات
+              إلى أي مكان.</p>
+          </article>
+          <article class="card">
+            <span class="tag">الأذونات</span>
+            <h3>الوصول إلى المواقع</h3>
+            <p>تطلب أوضاع الموقع الوصول إلى موقع واحد في كل مرة، فقط عند اختيار «إصلاح تلقائي» أو «فرض
+              <bdi dir="ltr">RTL</bdi>» لذلك الموقع، وتزيل ذلك الوصول عند اختيار «إيقاف». ويطلب «إصلاح
+              تلقائي افتراضيًا» الوصول إلى جميع مواقع <bdi dir="ltr">http(s)</bdi> فقط عند تفعيله، ويزيله
+              عند إلغائه. لا يُمنح شيء عند التثبيت عدا <code>activeTab</code> و<code>scripting</code>
+              و<code>storage</code>.</p>
+          </article>
+          <article class="card">
+            <span class="tag">التخزين</span>
+            <h3>ما الذي يُخزَّن</h3>
+            <p>إعداداتك فقط: لغة النافذة (<code>localStorage</code>)، وخريطة أوضاع المواقع، وعلم «إصلاح
+              تلقائي افتراضيًا» (<code>chrome.storage.sync</code>، وقد يزامنه متصفحك بين ملفاتك الشخصية إن
+              كنت تستخدم المزامنة). اختيار «إيقاف» يزيل مدخل الموقع؛ وإزالة الإضافة تحذف كل بياناتها
+              المخزنة.</p>
+          </article>
+        </div>
+
+        <p class="credit-note" style="margin-top: 16px;">
+          المخرجات الوحيدة التي تغادر المتصفح هي ما تنسخه صراحةً عبر <strong>«نسخ <bdi dir="ltr">JSON</bdi>»</strong>.
+          للأسئلة حول هذه السياسة: هاني الشلال،
+          <a href="mailto:hani12122001@gmail.com">hani12122001@gmail.com</a>.
+        </p>
+
+        <div class="hero-actions" style="margin-top: 24px; margin-bottom: 0;">
+          <a class="btn btn-primary" href="../">العودة إلى النظرة العامة</a>
+          <a class="btn" href="https://github.com/Ha-ni12/bidi-lens/blob/main/PRIVACY.md">المصدر على <bdi dir="ltr">GitHub</bdi></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
+      <span>© 2026 هاني الشلال · رخصة <bdi dir="ltr">MIT</bdi></span>
+      <span><a href="../">Bidi Lens</a> · <a href="https://github.com/Ha-ni12/bidi-lens"><bdi dir="ltr">GitHub</bdi></a></span>
+    </div>
+  </footer>
+</body>
+</html>
