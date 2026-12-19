@@ -40,14 +40,11 @@ body {
   flex: none;
   width: 34px;
   height: 34px;
-  display: grid;
-  place-items: center;
+  display: block;
   border-radius: 9px;
-  background: linear-gradient(140deg, #24304a, #1a2233);
   border: 1px solid #34405c;
-  color: #9ec1ff;
-  font-size: 18px;
-  font-weight: 600;
+  object-fit: cover;
+  background: #0052cc;
 }
 
 h1 { margin: 0; font-size: 14px; letter-spacing: 0.01em; }

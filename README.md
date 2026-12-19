@@ -259,6 +259,8 @@ extension/core/*.js     shared rule engine (classic scripts, no build step)
   dom.js                live DOM scanner, scoped fixer, highlights, focus (extension only)
 extension/autofix.js    opt-in per-site auto-fix content script (observer + scoped fixes)
 extension/popup.*       popup UI
+extension/icons/        icon sources (icon.svg, icon-small.svg) and PNG exports
+                        16/32 = simplified toolbar variant, 48/64/128 = full artwork
 extension/manifest.json MV3 manifest
 tests/                  node:test suites and fixtures
 scripts/e2e-browser.mjs browser end-to-end check

@@ -466,6 +466,7 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       sw, browser, port, extensionId, `${origin}/bidi-lens/tests/fixtures/e2e-dom.html`
     );
     try {
+      assert.equal(await popup.cdp.eval(`document.querySelector(".logo").naturalWidth > 0`), true, "popup logo image loads");
       if (verbose) console.log("  popup state:", JSON.stringify(state));
       assert.equal(state.findings, 4, `popup state: ${JSON.stringify(state)}`);
       assert.equal(state.errors, "0");

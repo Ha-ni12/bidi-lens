@@ -4,9 +4,19 @@
   "version": "0.1.0",
   "description": "Find and fix bidi bugs: flipped ranges, unisolated emails, unbalanced controls. Scan, fix the page, or auto-fix chosen sites.",
   "minimum_chrome_version": "105",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "permissions": ["activeTab", "scripting", "storage"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    },
     "default_title": "Scan this page for bidi issues",
     "default_popup": "popup.html"
   }
