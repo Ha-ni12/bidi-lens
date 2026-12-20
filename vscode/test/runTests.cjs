@@ -76,6 +76,8 @@ async function runChecks() {
   const ext = vscode.extensions.getExtension(EXT_ID);
   assert.ok(ext, "extension " + EXT_ID + " should be loaded");
   await ext.activate();
+  const registered = await vscode.commands.getCommands(true);
+  assert.ok(registered.includes("bidiLens.openDocs"), "documentation command is registered");
 
   const folder = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
   assert.ok(folder, "test workspace folder should be open");

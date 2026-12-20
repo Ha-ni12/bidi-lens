@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- **VS Code Marketplace listing.** Bidi Lens is published on the Visual Studio Marketplace as `ha-ni12.bidi-lens` under the **Hani Lab** publisher. The VS Code README now leads with Marketplace install steps and includes the real Problems-panel screenshot, so the Marketplace overview shows the extension in action. No rule or engine changes; version alignment across the CLI, browser extension and VS Code extension.
+- **VS Code Docs button.** A small **Docs** button in the status bar (and the **Bidi Lens: Open documentation** command) opens the usage guide in English or Arabic. Localized in both languages.
+
 ## 0.5.0
 
 - **Browser extension: iframes and open shadow DOM.** The popup scans the top frame and every reachable subframe and merges the findings. Click-to-scroll, per-finding **Fix**, **Fix page** and **Before / After** are routed to the frame that owns each finding. Same-origin and permitted cross-origin frames are fixed and compared per frame; frames the extension cannot access are skipped. Scanning, highlights, outlines, fixes and the Before / After history now descend into open shadow roots, including nested ones, and auto-fix attaches a `MutationObserver` to each open shadow root (including roots of elements added later) so content added inside custom elements and in-place shadow text changes are fixed too. Closed shadow roots stay unreachable by design.

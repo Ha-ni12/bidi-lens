@@ -239,7 +239,7 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
 ```json
 {
   "tool": "bidi-lens",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6, "fixed": 0 },
   "results": [
     {
@@ -267,13 +267,19 @@ CSS findings add a `selector` field naming the RTL-scoped selector. Control find
 
 ### Install
 
-Download `bidi-lens-0.5.0.vsix` from the [v0.5.0 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.0) and install it:
+Install **Bidi Lens** from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=ha-ni12.bidi-lens): open **Extensions** in VS Code (`Ctrl+Shift+X`), search for **Bidi Lens**, and click **Install** — or run:
 
 ```sh
-code --install-extension bidi-lens-0.5.0.vsix
+code --install-extension ha-ni12.bidi-lens
 ```
 
-Or run **Extensions → … → Install from VSIX…** in VS Code. From a checkout, `npm run pack:vscode` builds `release/bidi-lens-<version>.vsix`. Marketplace publishing is a manual step for now.
+Offline or from a release, download `bidi-lens-0.5.1.vsix` from the [v0.5.1 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.1) and install it:
+
+```sh
+code --install-extension bidi-lens-0.5.1.vsix
+```
+
+Or run **Extensions → … → Install from VSIX…** in VS Code. From a checkout, `npm run pack:vscode` builds `release/bidi-lens-<version>.vsix`.
 
 ### What it does
 
@@ -282,7 +288,7 @@ Or run **Extensions → … → Install from VSIX…** in VS Code. From a checko
 - **Bidi Lens: Fix all safe issues in this file** in the command palette and editor context menu, or as the `source.fixAll.bidiLens` code action. `flipped-range` and bidi overrides are reported but never auto-changed unless `bidiLens.fixRanges` is enabled.
 - **Explicit range Quick Fix**: a non-preferred `wrap … in <bdi dir="ltr">` action on `flipped-range` diagnostics lets you apply the LTR convention deliberately without enabling it for every fix.
 - **Bidi Lens: Scan workspace** lints closed HTML/CSS/Markdown/Vue/Svelte/JSX/TSX files into the Problems panel with progress and a summary count.
-- **Status bar** shows the active file's finding count (click opens Problems).
+- **Status bar** shows the active file's finding count (click opens Problems), with a small **Docs** button beside it that opens the usage guide in English or Arabic (also available as **Bidi Lens: Open documentation**).
 - **Fix on save** through VS Code's standard code-action setting:
 
   ```json

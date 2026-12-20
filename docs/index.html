@@ -49,7 +49,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v0.5.0 · MIT · zero runtime dependencies</p>
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v0.5.1 · MIT · zero runtime dependencies</p>
           <h1>Find and fix bidi bugs <span class="grad">before your users see them.</span></h1>
           <p class="lead">
             Bidi Lens is a linter and safe autofixer for bidirectional text on Arabic, Persian,
@@ -508,8 +508,8 @@
           <p class="kicker">Get started</p>
           <h2>Install for VS Code or the browser, or run the CLI in CI.</h2>
           <p class="section-lead">
-            Version 0.5.0 is available on npm and from the GitHub repository and its release assets. The
-            Chrome Web Store and VS Code Marketplace listings are not published yet.
+            Version 0.5.1 is available on the VS Code Marketplace and from the GitHub repository and its
+            release assets; the CLI is on npm. The Chrome Web Store listing is not published yet.
           </p>
         </div>
 
@@ -519,14 +519,14 @@
               <img src="assets/icon64.png" width="28" height="28" alt="" style="border-radius:50%">
               Browser extension
             </h3>
-            <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install. A Firefox 142+ package (<code>bidi-lens-firefox-0.5.0.zip</code>) is attached to each release.</p>
+            <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install. A Firefox 142+ package (<code>bidi-lens-firefox-0.5.1.zip</code>) is attached to each release.</p>
             <ol>
-              <li>Download <code>bidi-lens-extension-0.5.0.zip</code> and unzip it.</li>
+              <li>Download <code>bidi-lens-extension-0.5.1.zip</code> and unzip it.</li>
               <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and pick the folder that directly contains <code>manifest.json</code>.</li>
               <li>Pin <strong>Bidi Lens</strong>, open any page, and click its icon. Choose a site mode — Chrome asks for access only when a mode needs it.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-extension-0.5.0.zip">Download .zip</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.1/bidi-lens-extension-0.5.1.zip">Download .zip</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
             </div>
           </article>
@@ -538,13 +538,13 @@
             </h3>
             <p>VS Code 1.85+. Problems-panel diagnostics and Quick Fixes for HTML, CSS, Markdown, Vue, Svelte and JSX/TSX, Fix all, fix on save, workspace scan, and an explicit range-convention Quick Fix.</p>
             <ol>
-              <li>Download <code>bidi-lens-0.5.0.vsix</code> from the release.</li>
-              <li>Run <code>code --install-extension bidi-lens-0.5.0.vsix</code>, or in VS Code choose <strong>Extensions → … → Install from VSIX…</strong>.</li>
+              <li>Open <strong>Extensions</strong> in VS Code (<code>Ctrl+Shift+X</code>), search for <strong>Bidi Lens</strong>, and click <strong>Install</strong> — or run <code>code --install-extension ha-ni12.bidi-lens</code>.</li>
+              <li>Offline or from a release, download <code>bidi-lens-0.5.1.vsix</code> and run <code>code --install-extension bidi-lens-0.5.1.vsix</code> (or <strong>Extensions → … → Install from VSIX…</strong>).</li>
               <li>Open an HTML or CSS file. Use the lightbulb for Quick Fixes, or run <strong>Bidi Lens: Fix all safe issues in this file</strong>. For fix on save, set <code>editor.codeActionsOnSave</code> to <code>source.fixAll.bidiLens</code>.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-0.5.0.vsix">Download .vsix</a>
-              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
+              <a class="btn btn-primary btn-sm" href="https://marketplace.visualstudio.com/items?itemName=ha-ni12.bidi-lens">Install from Marketplace</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.1/bidi-lens-0.5.1.vsix">Download .vsix</a>
             </div>
           </article>
 
@@ -563,7 +563,7 @@ npx bidi-lens path/to/site     # or run without installing</code></pre>
             </div>
             <div class="install-actions">
               <a class="btn btn-primary btn-sm" href="https://www.npmjs.com/package/bidi-lens">View on npm</a>
-              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-0.5.0.tgz">Download tarball</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.1/bidi-lens-0.5.1.tgz">Download tarball</a>
             </div>
           </article>
         </div>
@@ -616,12 +616,12 @@ npx bidi-lens path/to/site     # or run without installing</code></pre>
             <p>Only your own settings: the popup language in <code>localStorage</code>, and the per-site modes plus the Auto-fix by default flag in <code>chrome.storage.sync</code>. No page content, no URLs, no findings. The only thing that leaves the browser is what you explicitly copy with Copy JSON.</p>
           </details>
           <details>
-            <summary>What changed in 0.5.0?</summary>
-            <p>Iframe and open-shadow-DOM scanning and fixing across the popup, per-finding <strong>Fix</strong> and Before / After, shadow-aware auto-fix observers, and JSX/TSX literal attribute strings (<code>placeholder</code>, <code>title</code>, <code>alt</code>) in the shared engine. 0.4.0 added settings export/import, a Firefox 142+ package and the accessibility check; 0.3.0 added the <code>bidi-lens-lsp</code> language server and per-finding <strong>Fix</strong> buttons; 0.2.0 added Markdown/Vue/Svelte/JSX support, suppressions, baselines, SARIF and Trojan Source.</p>
+            <summary>What changed in 0.5.1?</summary>
+            <p>0.5.1 brings Bidi Lens to the VS Code Marketplace under the Hani Lab publisher, with the real Problems-panel screenshot and Marketplace-first install steps in the extension README. 0.5.0 added iframe and open-shadow-DOM scanning and fixing across the popup, per-finding <strong>Fix</strong> and Before / After, shadow-aware auto-fix observers, and JSX/TSX literal attribute strings (<code>placeholder</code>, <code>title</code>, <code>alt</code>) in the shared engine. 0.4.0 added settings export/import, a Firefox 142+ package and the accessibility check; 0.3.0 added the <code>bidi-lens-lsp</code> language server and per-finding <strong>Fix</strong> buttons; 0.2.0 added Markdown/Vue/Svelte/JSX support, suppressions, baselines, SARIF and Trojan Source.</p>
           </details>
           <details>
             <summary>Is there a VS Code extension?</summary>
-            <p>Yes. It reports findings in the Problems panel for open HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files using the same static rules as the CLI, offers Quick Fixes and <strong>Fix all</strong>, can fix on save through <code>source.fixAll.bidiLens</code>, reads <code>bidi-lens.config.json</code>, and speaks English and Arabic. Literal JSX/TSX attribute strings for <code>placeholder</code>, <code>title</code> and <code>alt</code> are scanned and fixed inside the value. It cannot see computed styles, so <code>rtl-text-align</code> stays in the browser extension. Install the <code>.vsix</code> from the release or build it with <code>npm run pack:vscode</code>.</p>
+            <p>Yes. It reports findings in the Problems panel for open HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files using the same static rules as the CLI, offers Quick Fixes and <strong>Fix all</strong>, can fix on save through <code>source.fixAll.bidiLens</code>, reads <code>bidi-lens.config.json</code>, and speaks English and Arabic. Literal JSX/TSX attribute strings for <code>placeholder</code>, <code>title</code> and <code>alt</code> are scanned and fixed inside the value. It cannot see computed styles, so <code>rtl-text-align</code> stays in the browser extension. Install it from the <a href="https://marketplace.visualstudio.com/items?itemName=ha-ni12.bidi-lens">Visual Studio Marketplace</a>, download the <code>.vsix</code> from the release, or build it with <code>npm run pack:vscode</code>.</p>
           </details>
           <details>
             <summary>Why zero dependencies?</summary>

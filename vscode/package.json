@@ -2,7 +2,7 @@
   "name": "bidi-lens",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "ha-ni12",
   "license": "MIT",
   "icon": "icon.png",
@@ -34,7 +34,8 @@
     "onLanguage:typescriptreact",
     "onCommand:bidiLens.fixAll",
     "onCommand:bidiLens.applyFix",
-    "onCommand:bidiLens.scanWorkspace"
+    "onCommand:bidiLens.scanWorkspace",
+    "onCommand:bidiLens.openDocs"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -52,6 +53,11 @@
       {
         "command": "bidiLens.scanWorkspace",
         "title": "%command.scanWorkspace%",
+        "category": "Bidi Lens"
+      },
+      {
+        "command": "bidiLens.openDocs",
+        "title": "%command.openDocs%",
         "category": "Bidi Lens"
       }
     ],

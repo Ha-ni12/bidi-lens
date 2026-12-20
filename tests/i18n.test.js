@@ -117,7 +117,8 @@ test("UI and CLI strings exist in both languages", () => {
     "cli.headingFindings", "cli.clean", "cli.cleanFixed", "cli.cleanAvailable",
     "cli.scanned", "cli.inFiles", "cli.extraFixed", "cli.extraAvailable",
     "vscode.fixAll", "vscode.fixed", "vscode.noFixes", "vscode.configError", "vscode.workspaceScanned",
-    "vscode.statusClean", "vscode.statusCount", "vscode.statusTooltip"
+    "vscode.statusClean", "vscode.statusCount", "vscode.statusTooltip",
+    "vscode.helpLabel", "vscode.helpTooltip"
   ];
   const params = {
     n: 1, fixed: "1 issue", remaining: "1 finding", files: "1 file", findings: "2 findings",

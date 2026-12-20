@@ -228,10 +228,11 @@ test("VS Code manifest, NLS catalogs, and entry points are consistent", () => {
   assert.ok(fs.existsSync(path.join(root, "vscode", "README.md")));
 
   const commands = manifest.contributes.commands.map((c) => c.command);
-  assert.deepEqual(commands, ["bidiLens.fixAll", "bidiLens.scanWorkspace"]);
+  assert.deepEqual(commands, ["bidiLens.fixAll", "bidiLens.scanWorkspace", "bidiLens.openDocs"]);
   assert.ok(manifest.activationEvents.includes("onCommand:bidiLens.fixAll"));
   assert.ok(manifest.activationEvents.includes("onCommand:bidiLens.applyFix"));
   assert.ok(manifest.activationEvents.includes("onCommand:bidiLens.scanWorkspace"));
+  assert.ok(manifest.activationEvents.includes("onCommand:bidiLens.openDocs"));
   for (const lang of ["html", "css", "markdown", "vue", "svelte", "javascriptreact", "typescriptreact"]) {
     assert.ok(manifest.activationEvents.includes("onLanguage:" + lang), "activation for " + lang);
   }
@@ -256,6 +257,9 @@ test("VS Code manifest, NLS catalogs, and entry points are consistent", () => {
   assert.match(source, /registerCommand\("bidiLens\.fixAll"/);
   assert.match(source, /registerCommand\("bidiLens\.applyFix"/);
   assert.match(source, /registerCommand\("bidiLens\.scanWorkspace"/);
+  assert.match(source, /registerCommand\("bidiLens\.openDocs"/);
+  assert.match(source, /vscode\.env\.openExternal/);
+  assert.match(source, /vscode\.helpLabel/);
   assert.match(source, /SourceFixAll\.append\("bidiLens"\)/);
   assert.match(source, /vscode\.workspace\.onDidCloseTextDocument/);
   // Active-editor fixes go through TextEditor.edit so VS Code's HTML

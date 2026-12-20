@@ -87,6 +87,8 @@
       "vscode.statusClean": "Bidi Lens: clean",
       "vscode.statusCount": "Bidi Lens: {n}",
       "vscode.statusTooltip": "Bidi Lens findings in this file. Click to open Problems.",
+      "vscode.helpLabel": "$(book) Docs",
+      "vscode.helpTooltip": "Open the Bidi Lens documentation and usage guide.",
 
       "rule.page-direction": "The page language is \"{lang}\", but {detail} The page renders left-to-right.",
       "rule.page-direction.dirMissing": "no dir is set on <html>.",
@@ -203,6 +205,8 @@
       "vscode.statusClean": "Bidi Lens: سليم",
       "vscode.statusCount": "Bidi Lens: عدد الملاحظات {n}",
       "vscode.statusTooltip": "ملاحظات Bidi Lens في هذا الملف. اضغط لفتح لوحة المشكلات.",
+      "vscode.helpLabel": "$(book) الدليل",
+      "vscode.helpTooltip": "افتح توثيق Bidi Lens ودليل الاستخدام.",
 
       "rule.page-direction": "لغة الصفحة هي \u00ab{lang}\u00bb، لكن {detail} لذلك تُعرض الصفحة من اليسار إلى اليمين.",
       "rule.page-direction.dirMissing": "سمة dir غير موجودة على <html>.",

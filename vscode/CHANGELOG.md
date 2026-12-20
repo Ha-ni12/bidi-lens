@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- Published on the Visual Studio Marketplace as `ha-ni12.bidi-lens` under the Hani Lab publisher.
+- README now includes the Problems-panel screenshot and Marketplace-first install instructions.
+- Added a small **Docs** status bar button and **Bidi Lens: Open documentation** command that open the usage guide in English or Arabic.
+- Version alignment with the shared 0.5.1 core. No rule changes.
+
 ## 0.5.0
 
 - JSX/TSX literal attribute strings (`placeholder`, `title`, `alt`) are now scanned and fixed through the shared core: tokens and digit groups get U+2066 / U+2069 inside the attribute value, and bidi controls inside the value are closed or removed.

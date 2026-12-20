@@ -30,6 +30,7 @@ let core = null;
 let diagnostics = null;
 let output = null;
 let statusBar = null;
+let helpBar = null;
 let workspaceScanUris = [];
 const cache = new Map(); // uriString -> { version, ext, findings, config, text }
 const timers = new Map(); // uriString -> timeout handle
@@ -66,6 +67,10 @@ function reportError(err) {
 function docsUrl(locale, rule) {
   const suffix = rule ? "#" + rule : "#rules";
   return DOCS_BASE + (locale === "ar" ? "ar/" : "") + "rules.html" + suffix;
+}
+
+function docsHomeUrl(locale) {
+  return DOCS_BASE + (locale === "ar" ? "ar/" : "");
 }
 
 function plainToVsRange(r) {
@@ -501,6 +506,23 @@ function updateStatusBar(document) {
   statusBar.show();
 }
 
+function updateHelpBar() {
+  if (!helpBar || !core) return;
+  const cfg = vscode.workspace.getConfiguration("bidiLens");
+  const locale = adapter.resolveLocale(cfg.get("language", "auto"), vscode.env.language || "en", null);
+  const i18n = core.BidiLens.i18n;
+  helpBar.text = i18n.t(locale, "vscode.helpLabel");
+  helpBar.tooltip = i18n.t(locale, "vscode.helpTooltip");
+  helpBar.command = "bidiLens.openDocs";
+  helpBar.show();
+}
+
+async function openDocsCommand() {
+  const cfg = vscode.workspace.getConfiguration("bidiLens");
+  const locale = adapter.resolveLocale(cfg.get("language", "auto"), vscode.env.language || "en", null);
+  return vscode.env.openExternal(vscode.Uri.parse(docsHomeUrl(locale)));
+}
+
 async function scanWorkspaceCommand() {
   if (!core) return;
   const uris = await vscode.workspace.findFiles(
@@ -578,7 +600,9 @@ async function activate(context) {
   output = vscode.window.createOutputChannel("Bidi Lens");
   statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.command = "workbench.actions.view.problems";
-  context.subscriptions.push(diagnostics, output, statusBar);
+  helpBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
+  helpBar.command = "bidiLens.openDocs";
+  context.subscriptions.push(diagnostics, output, statusBar, helpBar);
 
   const selector = [
     { language: "html" },
@@ -604,17 +628,20 @@ async function activate(context) {
     vscode.commands.registerCommand("bidiLens.fixAll", fixAllCommand),
     vscode.commands.registerCommand("bidiLens.applyFix", applyFixCommand),
     vscode.commands.registerCommand("bidiLens.scanWorkspace", scanWorkspaceCommand),
+    vscode.commands.registerCommand("bidiLens.openDocs", openDocsCommand),
     vscode.workspace.onDidOpenTextDocument((document) => schedule(document, 0)),
     vscode.workspace.onDidChangeTextDocument((event) => schedule(event.document, DEBOUNCE_MS)),
     vscode.workspace.onDidSaveTextDocument((document) => schedule(document, 0)),
     vscode.workspace.onDidCloseTextDocument(onCloseDocument),
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       updateStatusBar(editor && editor.document);
+      updateHelpBar();
     }),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("bidiLens")) {
         relintAll(0);
         if (vscode.window.activeTextEditor) updateStatusBar(vscode.window.activeTextEditor.document);
+        updateHelpBar();
       }
     })
   );
@@ -633,6 +660,7 @@ async function activate(context) {
 
   for (const document of vscode.workspace.textDocuments) schedule(document, 0);
   if (vscode.window.activeTextEditor) updateStatusBar(vscode.window.activeTextEditor.document);
+  updateHelpBar();
 }
 
 function deactivate() {
@@ -640,6 +668,7 @@ function deactivate() {
   timers.clear();
   workspaceScanUris = [];
   statusBar = null;
+  helpBar = null;
   core = null;
   diagnostics = null;
   output = null;

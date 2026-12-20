@@ -10,5 +10,6 @@
   "config.useConfigFile": "Read rules and language from bidi-lens.config.json in the workspace folder root. VS Code settings override the file per rule.",
   "config.rules": "Per-rule severity: off, warning, or error. Overrides bidi-lens.config.json. Rules: page-direction, rtl-block-ltr, unisolated-token, flipped-range, flipped-number, bidi-controls, bidi-override, invalid-dir, physical-css.",
   "command.scanWorkspace": "Scan workspace for bidi issues",
+  "command.openDocs": "Open documentation",
   "config.fixRanges": "Also isolate neutral-dash ranges to LTR when fixing (convention; off by default so ranges stay report-only)."
 }

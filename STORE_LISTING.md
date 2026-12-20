@@ -5,10 +5,10 @@
 | Field | Value |
 |---|---|
 | Name | Bidi Lens |
-| Version | 0.5.0 |
+| Version | 0.5.1 |
 | Category | Developer Tools |
 | Languages | English, Arabic |
-| Package | `release/bidi-lens-extension-0.5.0.zip` |
+| Package | `release/bidi-lens-extension-0.5.1.zip` |
 | Store icon | 128×128 PNG (`extension/icons/icon128.png`) |
 | Homepage / support | https://ha-ni12.github.io/bidi-lens/ · https://github.com/Ha-ni12/bidi-lens |
 | Privacy policy | https://ha-ni12.github.io/bidi-lens/privacy.html |
@@ -74,7 +74,7 @@ Where Bidi Lens differs (verified in this repo):
 
 - [ ] `npm test`, `npm run e2e`, `npm run test:vscode`, `npm run self` pass
 - [ ] `npm run release` built the zip, VSIX, and tarball
-- [ ] Load `release/bidi-lens-extension-0.5.0.zip` (or `extension/`) unpacked in Chrome/Chromium and smoke-test
+- [ ] Load `release/bidi-lens-extension-0.5.1.zip` (or `extension/`) unpacked in Chrome/Chromium and smoke-test
 - [ ] Screenshots captured
 - [ ] Privacy policy hosted and URL pasted into the dashboard
 - [ ] Permissions justification table pasted into the dashboard

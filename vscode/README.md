@@ -4,6 +4,8 @@ Content-level bidi linter and safe fixer for HTML and CSS, using the same rule e
 
 Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whether your **text still reads correctly** after it does: emails, URLs and phone numbers that are not isolated inside RTL text, unbalanced or hidden bidi control characters, RTL blocks that inherit left-to-right direction, invalid `dir` values, and physical CSS inside RTL scopes.
 
+![Bidi Lens diagnostics in the VS Code Problems panel](https://ha-ni12.github.io/bidi-lens/assets/vscode-problems-en.png)
+
 ## Features
 
 - **Diagnostics** in the Problems panel for `.html`, `.htm`, `.xhtml`, `.css`, `.md`, `.mdx`, `.vue`, `.svelte`, `.jsx` and `.tsx` files, including unsaved buffers. Each finding links to its rule page in the docs.
@@ -21,13 +23,20 @@ Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whethe
 - **Inline `<style>` blocks and `style=""` attributes** on RTL elements are scanned for physical CSS.
 - **English and Arabic** diagnostic messages and quick-fix titles, following the VS Code display language by default.
 - **Reads `bidi-lens.config.json`** from the workspace folder root, the same file the CLI uses.
+- **Docs button** in the status bar (and the **Bidi Lens: Open documentation** command) opens the usage guide, rules and install notes in English or Arabic.
 
 ## Install
 
-From a GitHub release, download `bidi-lens-0.5.0.vsix` and run:
+Install **Bidi Lens** from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=ha-ni12.bidi-lens): open **Extensions** (`Ctrl+Shift+X`), search for **Bidi Lens**, and click **Install** — or run:
 
 ```sh
-code --install-extension bidi-lens-0.5.0.vsix
+code --install-extension ha-ni12.bidi-lens
+```
+
+Offline or from a release, download `bidi-lens-0.5.1.vsix` from the [v0.5.1 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.1) and run:
+
+```sh
+code --install-extension bidi-lens-0.5.1.vsix
 ```
 
 Or in VS Code: **Extensions → … → Install from VSIX…**.
@@ -76,6 +85,7 @@ Only safe fixes are applied; `flipped-range` (unless `bidiLens.fixRanges` is ena
 
 - **Bidi Lens: Fix all safe issues in this file** — applies every safe fix to the active document in one undoable edit.
 - **Bidi Lens: Scan workspace** — lints workspace HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files into the Problems panel.
+- **Bidi Lens: Open documentation** — opens the usage guide in English or Arabic. The same link is available as the small **Docs** button in the status bar.
 
 ## Scope and limitations
 
