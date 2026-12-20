@@ -89,6 +89,9 @@ async function main() {
     `--user-data-dir=${userDataDir}`,
     `--extensions-dir=${extensionsDir}`,
     "--disable-gpu",
+    // GitHub's Ubuntu runners restrict unprivileged user namespaces (AppArmor),
+    // so the Electron sandbox cannot start; /dev/shm is also small in containers.
+    ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage", "--password-store=basic"] : []),
     "--skip-welcome",
     "--skip-release-notes",
     "--disable-workspace-trust",
