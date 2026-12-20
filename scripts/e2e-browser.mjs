@@ -197,12 +197,12 @@ async function launchBrowser(browserPath, extensionPath, port, userDataDir) {
     "--disable-sync",
     "--disable-features=Translate",
     "--window-size=1280,900",
-    ...(process.env.CI ? ["--headless=new"] : []),
+    ...(process.env.CI ? ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"] : []),
     `--load-extension=${extensionPath}`,
     `--disable-extensions-except=${extensionPath}`,
     "about:blank"
   ];
-  const child = spawn(browserPath, args, { stdio: verbose ? "inherit" : "ignore" });
+  const child = spawn(browserPath, args, { stdio: verbose || process.env.CI ? "inherit" : "ignore" });
   const version = await poll(async () => {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/version`);
