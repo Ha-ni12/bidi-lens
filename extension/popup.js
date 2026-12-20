@@ -10,7 +10,7 @@ const CORE_FILES = [
   "core/dom.js"
 ];
 
-const AUTO_FILES = [...CORE_FILES, "autofix.js"];
+const AUTO_FILES = ["compat.js", ...CORE_FILES, "autofix.js"];
 const AUTO_STORAGE_PREFIX = "bidi-lens:site:";
 const SETTINGS_KEY = "bidi-lens:settings";
 const BROAD_ORIGINS = ["http://*/*", "https://*/*"];
@@ -20,6 +20,9 @@ const ui = {
   scan: document.getElementById("scan"),
   fix: document.getElementById("fix"),
   copy: document.getElementById("copy"),
+  exportSettings: document.getElementById("exportSettings"),
+  importSettings: document.getElementById("importSettings"),
+  importFile: document.getElementById("importFile"),
   lang: document.getElementById("lang"),
   title: document.getElementById("pageTitle"),
   counts: document.getElementById("counts"),
@@ -907,6 +910,124 @@ async function onAutoDefaultToggle() {
   }
 }
 
+async function exportSettings() {
+  try {
+    const all = await chrome.storage.sync.get(null);
+    const settings = {};
+    for (const [key, value] of Object.entries(all || {})) {
+      if (key === SETTINGS_KEY) {
+        if (value && typeof value.autoDefault === "boolean") {
+          settings[key] = { autoDefault: value.autoDefault };
+        }
+      } else if (key.startsWith(AUTO_STORAGE_PREFIX)) {
+        const base = key.slice(AUTO_STORAGE_PREFIX.length);
+        if (!/^https?:\/\/[^/\s:]+$/.test(base)) continue;
+        const mode = modeFromConfig(value);
+        if (mode) settings[key] = { mode, updatedAt: Date.now() };
+      }
+    }
+    const payload = {
+      tool: "bidi-lens",
+      kind: "settings",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "bidi-lens-settings.json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setHint(t("settingsExported"), "info");
+  } catch (err) {
+    setHint(t("settingsImportFailed"), "error");
+  }
+}
+
+async function importSettingsFile(file) {
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    setHint(t("settingsInvalid"), "error");
+    return;
+  }
+  if (!data || data.tool !== "bidi-lens" || data.kind !== "settings" ||
+      !data.settings || typeof data.settings !== "object" || Array.isArray(data.settings)) {
+    setHint(t("settingsInvalid"), "error");
+    return;
+  }
+
+  try {
+    let skipped = 0;
+    const imported = data.settings;
+
+    if (imported[SETTINGS_KEY]) {
+      const wantDefault = !!imported[SETTINGS_KEY].autoDefault;
+      if (wantDefault) {
+        if (await ensureOrigins(BROAD_ORIGINS)) {
+          await chrome.storage.sync.set({ [SETTINGS_KEY]: { autoDefault: true } });
+          await registerGlobalAuto();
+          autoDefault = true;
+        } else {
+          skipped++;
+        }
+      } else {
+        await chrome.storage.sync.set({ [SETTINGS_KEY]: { autoDefault: false } });
+        await unregisterScript(GLOBAL_SCRIPT_ID);
+        autoDefault = false;
+      }
+    }
+
+    const updates = {};
+    for (const [key, value] of Object.entries(imported)) {
+      if (!key.startsWith(AUTO_STORAGE_PREFIX)) continue;
+      const base = key.slice(AUTO_STORAGE_PREFIX.length);
+      if (!/^https?:\/\/[^/\s:]+$/.test(base)) { skipped++; continue; }
+      const mode = modeFromConfig(value);
+      if (!mode) { skipped++; continue; }
+      if (mode === "auto" || mode === "rtl") {
+        if (!(await ensureOrigins([base + "/*"]))) { skipped++; continue; }
+        updates[key] = { mode, updatedAt: Date.now() };
+      } else if (autoDefault) {
+        updates[key] = { mode: "off", updatedAt: Date.now() };
+      } else {
+        await chrome.storage.sync.remove(key).catch(() => {});
+      }
+    }
+    if (Object.keys(updates).length) await chrome.storage.sync.set(updates);
+
+    for (const [key, value] of Object.entries(updates)) {
+      const base = key.slice(AUTO_STORAGE_PREFIX.length);
+      if (value.mode === "auto" || value.mode === "rtl") {
+        try {
+          await registerSite(base, value.mode);
+        } catch {
+          // reconcile repairs missing registrations on the next scan
+        }
+      } else {
+        await unregisterSite(base);
+        if (!autoDefault) {
+          try {
+            await chrome.permissions.remove({ origins: [base + "/*"] });
+          } catch {
+            // permission may be required by the host manifest or already gone
+          }
+        }
+      }
+    }
+    if (!autoDefault) await cleanupExplicitSites();
+    await runScan();
+    setHint(skipped ? t("settingsImportSkipped", { n: skipped }) : t("settingsImported"), skipped ? "error" : "info");
+  } catch (err) {
+    setHint(t("settingsImportFailed"), "error");
+  }
+}
+
 async function copyReport() {
   if (!lastReport) return;
   const text = JSON.stringify(lastReport, null, 2);
@@ -930,6 +1051,15 @@ ui.modeAuto.addEventListener("click", () => onSiteModeChange("auto"));
 ui.modeRtl.addEventListener("click", () => onSiteModeChange("rtl"));
 ui.autoDefault.addEventListener("change", onAutoDefaultToggle);
 ui.copy.addEventListener("click", copyReport);
+ui.exportSettings.addEventListener("click", exportSettings);
+ui.importSettings.addEventListener("click", () => {
+  ui.importFile.value = "";
+  ui.importFile.click();
+});
+ui.importFile.addEventListener("change", () => {
+  const file = ui.importFile.files && ui.importFile.files[0];
+  if (file) importSettingsFile(file);
+});
 ui.lang.addEventListener("click", () => {
   locale = locale === "ar" ? "en" : "ar";
   saveLocale();

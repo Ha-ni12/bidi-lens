@@ -47,20 +47,30 @@
 
   function readMode(callback) {
     var key = STORAGE_PREFIX + siteBase();
+    function handle(data) {
+      var stored = modeFromConfig(data && data[key]);
+      if (stored) {
+        callback(stored);
+        return;
+      }
+      var settings = data && data[SETTINGS_KEY];
+      callback(settings && settings.autoDefault ? "auto" : "off");
+    }
     try {
-      chrome.storage.sync.get([key, SETTINGS_KEY], function (data) {
-        if (chrome.runtime.lastError) {
-          callback("off");
-          return;
-        }
-        var stored = modeFromConfig(data && data[key]);
-        if (stored) {
-          callback(stored);
-          return;
-        }
-        var settings = data && data[SETTINGS_KEY];
-        callback(settings && settings.autoDefault ? "auto" : "off");
-      });
+      // Chrome MV3 and Firefox's browser namespace return a Promise when no
+      // callback is passed; older callback-only implementations fall back.
+      var pending = chrome.storage.sync.get([key, SETTINGS_KEY]);
+      if (pending && typeof pending.then === "function") {
+        pending.then(handle, function () { callback("off"); });
+      } else {
+        chrome.storage.sync.get([key, SETTINGS_KEY], function (data) {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            callback("off");
+            return;
+          }
+          handle(data);
+        });
+      }
     } catch (err) {
       callback("off");
     }

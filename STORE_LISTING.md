@@ -5,10 +5,10 @@
 | Field | Value |
 |---|---|
 | Name | Bidi Lens |
-| Version | 0.3.0 |
+| Version | 0.4.0 |
 | Category | Developer Tools |
 | Languages | English, Arabic |
-| Package | `release/bidi-lens-extension-0.3.0.zip` |
+| Package | `release/bidi-lens-extension-0.4.0.zip` |
 | Store icon | 128×128 PNG (`extension/icons/icon128.png`) |
 | Homepage / support | https://ha-ni12.github.io/bidi-lens/ · https://github.com/Ha-ni12/bidi-lens |
 | Privacy policy | https://ha-ni12.github.io/bidi-lens/privacy.html |
@@ -50,7 +50,7 @@ Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Persian, Urdu 
 
 ## Assets still to capture before submission
 
-- Screenshots: 1280×800 (or 640×400), up to 5 — suggested: popup with findings, Fix page Before/After, per-site mode selector (Off / Auto-fix / Force RTL) with Auto-fix by default, Force RTL on an LTR page, Arabic popup.
+- Screenshots: 1280×800 (or 640×400), up to 5. Generated promo captures live in `release/screenshots/` (regenerate with the promo script): `cws-01-findings-en.png`, `cws-02-before-after-en.png`, `cws-03-findings-ar.png`. Suggested additions if desired: per-site mode selector (Off / Auto-fix / Force RTL) with Auto-fix by default, Force RTL on an LTR page.
 - Small promo tile 440×280 (optional), large promo tile 920×680 (optional).
 - Privacy policy URL (host `PRIVACY.md`, e.g. on GitHub Pages or the repo).
 
@@ -72,7 +72,7 @@ Where Bidi Lens differs (verified in this repo):
 
 - [ ] `npm test`, `npm run e2e`, `npm run test:vscode`, `npm run self` pass
 - [ ] `npm run release` built the zip, VSIX, and tarball
-- [ ] Load `release/bidi-lens-extension-0.3.0.zip` (or `extension/`) unpacked in Chrome/Chromium and smoke-test
+- [ ] Load `release/bidi-lens-extension-0.4.0.zip` (or `extension/`) unpacked in Chrome/Chromium and smoke-test
 - [ ] Screenshots captured
 - [ ] Privacy policy hosted and URL pasted into the dashboard
 - [ ] Permissions justification table pasted into the dashboard

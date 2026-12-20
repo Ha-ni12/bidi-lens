@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- **Browser settings export / import**: the popup can export the global "Auto-fix by default" flag and per-site modes to `bidi-lens-settings.json`, and import them back. Imported site modes are registered when access is available; sites without access are skipped and reported.
+- **Firefox package**: `npm run pack:firefox` builds `release/bidi-lens-firefox-<version>.zip` (Firefox 142+, MV3, Gecko id, `data_collection_permissions`). `compat.js` maps the promise-based `browser` namespace onto `chrome`; `autofix.js` reads storage with promises (callback fallback). `web-ext lint`: 0 errors, 0 warnings; loads as a temporary add-on in Firefox 162 headless.
+- **Browser extension**: added `compat.js` to popup and auto-fix injection lists; Firefox keyboard shortcut still `Alt+Shift+B`.
+- **CWS promo captures**: 1280×800 screenshots generated under `release/screenshots/` from the popup UI.
+- **Accessibility check**: browser e2e now verifies accessible names on all popup buttons, alt attributes on images, labels on visible inputs, and `lang`/`dir`.
+
 ## 0.3.0
 
 - **Language server (`bidi-lens-lsp`)**: zero-dependency LSP over stdio for any editor client. Full-sync diagnostics for HTML, CSS, Markdown/MDX, Vue, Svelte and JSX/TSX; Quick Fixes; explicit non-preferred range convention fix; `source.fixAll.bidiLens` source action; reads `bidi-lens.config.json` from the workspace root.

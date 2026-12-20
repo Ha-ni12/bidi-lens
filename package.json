@@ -1,6 +1,6 @@
 {
   "name": "bidi-lens",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Content-level bidi linter for RTL text: HTML, CSS, Markdown, JSX/TSX. CLI, browser extension, and VS Code extension.",
   "type": "module",
   "bin": {
@@ -21,8 +21,9 @@
     "self": "node bin/bidi-lens.js extension --no-color",
     "pack:extension": "node scripts/pack-extension.mjs",
     "pack:vscode": "node scripts/pack-vscode.mjs",
-    "release": "node scripts/pack-extension.mjs && node scripts/pack-vscode.mjs && npm pack --pack-destination release",
-    "bench": "node scripts/bench.mjs"
+    "release": "node scripts/pack-extension.mjs && node scripts/pack-vscode.mjs && node scripts/pack-firefox.mjs && npm pack --pack-destination release",
+    "bench": "node scripts/bench.mjs",
+    "pack:firefox": "node scripts/pack-firefox.mjs"
   },
   "engines": {
     "node": ">=20"

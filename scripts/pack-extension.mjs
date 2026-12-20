@@ -82,7 +82,7 @@ for (const match of popupJs.matchAll(/"(core\/[a-z]+\.js|autofix\.js)"/g)) {
   requireFile(match[1], "popup.js reference");
 }
 for (const required of [
-  "manifest.json", "popup.html", "popup.css", "popup.js", "autofix.js",
+  "manifest.json", "popup.html", "popup.css", "popup.js", "autofix.js", "compat.js",
   "core/chars.js", "core/i18n.js", "core/tokens.js", "core/controls.js",
   "core/rules.js", "core/dom.js", "icons/icon16.png", "icons/icon32.png",
   "icons/icon48.png", "icons/icon64.png", "icons/icon128.png"

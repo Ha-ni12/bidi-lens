@@ -782,6 +782,64 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
         assert.ok(oneFixed, "per-finding Fix repairs exactly one finding");
         const afterOne = await page.cdp.eval(`document.body.innerHTML`);
         assert.notEqual(afterOne, beforeOne, "per-finding Fix changes the page");
+
+        // Settings export / import.
+        await popup3.cdp.eval(`document.getElementById("exportSettings").click()`);
+        const exported = await poll(async () => {
+          const hint = await popup3.cdp.eval(`document.getElementById("hint").textContent`);
+          return /Settings exported/.test(hint) ? hint : null;
+        }, 5000);
+        assert.ok(exported, "export settings gives feedback");
+        await popup3.cdp.eval(`(() => {
+          const input = document.getElementById("importFile");
+          const payload = {
+            tool: "bidi-lens",
+            kind: "settings",
+            version: 1,
+            settings: {
+              "bidi-lens:settings": { autoDefault: false },
+              "bidi-lens:site:https://imported.example": { mode: "auto" }
+            }
+          };
+          const file = new File([JSON.stringify(payload)], "bidi-lens-settings.json", { type: "application/json" });
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          input.files = dt.files;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        })()`);
+        const imported = await poll(async () => {
+          const s = await popup3.cdp.eval(`(async () => {
+            const data = await chrome.storage.sync.get(["bidi-lens:site:https://imported.example"]);
+            return {
+              site: data["bidi-lens:site:https://imported.example"] || null,
+              hint: document.getElementById("hint").textContent
+            };
+          })()`);
+          return s.site && s.site.mode === "auto" && /Settings imported/.test(s.hint) ? s : null;
+        }, 8000);
+        assert.ok(imported, "settings import applies site modes");
+        await popup3.cdp.eval(`(async () => {
+          await chrome.storage.sync.remove([
+            "bidi-lens:site:https://imported.example",
+            "bidi-lens:settings"
+          ]);
+          try {
+            await chrome.scripting.unregisterContentScripts({ ids: ["bidi-lens-auto-https___imported_example"] });
+          } catch {}
+        })()`);
+        // Basic accessibility audit: accessible names, alt attributes, labels.
+        const a11y = await popup3.cdp.eval(`(() => {
+          const buttons = Array.from(document.querySelectorAll("button"));
+          const unnamed = buttons.filter((b) => !(b.textContent.trim() || b.getAttribute("aria-label") || b.getAttribute("title"))).map((b) => b.id || b.className);
+          const badImgs = Array.from(document.querySelectorAll("img")).filter((i) => !i.hasAttribute("alt")).map((i) => i.getAttribute("src"));
+          const badInputs = Array.from(document.querySelectorAll("input")).filter((i) => !i.hidden && i.type !== "hidden" && !(i.labels && i.labels.length) && !i.getAttribute("aria-label")).map((i) => i.id);
+          return { unnamed, badImgs, badInputs, lang: document.documentElement.lang, dir: document.documentElement.dir };
+        })()`);
+        assert.deepEqual(a11y.unnamed, [], "every popup button has an accessible name");
+        assert.deepEqual(a11y.badImgs, [], "every popup image has an alt attribute");
+        assert.deepEqual(a11y.badInputs, [], "every visible popup input has a label");
+        assert.equal(a11y.lang, "en");
+        assert.equal(a11y.dir, "ltr");
       } finally {
         popup3.cdp.close();
         await closeTarget(browser, popup3.target.id);
@@ -847,7 +905,7 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
 /* ------------------------------------------------------- Phase C: auto-fix */
 
 const AUTO_FILES_LIST = [
-  "core/chars.js", "core/tokens.js", "core/controls.js", "core/rules.js", "core/dom.js", "autofix.js"
+  "compat.js", "core/chars.js", "core/tokens.js", "core/controls.js", "core/rules.js", "core/dom.js", "autofix.js"
 ];
 const ORIGINAL_INITIAL = "راسلنا على user@example.com أو +90 555 123 4567";
 const SITE_SCRIPT_ID = "bidi-lens-auto-http___127_0_0_1";

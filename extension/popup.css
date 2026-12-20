@@ -593,7 +593,8 @@ html[lang="ar"] .finding-fix {
   border-top: 1px solid var(--line);
 }
 
-.foot-actions { display: flex; gap: 8px; }
+.foot-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.foot-actions .btn { height: 32px; padding-inline: 10px; font-size: 12px; }
 
 .hint {
   font-size: 11px;

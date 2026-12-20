@@ -56,11 +56,15 @@
     <div class="foot-actions">
       <button id="fix" class="btn btn-fix" type="button" disabled>Fix page</button>
       <button id="copy" class="btn" type="button" disabled>Copy JSON</button>
+      <button id="exportSettings" class="btn" type="button">Export settings</button>
+      <button id="importSettings" class="btn" type="button">Import settings</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
     </div>
     <span class="hint" id="hint">No data leaves the browser.</span>
   </footer>
   </div>
 
+  <script src="compat.js"></script>
   <script src="core/i18n.js"></script>
   <script src="popup.js"></script>
 </body>

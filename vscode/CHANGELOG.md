@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Version alignment with the shared 0.4.0 core (browser settings export/import, Firefox package). No VS Code UI changes.
+
 ## 0.3.0
 
 - Version alignment with the shared 0.3.0 core (faster fix engine, LSP server available separately as `bidi-lens-lsp`). No VS Code UI changes.

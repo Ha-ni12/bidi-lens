@@ -239,7 +239,7 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
 ```json
 {
   "tool": "bidi-lens",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6, "fixed": 0 },
   "results": [
     {
@@ -267,10 +267,10 @@ CSS findings add a `selector` field naming the RTL-scoped selector. Control find
 
 ### Install
 
-Download `bidi-lens-0.3.0.vsix` from the [v0.3.0 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.3.0) and install it:
+Download `bidi-lens-0.4.0.vsix` from the [v0.4.0 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.4.0) and install it:
 
 ```sh
-code --install-extension bidi-lens-0.3.0.vsix
+code --install-extension bidi-lens-0.4.0.vsix
 ```
 
 Or run **Extensions → … → Install from VSIX…** in VS Code. From a checkout, `npm run pack:vscode` builds `release/bidi-lens-<version>.vsix`. Marketplace publishing is a manual step for now.
@@ -323,6 +323,7 @@ Scope: HTML, CSS, Markdown/MDX, Vue, Svelte and JSX/TSX text. No computed styles
   - **Force RTL** sets `direction: rtl !important` inline on `<html>` and `<body>` through the CSSOM (so a page's `style-src` CSP cannot block it) without rewriting any text, and its content script runs at `document_start` so the page does not flash left-to-right. Elements with their own explicit `dir` (code blocks, embedded widgets) keep it. Switching Off restores the previous inline values.
   - **Off** stops the observer or removes the forced direction on the open tab, removes the stored mode, unregisters the script and drops the narrow site permission. Fixes already applied to the open tab stay until you reload.
 - **Auto-fix by default** (global, off by default): a checkbox in the popup turns automatic fixing on for every new http(s) site. Enabling it asks for the broad optional host permission (`http://*/*`, `https://*/*`) and registers one content script for all http(s) sites; sites without a stored mode then use Auto-fix, while a per-site **Off** or **Force RTL** overrides the default. Turning it off removes the broad grant and the global script; explicit per-site modes keep working when their narrow origins survive, otherwise Chrome is asked for those origins in the same click and any that are still denied are cleaned up. If you revoke the broad access in Chrome's extension settings, the next popup open turns the setting back off.
+- **Export / Import settings** in the footer: downloads or restores a `bidi-lens-settings.json` file with the global Auto-fix by default flag and per-site modes. Imported modes are registered when access is available; sites without access are skipped.
 - Language button in the header: switches the popup between English and Arabic (RTL layout), persists the choice, and follows the browser language on first run. In Arabic, code fragments inside messages and fix suggestions are isolated with `<bdi dir="ltr">` so tags and code fragments keep their order.
 - The popup follows the portfolio design system on a near-black canvas with hairline borders, monospace metadata, system fonts only, light theme via `prefers-color-scheme`, reduced-motion support, and a palette drawn from the logo (blue `#0052cc` / light blue `#5aa9ff`, green `#00c853` / `#00e676`). Rounded corners come from a transparent viewport with a rounded `.app` surface.
 - Highlights findings in the page: text-level findings use the CSS Custom Highlight API (amber for warnings, red for errors), element-level findings get an outline.
@@ -340,6 +341,10 @@ Scope: HTML, CSS, Markdown/MDX, Vue, Svelte and JSX/TSX text. No computed styles
 ### Why a DOM scanner if there is a CLI?
 
 Server-rendered source and the rendered DOM disagree more often than they should: `dir="auto"` has to be resolved, styles can set `direction` without a `dir` attribute, computed `text-align` is invisible to a static scan, and SPAs assemble text at runtime. The DOM mode reads what the browser actually resolved. The trade-off is that its findings carry a CSS selector and a snippet instead of a source line, which is why the CLI still exists for CI.
+
+### Firefox package
+
+`npm run pack:firefox` builds `release/bidi-lens-firefox-<version>.zip` for Firefox 142+ (MV3, Gecko id `bidi-lens@ha-ni12.github.io`, `data_collection_permissions: none`). `compat.js` maps Firefox's promise-based `browser` namespace onto `chrome` for the popup and content scripts, and `autofix.js` reads storage with promises. The package passes `web-ext lint` with 0 errors/warnings and loads as a temporary add-on in Firefox 162 headless; interactive popup testing in Firefox is still manual.
 
 ## Limitations
 
@@ -359,11 +364,13 @@ Server-rendered source and the rendered DOM disagree more often than they should
 ```sh
 npm run pack:extension   # validate extension/ and build release/bidi-lens-extension-<version>.zip
 npm run pack:vscode      # stage the shared core and build release/bidi-lens-<version>.vsix
-npm run release          # extension zip + VS Code VSIX + npm tarball
+npm run pack:firefox     # build release/bidi-lens-firefox-<version>.zip (Firefox MV3)
+npm run release          # Chrome zip + Firefox zip + VS Code VSIX + npm tarball
 ```
 
 - The browser extension zip is the Chrome Web Store upload (or unzip / Load unpacked for a local install). It contains only runtime files; the icon SVG sources are left out.
 - The VS Code VSIX bundles the shared core under `vscode/vendor/` (generated and git-ignored) and is attached to the GitHub release.
+- The Firefox zip is a temporary-load/AMO package: the manifest gets a Gecko id (`bidi-lens@ha-ni12.github.io`, minimum Firefox 142) and `compat.js` maps the promise-based `browser` namespace onto `chrome` for the popup and content scripts.
 - The packager fails if the manifest version differs from `package.json`, the manifest description exceeds 132 characters, or the manifest / popup references a missing file.
 - Store listing copy and permission justifications live in `STORE_LISTING.md`; the privacy policy is `PRIVACY.md`; history is in `CHANGELOG.md`.
 - Nothing is published automatically: `npm publish`, the Chrome Web Store upload, and VS Code Marketplace publishing are manual steps. `release/` is git-ignored.

@@ -55,6 +55,7 @@ jobs:
         with:
           name: bidi-lens-node${{ matrix.node }}
           path: |
-            release/*.zip
+            release/bidi-lens-extension-*.zip
+            release/bidi-lens-firefox-*.zip
             release/*.vsix
             release/*.tgz
