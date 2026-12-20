@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مرجع القواعد — Bidi Lens</title>
+  <meta name="description" content="مرجع قواعد Bidi Lens: اتجاه الصفحة، الكتل العربية، الرموز بلا عزل، اتجاه النطاقات، أرقام الهواتف، محارف التحكم، التجاوز، dir غير الصالح، خصائص CSS الفيزيائية، والمحاذاة.">
+  <meta name="theme-color" content="#08090a">
+  <link rel="canonical" href="https://ha-ni12.github.io/bidi-lens/ar/rules.html">
+  <link rel="alternate" hreflang="en" href="https://ha-ni12.github.io/bidi-lens/rules.html">
+  <link rel="alternate" hreflang="ar" href="https://ha-ni12.github.io/bidi-lens/ar/rules.html">
+  <link rel="icon" type="image/png" href="../assets/icon32.png">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="../" aria-label="الصفحة الرئيسية لـ Bidi Lens">
+        <img class="brand-logo" src="../assets/icon64.png" width="30" height="30" alt="">
+        <span><bdi dir="ltr">Bidi Lens</bdi></span>
+      </a>
+      <nav class="nav-links" aria-label="التنقل الرئيسي">
+        <a href="../#problem">المشكلة</a>
+        <a href="../#how">كيف تعمل</a>
+        <a href="../#rules">القواعد</a>
+        <a href="../#compare">المقارنة</a>
+        <a href="../#install">التثبيت</a>
+        <a href="https://github.com/Ha-ni12/bidi-lens"><bdi dir="ltr">GitHub</bdi></a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm btn-lang" href="../rules.html" lang="en" hreflang="en" title="Switch to English" aria-label="Switch to English">EN</a>
+        <a class="btn btn-primary btn-sm" href="../#install">ابدأ الآن</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="section" style="border-top: 0;">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">مرجع القواعد</p>
+          <h1 style="font-size: clamp(30px, 4.2vw, 46px); margin-bottom: 14px;">القواعد</h1>
+          <p class="section-lead">
+            كل ملاحظة تعود إلى واحدة من هذه القواعد. أسماء القواعد ثابتة في <bdi dir="ltr">CLI</bdi> ومخرجات
+            <bdi dir="ltr">JSON/SARIF</bdi> و<code>bidi-lens.config.json</code> وإعدادات <bdi dir="ltr">VS Code</bdi>.
+            استخدم اسم القاعدة في تعليق الكتم أو اضبطها على <code>"off"</code> أو <code>"warning"</code> أو
+            <code>"error"</code> في الإعدادات.
+          </p>
+        </div>
+
+        <div class="grid grid-2">
+          <article class="card" id="page-direction">
+            <span class="tag tag-red">page-direction</span>
+            <p><strong>الخطورة:</strong> خطأ · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> وإضافة المتصفح (مستوى الصفحة).</p>
+            <p>صفحة عربية مثل <code>lang="ar"</code> بلا <code>dir="rtl"</code> أو <code>dir="auto"</code> تُعرض من اليسار إلى اليمين.</p>
+            <pre><code>&lt;html lang="ar"&gt;   &lt;!-- يُبلَّغ عنه --&gt;
+&lt;html lang="ar" dir="rtl"&gt;</code></pre>
+            <p><strong>الإصلاح:</strong> يضيف <code>dir="rtl"</code> عند غياب <code>dir</code>. ويُترك <code>dir="ltr"</code> الصريح على <code>&lt;html&gt;</code> للمراجعة.</p>
+          </article>
+
+          <article class="card" id="rtl-block-ltr">
+            <span class="tag tag-amber">rtl-block-ltr</span>
+            <p><strong>الخطورة:</strong> تحذير · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> وإضافة المتصفح.</p>
+            <p>كتلة نصية معظمها من اليمين إلى اليسار لكنها ترث اتجاهاً من اليسار إلى اليمين، فتبدأ أسطرها من الجهة الخاطئة.</p>
+            <pre><code>&lt;div&gt;هذه فقرة عربية داخل صفحة إنجليزية.&lt;/div&gt;</code></pre>
+            <p><strong>الإصلاح:</strong> يضيف <code>dir="rtl"</code>. استخدم <code>dir="auto"</code> يدوياً لمحتوى المستخدمين.</p>
+          </article>
+
+          <article class="card" id="unisolated-token">
+            <span class="tag tag-amber">unisolated-token</span>
+            <p><strong>الخطورة:</strong> تحذير · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> وإضافة المتصفح.</p>
+            <p>بريد إلكتروني أو رابط أو نطاق داخل نص من اليمين إلى اليسار بلا عزل. قد تتحرك علامات الترقيم وفواصل الأسطر حوله.</p>
+            <pre><code>&lt;p&gt;راسلنا على user@example.com أو زر example.org&lt;/p&gt;</code></pre>
+            <p><strong>الإصلاح:</strong> يغلّف الرمز بـ <code>&lt;bdi dir="ltr"&gt;…&lt;/bdi&gt;</code> (أو <bdi dir="ltr">U+2066/U+2069</bdi> داخل السمات وفي <bdi dir="ltr">DOM</bdi> الحي).</p>
+          </article>
+
+          <article class="card" id="flipped-range">
+            <span class="tag tag-amber">flipped-range</span>
+            <p><strong>الخطورة:</strong> تحذير · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> وإضافة المتصفح.</p>
+            <p>أرقام تفصل بينها شرطة محايدة (<code>1–9</code>، <code>10 — 20</code>، <code>3 - 5</code>، <code>1…9</code>). يتبع النطاق اتجاه الفقرة، لذا يُقرأ في العربية من اليمين إلى اليسار — البداية على اليمين.</p>
+            <pre><code>&lt;p&gt;المدة 1–9 دقائق&lt;/p&gt;
+&lt;p&gt;المدة &lt;bdi dir="ltr"&gt;1–9&lt;/bdi&gt; دقائق&lt;/p&gt; &lt;!-- اتفاق LTR --&gt;</code></pre>
+            <p><strong>الإصلاح:</strong> للتبليغ فقط افتراضياً. اختَر العزل عبر <code>--fix-ranges</code> أو الإعداد <code>"fixRanges": true</code> أو <code>bidiLens.fixRanges</code> في <bdi dir="ltr">VS Code</bdi>، أو استخدم الإصلاح السريع الصريح للاتفاق في <bdi dir="ltr">VS Code</bdi>.</p>
+          </article>
+
+          <article class="card" id="flipped-number">
+            <span class="tag tag-amber">flipped-number</span>
+            <p><strong>الخطورة:</strong> تحذير · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> وإضافة المتصفح.</p>
+            <p>أرقام الهواتف التي تبدأ بعلامة <code>+</code> ومجموعات الأرقام المفصولة بمسافات قد تفقد شكلها في النص من اليمين إلى اليسار.</p>
+            <pre><code>&lt;p&gt;اتصل +90 555 123 4567&lt;/p&gt;</code></pre>
+            <p><strong>الإصلاح:</strong> يغلّف الرقم بـ <code>&lt;bdi dir="ltr"&gt;…&lt;/bdi&gt;</code> أو <bdi dir="ltr">U+2066/U+2069</bdi>.</p>
+          </article>
+
+          <article class="card" id="bidi-controls">
+            <span class="tag tag-red">bidi-controls</span>
+            <p><strong>الخطورة:</strong> خطأ · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> وإضافة المتصفح؛ وأي ملف مع <code>--trojan-source</code>.</p>
+            <p>محارف <bdi dir="ltr">LRI/RLI/FSI/LRE/RLE/LRO/RLO</bdi> غير مغلقة، أو <bdi dir="ltr">PDI/PDF</bdi> زائد. تأثيرها يتسرب إلى بقية النص.</p>
+            <pre><code>&lt;p&gt;نص فيه &#x2066;بلا إغلاق&lt;/p&gt;</code></pre>
+            <p><strong>الإصلاح:</strong> يغلق المحارف غير المغلقة في نهاية النص ويزيل الإغلاق الزائد. و<code>--trojan-source</code> يبلّغ عن كل محرف تحكم مخفي في أي ملف كخطأ ولا يعدّل شيئاً.</p>
+          </article>
+
+          <article class="card" id="bidi-override">
+            <span class="tag tag-amber">bidi-override</span>
+            <p><strong>الخطورة:</strong> تحذير · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> وإضافة المتصفح؛ وخطأ مع <code>--trojan-source</code>.</p>
+            <p>محارف <bdi dir="ltr">LRO/RLO</bdi> قد تعيد ترتيب النص بصرياً دون تغيير الحروف (فئة <bdi dir="ltr">Trojan Source</bdi>).</p>
+            <pre><code>&lt;p&gt;نص فيه &#x202E;مقلوب&#x202C; تحكم&lt;/p&gt;</code></pre>
+            <p><strong>الإصلاح:</strong> لا يوجد — مراجعة يدوية. استخدم <code>&lt;bdi&gt;</code> أو <code>dir</code> بدلاً منه.</p>
+          </article>
+
+          <article class="card" id="invalid-dir">
+            <span class="tag tag-amber">invalid-dir</span>
+            <p><strong>الخطورة:</strong> تحذير · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> وإضافة المتصفح.</p>
+            <p><code>dir="sideways"</code> أو <code>dir=""</code> الفارغة؛ يتجاهلها المتصفح لكن المصدر مضلل.</p>
+            <pre><code>&lt;div dir="sideways"&gt;نص عربي&lt;/div&gt;</code></pre>
+            <p><strong>الإصلاح:</strong> يزيل السمة غير الصالحة. استخدم <code>ltr</code> أو <code>rtl</code> أو <code>auto</code> إن كان هناك اتجاه مقصود.</p>
+          </article>
+
+          <article class="card" id="physical-css">
+            <span class="tag tag-amber">physical-css</span>
+            <p><strong>الخطورة:</strong> تحذير · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> (ملفات <bdi dir="ltr">CSS</bdi> وكتل <code>&lt;style&gt;</code> و<code>style=""</code> على عناصر <bdi dir="ltr">RTL</bdi>).</p>
+            <p>خصائص أو قيم <code>left</code>/<code>right</code> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi> صريح.</p>
+            <pre><code>[dir="rtl"] .card { margin-left: 12px; text-align: left; }</code></pre>
+            <p><strong>الإصلاح:</strong> يعيد الكتابة إلى مقابل منطقي: <code>margin-inline-end</code> و<code>text-align: end</code> وغيرها.</p>
+          </article>
+
+          <article class="card" id="rtl-text-align">
+            <span class="tag tag-amber">rtl-text-align</span>
+            <p><strong>الخطورة:</strong> تحذير · <strong>المكان:</strong> إضافة المتصفح فقط (تحتاج الأنماط المحسوبة).</p>
+            <p>كتلة معظمها من اليمين إلى اليسار وقيمة <code>text-align</code> المحسوبة لها <code>left</code>، فيبدأ نصها من الجهة الخاطئة.</p>
+            <pre><code>&lt;div dir="rtl" style="text-align: left"&gt;نص عربي&lt;/div&gt;</code></pre>
+            <p><strong>الإصلاح:</strong> «إصلاح الصفحة» في إضافة المتصفح يضبط <code>text-align: start</code> ضمنياً؛ المدققات الثابتة لا ترى الأنماط المحسوبة.</p>
+          </article>
+        </div>
+
+        <div class="privacy-strip" style="margin-top: 16px;">
+          <span class="dot" aria-hidden="true"></span>
+          <span>
+            <strong>اكتم سطراً أو كتلة.</strong>
+            <code>&lt;!-- bidi-lens-disable-next-line [rules] --&gt;</code>،
+            <code>&lt;!-- bidi-lens-disable-line [rules] --&gt;</code>،
+            <code>&lt;!-- bidi-lens-disable [rules] --&gt;</code> … <code>&lt;!-- bidi-lens-enable --&gt;</code>.
+            وتعليقات <bdi dir="ltr">CSS</bdi> و<bdi dir="ltr">JSX</bdi> تدعم التوجيهات نفسها. احذف أسماء القواعد لكتم كل القواعد في السطر.
+          </span>
+        </div>
+
+        <div class="hero-actions" style="margin-top: 24px; margin-bottom: 0;">
+          <a class="btn btn-primary" href="../">العودة إلى النظرة العامة</a>
+          <a class="btn" href="../#install">ثبّت <bdi dir="ltr">Bidi Lens</bdi></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
+      <span>© 2026 هاني الشلال · رخصة <bdi dir="ltr">MIT</bdi></span>
+      <span><a href="../">Bidi Lens</a> · <a href="https://github.com/Ha-ni12/bidi-lens"><bdi dir="ltr">GitHub</bdi></a></span>
+    </div>
+  </footer>
+</body>
+</html>

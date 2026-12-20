@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rule reference — Bidi Lens</title>
+  <meta name="description" content="Bidi Lens rule reference: page direction, RTL blocks, unisolated tokens, range direction, phone numbers, bidi controls, overrides, invalid dir, physical CSS, and text alignment.">
+  <meta name="theme-color" content="#08090a">
+  <link rel="canonical" href="https://ha-ni12.github.io/bidi-lens/rules.html">
+  <link rel="alternate" hreflang="en" href="https://ha-ni12.github.io/bidi-lens/rules.html">
+  <link rel="alternate" hreflang="ar" href="https://ha-ni12.github.io/bidi-lens/ar/rules.html">
+  <link rel="icon" type="image/png" href="assets/icon32.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="./" aria-label="Bidi Lens home">
+        <img class="brand-logo" src="assets/icon64.png" width="30" height="30" alt="">
+        <span>Bidi Lens</span>
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="./#problem">Problem</a>
+        <a href="./#how">How it works</a>
+        <a href="./#rules">Rules</a>
+        <a href="./#compare">Compare</a>
+        <a href="./#install">Install</a>
+        <a href="https://github.com/Ha-ni12/bidi-lens">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm btn-lang" href="ar/rules.html" lang="ar" hreflang="ar" title="التبديل إلى العربية" aria-label="Switch to Arabic">ع</a>
+        <a class="btn btn-primary btn-sm" href="./#install">Get started</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="section" style="border-top: 0;">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Rule reference</p>
+          <h1 style="font-size: clamp(32px, 4.4vw, 46px); margin-bottom: 14px;">Rules</h1>
+          <p class="section-lead">
+            Every finding maps to one of these rules. Rule names are stable across the CLI, JSON/SARIF
+            output, <code>bidi-lens.config.json</code> and the VS Code settings. Use the rule name in a
+            suppression comment or set it to <code>"off"</code>, <code>"warning"</code> or
+            <code>"error"</code> in config.
+          </p>
+        </div>
+
+        <div class="grid grid-2">
+          <article class="card" id="page-direction">
+            <span class="tag tag-red">page-direction</span>
+            <p><strong>Severity:</strong> error · <strong>Where:</strong> CLI, VS Code, browser extension (page-level).</p>
+            <p>An RTL page language such as <code>lang="ar"</code> without <code>dir="rtl"</code> or <code>dir="auto"</code> renders left-to-right.</p>
+            <pre><code>&lt;html lang="ar"&gt;   &lt;!-- reported --&gt;
+&lt;html lang="ar" dir="rtl"&gt;</code></pre>
+            <p><strong>Fix:</strong> adds <code>dir="rtl"</code> when <code>dir</code> is missing. An explicit <code>dir="ltr"</code> on <code>&lt;html&gt;</code> is left for review.</p>
+          </article>
+
+          <article class="card" id="rtl-block-ltr">
+            <span class="tag tag-amber">rtl-block-ltr</span>
+            <p><strong>Severity:</strong> warning · <strong>Where:</strong> CLI, VS Code, browser extension.</p>
+            <p>A prose block that is mostly RTL inherits left-to-right direction, so its lines start on the wrong side.</p>
+            <pre><code>&lt;div&gt;هذه فقرة عربية داخل صفحة إنجليزية.&lt;/div&gt;</code></pre>
+            <p><strong>Fix:</strong> adds <code>dir="rtl"</code>. Use <code>dir="auto"</code> manually for user-generated text.</p>
+          </article>
+
+          <article class="card" id="unisolated-token">
+            <span class="tag tag-amber">unisolated-token</span>
+            <p><strong>Severity:</strong> warning · <strong>Where:</strong> CLI, VS Code, browser extension.</p>
+            <p>An email, URL or bare domain inside RTL text without an isolate. Punctuation and line breaks can move around it.</p>
+            <pre><code>&lt;p&gt;راسلنا على user@example.com أو زر example.org&lt;/p&gt;</code></pre>
+            <p><strong>Fix:</strong> wraps the token in <code>&lt;bdi dir="ltr"&gt;…&lt;/bdi&gt;</code> (or U+2066/U+2069 inside attributes and the live DOM).</p>
+          </article>
+
+          <article class="card" id="flipped-range">
+            <span class="tag tag-amber">flipped-range</span>
+            <p><strong>Severity:</strong> warning · <strong>Where:</strong> CLI, VS Code, browser extension.</p>
+            <p>Digits split by a neutral dash (<code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code>). The range follows the paragraph direction, so in Arabic it reads right-to-left — start on the right.</p>
+            <pre><code>&lt;p&gt;المدة 1–9 دقائق&lt;/p&gt;
+&lt;p&gt;المدة &lt;bdi dir="ltr"&gt;1–9&lt;/bdi&gt; دقائق&lt;/p&gt; &lt;!-- LTR convention --&gt;</code></pre>
+            <p><strong>Fix:</strong> report-only by default. Opt into isolation with <code>--fix-ranges</code>, config <code>"fixRanges": true</code>, VS Code <code>bidiLens.fixRanges</code>, or apply the explicit VS Code convention Quick Fix.</p>
+          </article>
+
+          <article class="card" id="flipped-number">
+            <span class="tag tag-amber">flipped-number</span>
+            <p><strong>Severity:</strong> warning · <strong>Where:</strong> CLI, VS Code, browser extension.</p>
+            <p>Phone numbers with a leading <code>+</code> and space-separated digit groups can lose their shape in RTL text.</p>
+            <pre><code>&lt;p&gt;اتصل +90 555 123 4567&lt;/p&gt;</code></pre>
+            <p><strong>Fix:</strong> wraps the number in <code>&lt;bdi dir="ltr"&gt;…&lt;/bdi&gt;</code> or U+2066/U+2069.</p>
+          </article>
+
+          <article class="card" id="bidi-controls">
+            <span class="tag tag-red">bidi-controls</span>
+            <p><strong>Severity:</strong> error · <strong>Where:</strong> CLI, VS Code, browser extension; also raw files with <code>--trojan-source</code>.</p>
+            <p>Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO controls, or a stray PDI/PDF. Their effect leaks into the rest of the text.</p>
+            <pre><code>&lt;p&gt;نص فيه &#x2066;بلا إغلاق&lt;/p&gt;</code></pre>
+            <p><strong>Fix:</strong> closes unclosed controls at the end of the text and removes stray closers. <code>--trojan-source</code> reports every hidden control in any file as an error and never edits.</p>
+          </article>
+
+          <article class="card" id="bidi-override">
+            <span class="tag tag-amber">bidi-override</span>
+            <p><strong>Severity:</strong> warning · <strong>Where:</strong> CLI, VS Code, browser extension; error with <code>--trojan-source</code>.</p>
+            <p>LRO/RLO controls can visually reorder text without changing the characters (the Trojan Source class).</p>
+            <pre><code>&lt;p&gt;نص فيه &#x202E;مقلوب&#x202C; تحكم&lt;/p&gt;</code></pre>
+            <p><strong>Fix:</strong> none — manual review. Use <code>&lt;bdi&gt;</code> or <code>dir</code> instead.</p>
+          </article>
+
+          <article class="card" id="invalid-dir">
+            <span class="tag tag-amber">invalid-dir</span>
+            <p><strong>Severity:</strong> warning · <strong>Where:</strong> CLI, VS Code, browser extension.</p>
+            <p><code>dir="sideways"</code> or an empty <code>dir=""</code>; browsers ignore it, but the source is misleading.</p>
+            <pre><code>&lt;div dir="sideways"&gt;نص عربي&lt;/div&gt;</code></pre>
+            <p><strong>Fix:</strong> removes the invalid attribute. Use <code>ltr</code>, <code>rtl</code> or <code>auto</code> if a direction was intended.</p>
+          </article>
+
+          <article class="card" id="physical-css">
+            <span class="tag tag-amber">physical-css</span>
+            <p><strong>Severity:</strong> warning · <strong>Where:</strong> CLI, VS Code (CSS files, <code>&lt;style&gt;</code> blocks and <code>style=""</code> on RTL elements).</p>
+            <p>Physical <code>left</code>/<code>right</code> properties or values inside an explicit RTL scope.</p>
+            <pre><code>[dir="rtl"] .card { margin-left: 12px; text-align: left; }</code></pre>
+            <p><strong>Fix:</strong> rewrites to logical equivalents: <code>margin-inline-end</code>, <code>text-align: end</code>, and so on.</p>
+          </article>
+
+          <article class="card" id="rtl-text-align">
+            <span class="tag tag-amber">rtl-text-align</span>
+            <p><strong>Severity:</strong> warning · <strong>Where:</strong> browser extension only (needs computed styles).</p>
+            <p>An RTL-majority block whose computed <code>text-align</code> is <code>left</code>, so its text starts on the wrong side.</p>
+            <pre><code>&lt;div dir="rtl" style="text-align: left"&gt;نص عربي&lt;/div&gt;</code></pre>
+            <p><strong>Fix:</strong> the browser extension's <strong>Fix page</strong> sets inline <code>text-align: start</code>; static scanners cannot see computed styles.</p>
+          </article>
+        </div>
+
+        <div class="privacy-strip" style="margin-top: 16px;">
+          <span class="dot" aria-hidden="true"></span>
+          <span>
+            <strong>Suppress one line or a block.</strong>
+            <code>&lt;!-- bidi-lens-disable-next-line [rules] --&gt;</code>,
+            <code>&lt;!-- bidi-lens-disable-line [rules] --&gt;</code>,
+            <code>&lt;!-- bidi-lens-disable [rules] --&gt;</code> … <code>&lt;!-- bidi-lens-enable --&gt;</code>.
+            CSS and JSX comments support the same directives. Omit rules to suppress every rule on the line.
+          </span>
+        </div>
+
+        <div class="hero-actions" style="margin-top: 24px; margin-bottom: 0;">
+          <a class="btn btn-primary" href="./">Back to the overview</a>
+          <a class="btn" href="./#install">Install Bidi Lens</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
+      <span>© 2026 Hani Al-Shalal · MIT License</span>
+      <span><a href="./">Bidi Lens</a> · <a href="https://github.com/Ha-ni12/bidi-lens">GitHub</a></span>
+    </div>
+  </footer>
+</body>
+</html>

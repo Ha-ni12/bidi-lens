@@ -85,7 +85,7 @@ async function runChecks() {
   const settingsUri = uriOf("settings.html");
   const configUri = uriOf("config.html");
   const cssUri = uriOf("styles.css");
-  const notesUri = uriOf("notes.md");
+  const notesUri = uriOf("notes.txt");
 
   const cfg = vscode.workspace.getConfiguration("bidiLens");
   await cfg.update("language", "en", vscode.ConfigurationTarget.Global);
@@ -110,7 +110,7 @@ async function runChecks() {
     assert.equal(diagnostic.severity, vscode.DiagnosticSeverity.Warning);
     assert.equal(diagnostic.range.isEmpty, false, "diagnostic range should not be empty");
     assert.equal(typeof diagnostic.code, "object");
-    assert.match(diagnostic.code.target.toString(), /ha-ni12\.github\.io\/bidi-lens\/#rules$/);
+    assert.match(diagnostic.code.target.toString(), /ha-ni12\.github\.io\/bidi-lens\/rules\.html#[a-z-]+$/);
     assert.equal(/undefined|\{token\}/.test(diagnostic.message), false, diagnostic.message);
   }
   const rangeDiag = diags.find((d) => codeValue(d) === "flipped-range");
@@ -161,15 +161,14 @@ async function runChecks() {
   const rangeActions = await vscode.commands.executeCommand(
     "vscode.executeCodeActionProvider", pageUri, rangeDiag.range
   );
-  assert.equal(
-    rangeActions.some((a) => /1–9|flipped-range/.test(a.title)),
-    false,
-    "flipped-range offers no quick fix"
-  );
+  const rangeQuick = rangeActions.find((a) => a.title === 'Bidi Lens: wrap 1–9 in <bdi dir="ltr">');
+  assert.ok(rangeQuick, "flipped-range offers an explicit convention quick fix");
+  assert.notEqual(rangeQuick.isPreferred, true, "the range convention fix is not preferred");
+  assert.equal(rangeQuick.command.command, "bidiLens.applyFix");
   const quickFixAll = rangeActions.find((a) => /Fix all safe issues/.test(a.title));
   assert.ok(quickFixAll, "fix-all action is offered alongside diagnostics");
   assert.equal(quickFixAll.command.command, "bidiLens.fixAll");
-  ok("quick fix applies; flipped-range offers no quick fix");
+  ok("quick fix applies; flipped-range offers only a non-preferred convention fix");
 
   /* 3. Fix-all command --------------------------------------------------- */
   await vscode.window.showTextDocument(pageDoc);
@@ -361,7 +360,66 @@ async function runChecks() {
   }, "CSS fix-all rewrites physical properties and clears diagnostics");
   ok("CSS diagnostics and fix-all");
 
-  /* 9. Unsupported file stays untouched ---------------------------------- */
+  /* 9. fixRanges setting and explicit range quick fix -------------------- */
+  const rangeUri = uriOf("range.html");
+  await vscode.workspace.fs.writeFile(
+    rangeUri,
+    Buffer.from('<html lang="ar" dir="rtl"><body><p>المدة 1–9 دقائق.</p></body></html>', "utf8")
+  );
+  const rangeDoc = await vscode.workspace.openTextDocument(rangeUri);
+  await vscode.window.showTextDocument(rangeDoc);
+  const rangeOnly = await waitFor(() => {
+    const list = vscode.languages.getDiagnostics(rangeUri);
+    return list.length === 1 ? list : null;
+  }, "1 range diagnostic on range.html");
+  const beforeActions = await vscode.commands.executeCommand(
+    "vscode.executeCodeActionProvider", rangeUri, rangeOnly[0].range
+  );
+  const conventionFix = beforeActions.find((a) => a.title === 'Bidi Lens: wrap 1–9 in <bdi dir="ltr">');
+  assert.ok(conventionFix, "range convention fix is offered");
+  assert.notEqual(conventionFix.isPreferred, true, "range fix is not preferred by default");
+  await cfg.update("fixRanges", true, vscode.ConfigurationTarget.Global);
+  const preferredActions = await waitFor(async () => {
+    const list = await vscode.commands.executeCommand(
+      "vscode.executeCodeActionProvider", rangeUri, rangeOnly[0].range
+    );
+    const action = list.find((a) => a.title === 'Bidi Lens: wrap 1–9 in <bdi dir="ltr">');
+    return action && action.isPreferred === true ? list : null;
+  }, "range fix becomes preferred when bidiLens.fixRanges is on");
+  assert.ok(preferredActions.length > 0);
+  await vscode.window.showTextDocument(rangeDoc);
+  await vscode.commands.executeCommand("bidiLens.fixAll");
+  await waitFor(() => {
+    return rangeDoc.getText().includes('<bdi dir="ltr">1–9</bdi>') &&
+      vscode.languages.getDiagnostics(rangeUri).length === 0;
+  }, "fix-all isolates the range when fixRanges is on");
+  await cfg.update("fixRanges", false, vscode.ConfigurationTarget.Global);
+  ok("fixRanges setting: explicit convention fix, then preferred and fixed by fix-all");
+
+  /* 10. Workspace scan on closed files ----------------------------------- */
+  const scanDir = uriOf("scan");
+  await vscode.workspace.fs.createDirectory(scanDir);
+  const scanHtml = uriOf("scan/a.html");
+  const scanCss = uriOf("scan/b.css");
+  const scanMd = uriOf("scan/readme.md");
+  await vscode.workspace.fs.writeFile(scanHtml,
+    Buffer.from('<html lang="ar" dir="rtl"><body><p>راسلنا على scan@example.com</p></body></html>', "utf8"));
+  await vscode.workspace.fs.writeFile(scanCss,
+    Buffer.from('[dir="rtl"] .x { margin-left: 1px; }\n', "utf8"));
+  await vscode.workspace.fs.writeFile(scanMd,
+    Buffer.from("راسلنا على md-scan@example.com\n", "utf8"));
+  await vscode.commands.executeCommand("bidiLens.scanWorkspace");
+  await waitFor(() => {
+    return vscode.languages.getDiagnostics(scanHtml).length === 1 &&
+      vscode.languages.getDiagnostics(scanCss).length === 1 &&
+      vscode.languages.getDiagnostics(scanMd).length === 1;
+  }, "workspace scan publishes diagnostics for closed HTML, CSS and Markdown files");
+  assert.equal(vscode.languages.getDiagnostics(scanHtml)[0].code.value, "unisolated-token");
+  assert.equal(vscode.languages.getDiagnostics(scanCss)[0].code.value, "physical-css");
+  assert.equal(vscode.languages.getDiagnostics(scanMd)[0].code.value, "unisolated-token");
+  ok("workspace scan covers closed HTML, CSS and Markdown files");
+
+  /* 11. Unsupported file stays untouched --------------------------------- */
   const notesDoc = await vscode.workspace.openTextDocument(notesUri);
   await vscode.window.showTextDocument(notesDoc);
   await sleep(400);

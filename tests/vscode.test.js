@@ -35,9 +35,15 @@ test("extensionForDocument maps suffixes and language ids", () => {
   assert.equal(adapter.extensionForDocument("styles.css", "css"), ".css");
   assert.equal(adapter.extensionForDocument("Untitled-1", "html"), ".html");
   assert.equal(adapter.extensionForDocument("Untitled-2", "css"), ".css");
+  assert.equal(adapter.extensionForDocument("App.vue", "vue"), ".vue");
+  assert.equal(adapter.extensionForDocument("App.svelte", "svelte"), ".svelte");
+  assert.equal(adapter.extensionForDocument("README.md", "markdown"), ".md");
+  assert.equal(adapter.extensionForDocument("doc.mdx", "mdx"), ".md");
+  assert.equal(adapter.extensionForDocument("Card.tsx", "typescriptreact"), ".jsx");
+  assert.equal(adapter.extensionForDocument("Untitled-3", "javascriptreact"), ".jsx");
+  assert.equal(adapter.extensionForDocument("Untitled-4", "markdown"), ".md");
   assert.equal(adapter.extensionForDocument("app.ts", "typescript"), null);
   assert.equal(adapter.extensionForDocument("style.scss", "scss"), null);
-  assert.equal(adapter.extensionForDocument("notes.md", "markdown"), null);
   assert.equal(adapter.extensionForDocument("", undefined), null);
 });
 
@@ -222,14 +228,16 @@ test("VS Code manifest, NLS catalogs, and entry points are consistent", () => {
   assert.ok(fs.existsSync(path.join(root, "vscode", "README.md")));
 
   const commands = manifest.contributes.commands.map((c) => c.command);
-  assert.deepEqual(commands, ["bidiLens.fixAll"]);
+  assert.deepEqual(commands, ["bidiLens.fixAll", "bidiLens.scanWorkspace"]);
   assert.ok(manifest.activationEvents.includes("onCommand:bidiLens.fixAll"));
   assert.ok(manifest.activationEvents.includes("onCommand:bidiLens.applyFix"));
-  assert.ok(manifest.activationEvents.includes("onLanguage:html"));
-  assert.ok(manifest.activationEvents.includes("onLanguage:css"));
+  assert.ok(manifest.activationEvents.includes("onCommand:bidiLens.scanWorkspace"));
+  for (const lang of ["html", "css", "markdown", "vue", "svelte", "javascriptreact", "typescriptreact"]) {
+    assert.ok(manifest.activationEvents.includes("onLanguage:" + lang), "activation for " + lang);
+  }
 
   const props = manifest.contributes.configuration.properties;
-  for (const key of ["bidiLens.enable", "bidiLens.language", "bidiLens.useConfigFile", "bidiLens.rules"]) {
+  for (const key of ["bidiLens.enable", "bidiLens.language", "bidiLens.useConfigFile", "bidiLens.rules", "bidiLens.fixRanges"]) {
     assert.ok(props[key], "missing setting " + key);
   }
 
@@ -247,6 +255,7 @@ test("VS Code manifest, NLS catalogs, and entry points are consistent", () => {
   const source = fs.readFileSync(path.join(root, "vscode", "extension.cjs"), "utf8");
   assert.match(source, /registerCommand\("bidiLens\.fixAll"/);
   assert.match(source, /registerCommand\("bidiLens\.applyFix"/);
+  assert.match(source, /registerCommand\("bidiLens\.scanWorkspace"/);
   assert.match(source, /SourceFixAll\.append\("bidiLens"\)/);
   assert.match(source, /vscode\.workspace\.onDidCloseTextDocument/);
   // Active-editor fixes go through TextEditor.edit so VS Code's HTML

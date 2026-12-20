@@ -83,7 +83,7 @@ test("directory scan discovers HTML and CSS and skips ignored directories", () =
   fs.writeFileSync(path.join(dir, "src", "page.html"), fs.readFileSync(fixture("rtl-tokens.html")));
   fs.writeFileSync(path.join(dir, "src", "style.css"), fs.readFileSync(fixture("clean.css")));
   fs.writeFileSync(path.join(dir, "node_modules", "bad.html"), fs.readFileSync(fixture("bad-page.html")));
-  fs.writeFileSync(path.join(dir, "src", "notes.md"), "# not scanned");
+  fs.writeFileSync(path.join(dir, "src", "notes.txt"), "# not scanned");
 
   const result = run([".", "--json"], { cwd: dir });
   assert.equal(result.status, 0);

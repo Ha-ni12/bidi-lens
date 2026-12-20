@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Unit and CLI tests
+        run: npm test
+
+      - name: Self-check
+        run: npm run self
+
+      - name: Install Chromium for the browser e2e check
+        run: npx --yes playwright install --with-deps chromium
+
+      - name: Browser e2e
+        run: npm run e2e
+
+      - name: Install VS Code
+        run: |
+          curl -fsSL "https://update.code.visualstudio.com/latest/linux-x64/stable" -o /tmp/vscode.tar.gz
+          mkdir -p /tmp/vscode
+          tar -xzf /tmp/vscode.tar.gz -C /tmp/vscode --strip-components=1
+          sudo ln -sf /tmp/vscode/bin/code /usr/local/bin/code
+
+      # Informational on Linux CI: the extension-host check launches a real
+      # VS Code window under xvfb and is verified locally on Windows as well.
+      - name: VS Code integration tests
+        continue-on-error: true
+        run: xvfb-run -a npm run test:vscode
+
+      - name: Package extension zip, VSIX and npm tarball
+        run: npm run release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bidi-lens-node${{ matrix.node }}
+          path: |
+            release/*.zip
+            release/*.vsix
+            release/*.tgz

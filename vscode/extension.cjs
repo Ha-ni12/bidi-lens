@@ -29,6 +29,8 @@ const DEBOUNCE_MS = 150;
 let core = null;
 let diagnostics = null;
 let output = null;
+let statusBar = null;
+let workspaceScanUris = [];
 const cache = new Map(); // uriString -> { version, ext, findings, config, text }
 const timers = new Map(); // uriString -> timeout handle
 const lintTokens = new Map(); // uriString -> sequence number
@@ -37,19 +39,15 @@ const configErrors = new Map(); // config uriString -> last reported message
 async function loadCore() {
   const base = path.join(__dirname, "vendor", "src", "core");
   const url = (name) => pathToFileURL(path.join(base, name)).href;
-  const [html, css, fix, config, browser] = await Promise.all([
-    import(url("html.js")),
-    import(url("css.js")),
+  const [fix, config, browser] = await Promise.all([
     import(url("fix.js")),
     import(url("config.js")),
     import(url("browser.js"))
   ]);
   return {
     BidiLens: browser.BidiLens,
-    lintHtml: html.lintHtml,
-    lintCss: css.lintCss,
+    lintByExt: fix.lintByExt,
     fixSource: fix.fixSource,
-    applyRuleConfig: fix.applyRuleConfig,
     parseConfigText: config.parseConfigText
   };
 }
@@ -65,8 +63,9 @@ function reportError(err) {
   if (output) output.appendLine("[error] " + (err && err.stack ? err.stack : String(err)));
 }
 
-function docsUrl(locale) {
-  return DOCS_BASE + (locale === "ar" ? "ar/" : "") + "#rules";
+function docsUrl(locale, rule) {
+  const suffix = rule ? "#" + rule : "#rules";
+  return DOCS_BASE + (locale === "ar" ? "ar/" : "") + "rules.html" + suffix;
 }
 
 function plainToVsRange(r) {
@@ -89,11 +88,11 @@ function toVsDiagnostic(document, finding, config) {
     data.severity === "error" ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning
   );
   diagnostic.source = SOURCE;
-  diagnostic.code = { value: data.code, target: vscode.Uri.parse(docsUrl(config.locale)) };
+  diagnostic.code = { value: data.code, target: vscode.Uri.parse(docsUrl(config.locale, data.code)) };
   return diagnostic;
 }
 
-async function resolveConfig(document, cfg) {
+async function resolveConfig(uri, cfg) {
   const i18n = core.BidiLens.i18n;
   const envLocale = vscode.env.language || "en";
   const settingLocale = cfg.get("language", "auto");
@@ -101,7 +100,7 @@ async function resolveConfig(document, cfg) {
   let fileLanguage = null;
 
   if (cfg.get("useConfigFile", true)) {
-    const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
     if (folder) {
       const uri = vscode.Uri.joinPath(folder.uri, "bidi-lens.config.json");
       try {
@@ -130,7 +129,7 @@ async function resolveConfig(document, cfg) {
 
   const rules = adapter.mergeRuleConfig(fileRules, cfg.get("rules", {}));
   const locale = adapter.resolveLocale(settingLocale, envLocale, fileLanguage);
-  return { rules: rules, locale: locale };
+  return { rules: rules, locale: locale, fixRanges: !!cfg.get("fixRanges", false) };
 }
 
 async function lintDocument(document) {
@@ -160,16 +159,19 @@ async function lintDocument(document) {
   lintTokens.set(key, token);
   const version = document.version;
   const text = document.getText();
-  const config = await resolveConfig(document, cfg);
+  const config = await resolveConfig(document.uri, cfg);
   if (lintTokens.get(key) !== token) return null;
   if (document.isClosed || document.version !== version) return null;
 
-  const raw = ext === ".css" ? core.lintCss(text) : core.lintHtml(text);
-  const findings = core.applyRuleConfig(raw, config.rules);
+  const findings = core.lintByExt(text, ext, config.rules, {
+    file: document.fileName || "",
+    fixRanges: config.fixRanges
+  });
   const items = findings.map((finding) => toVsDiagnostic(document, finding, config));
   const entry = { version: version, ext: ext, findings: findings, config: config, text: text };
   cache.set(key, entry);
   diagnostics.set(document.uri, items);
+  updateStatusBar(document);
   return entry;
 }
 
@@ -199,6 +201,7 @@ function onCloseDocument(document) {
   cache.delete(key);
   lintTokens.delete(key);
   if (diagnostics) diagnostics.delete(document.uri);
+  if (vscode.window.activeTextEditor) updateStatusBar(vscode.window.activeTextEditor.document);
 }
 
 async function ensureEntry(document) {
@@ -214,7 +217,10 @@ async function ensureEntry(document) {
 
 function computeFixAll(document, entry) {
   const text = document.getText();
-  const fixed = core.fixSource(text, entry.ext, entry.config.rules);
+  const fixed = core.fixSource(text, entry.ext, entry.config.rules, {
+    file: document.fileName || "",
+    fixRanges: entry.config.fixRanges
+  });
   if (!fixed.applied.length || fixed.source === text) return null;
   return { source: fixed.source, applied: fixed.applied, remaining: fixed.remaining };
 }
@@ -343,6 +349,21 @@ function findMatchingDiagnostic(document, finding, range) {
   return null;
 }
 
+function rangeFixFor(document, finding, entry) {
+  if (finding._fix) return finding._fix;
+  if (finding.rule !== "flipped-range") return null;
+  const text = document.getText();
+  const withRanges = core.lintByExt(text, entry.ext, entry.config.rules, {
+    file: document.fileName || "",
+    fixRanges: true
+  });
+  const match = withRanges.find((item) =>
+    item.rule === "flipped-range" && item.line === finding.line &&
+    item.column === finding.column && item.token === finding.token
+  );
+  return match && match._fix ? match._fix : null;
+}
+
 async function provideCodeActions(document, range, context) {
   if (!core) return [];
   const ext = adapter.extensionForDocument(document.fileName || "", document.languageId);
@@ -410,25 +431,32 @@ async function provideCodeActions(document, range, context) {
   }
 
   for (const item of matched) {
-    const qf = adapter.quickFixFor(document, item.finding, {
-      locale: entry.config.locale,
-      i18n: i18n
-    });
-    if (!qf) continue;
-    const action = new vscode.CodeAction(qf.title, vscode.CodeActionKind.QuickFix);
-    action.isPreferred = true;
+    let fix = item.finding._fix || null;
+    let preferred = !!fix;
+    if (!fix && item.finding.rule === "flipped-range") {
+      // Explicit, non-preferred convention fix: ranges stay report-only in
+      // fix-all unless bidiLens.fixRanges is enabled, but a user who wants
+      // LTR order can apply the isolate deliberately.
+      fix = rangeFixFor(document, item.finding, entry);
+      preferred = false;
+    }
+    if (!fix) continue;
+    const description = i18n.fix(fix, entry.config.locale);
+    const title = "Bidi Lens: " + description;
+    const action = new vscode.CodeAction(title, vscode.CodeActionKind.QuickFix);
+    action.isPreferred = preferred;
     if (item.diagnostic) action.diagnostics = [item.diagnostic];
     action.command = {
       command: "bidiLens.applyFix",
-      title: qf.title,
+      title: title,
       arguments: [{
         uri: document.uri.toString(),
         version: document.version,
         rule: item.finding.rule,
         token: item.finding.token || null,
-        start: qf.fix.start,
-        end: qf.fix.end,
-        replacement: qf.fix.replacement
+        start: fix.start,
+        end: fix.end,
+        replacement: fix.replacement
       }]
     };
     actions.push(action);
@@ -440,16 +468,127 @@ async function provideCodeActions(document, range, context) {
   return actions;
 }
 
+function pseudoDocument(uri, text) {
+  return {
+    uri: uri,
+    fileName: uri.fsPath || uri.path,
+    languageId: "",
+    getText: () => text,
+    positionAt: (offset) => adapter.positionAtText(text, offset)
+  };
+}
+
+function updateStatusBar(document) {
+  if (!statusBar) return;
+  if (!document || !diagnostics || !core) {
+    statusBar.hide();
+    return;
+  }
+  const ext = adapter.extensionForDocument(document.fileName || "", document.languageId);
+  const cfg = vscode.workspace.getConfiguration("bidiLens", document.uri);
+  if (!ext || !SUPPORTED_SCHEMES.has(document.uri.scheme) || !cfg.get("enable", true)) {
+    statusBar.hide();
+    return;
+  }
+  const i18n = core.BidiLens.i18n;
+  const locale = adapter.resolveLocale(cfg.get("language", "auto"), vscode.env.language || "en", null);
+  const count = (diagnostics.get(document.uri) || []).length;
+  statusBar.text = count > 0
+    ? "$(warning) " + i18n.t(locale, "vscode.statusCount", { n: count })
+    : "$(check) " + i18n.t(locale, "vscode.statusClean");
+  statusBar.tooltip = i18n.t(locale, "vscode.statusTooltip");
+  statusBar.command = "workbench.actions.view.problems";
+  statusBar.show();
+}
+
+async function scanWorkspaceCommand() {
+  if (!core) return;
+  const uris = await vscode.workspace.findFiles(
+    "**/*.{html,htm,xhtml,css,md,mdx,vue,svelte,jsx,tsx}",
+    "**/{node_modules,.git,.hg,.svn,dist,build,.next,out,coverage,.cache,.turbo,.parcel-cache,vendor}/**",
+    5000
+  );
+  const nextScanned = [];
+  let total = 0;
+  let filesScanned = 0;
+
+  await vscode.window.withProgress({
+    location: vscode.ProgressLocation.Notification,
+    title: "Bidi Lens: scanning workspace",
+    cancellable: true
+  }, async (progress, token) => {
+    for (let i = 0; i < uris.length; i++) {
+      if (token.isCancellationRequested) break;
+      const uri = uris[i];
+      const openDoc = findOpenDocument(uri.toString());
+      let text;
+      let fileName;
+      let languageId;
+      if (openDoc) {
+        text = openDoc.getText();
+        fileName = openDoc.fileName || "";
+        languageId = openDoc.languageId;
+      } else {
+        try {
+          const bytes = await vscode.workspace.fs.readFile(uri);
+          text = new TextDecoder("utf-8").decode(bytes);
+        } catch (err) {
+          continue;
+        }
+        fileName = uri.fsPath || uri.path;
+        languageId = "";
+      }
+      const ext = adapter.extensionForDocument(fileName, languageId);
+      if (!ext) continue;
+      const cfg = vscode.workspace.getConfiguration("bidiLens", uri);
+      if (!cfg.get("enable", true)) continue;
+      const config = await resolveConfig(uri, cfg);
+      const findings = core.lintByExt(text, ext, config.rules, {
+        file: fileName,
+        fixRanges: config.fixRanges
+      });
+      const doc = openDoc || pseudoDocument(uri, text);
+      diagnostics.set(uri, findings.map((finding) => toVsDiagnostic(doc, finding, config)));
+      nextScanned.push(uri);
+      filesScanned++;
+      total += findings.length;
+      if (i % 25 === 0) progress.report({ message: (i + 1) + "/" + uris.length });
+    }
+  });
+
+  for (const oldUri of workspaceScanUris) {
+    if (!nextScanned.some((uri) => uri.toString() === oldUri.toString()) &&
+        !findOpenDocument(oldUri.toString())) {
+      diagnostics.delete(oldUri);
+    }
+  }
+  workspaceScanUris = nextScanned;
+
+  const cfg = vscode.workspace.getConfiguration("bidiLens");
+  const i18n = core.BidiLens.i18n;
+  const locale = adapter.resolveLocale(cfg.get("language", "auto"), vscode.env.language || "en", null);
+  vscode.window.showInformationMessage(
+    i18n.t(locale, "vscode.workspaceScanned", { files: filesScanned, findings: total })
+  );
+}
+
 async function activate(context) {
   core = await loadCore();
   diagnostics = vscode.languages.createDiagnosticCollection("bidiLens");
   output = vscode.window.createOutputChannel("Bidi Lens");
-  context.subscriptions.push(diagnostics, output);
+  statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
+  statusBar.command = "workbench.actions.view.problems";
+  context.subscriptions.push(diagnostics, output, statusBar);
 
   const selector = [
     { language: "html" },
     { language: "css" },
-    { pattern: "**/*.{html,htm,xhtml,css}" }
+    { language: "markdown" },
+    { language: "vue" },
+    { language: "svelte" },
+    { language: "javascriptreact" },
+    { language: "typescriptreact" },
+    { pattern: "**/*.{html,htm,xhtml,css,md,mdx,vue,svelte,jsx,tsx}" }
   ];
   context.subscriptions.push(
     vscode.languages.registerCodeActionsProvider(
@@ -464,12 +603,19 @@ async function activate(context) {
     ),
     vscode.commands.registerCommand("bidiLens.fixAll", fixAllCommand),
     vscode.commands.registerCommand("bidiLens.applyFix", applyFixCommand),
+    vscode.commands.registerCommand("bidiLens.scanWorkspace", scanWorkspaceCommand),
     vscode.workspace.onDidOpenTextDocument((document) => schedule(document, 0)),
     vscode.workspace.onDidChangeTextDocument((event) => schedule(event.document, DEBOUNCE_MS)),
     vscode.workspace.onDidSaveTextDocument((document) => schedule(document, 0)),
     vscode.workspace.onDidCloseTextDocument(onCloseDocument),
+    vscode.window.onDidChangeActiveTextEditor((editor) => {
+      updateStatusBar(editor && editor.document);
+    }),
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("bidiLens")) relintAll(0);
+      if (event.affectsConfiguration("bidiLens")) {
+        relintAll(0);
+        if (vscode.window.activeTextEditor) updateStatusBar(vscode.window.activeTextEditor.document);
+      }
     })
   );
 
@@ -486,11 +632,14 @@ async function activate(context) {
   );
 
   for (const document of vscode.workspace.textDocuments) schedule(document, 0);
+  if (vscode.window.activeTextEditor) updateStatusBar(vscode.window.activeTextEditor.document);
 }
 
 function deactivate() {
   for (const handle of timers.values()) clearTimeout(handle);
   timers.clear();
+  workspaceScanUris = [];
+  statusBar = null;
   core = null;
   diagnostics = null;
   output = null;

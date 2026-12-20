@@ -6,6 +6,8 @@
  * mode; this is the one that runs in CI.
  */
 import { BidiLens } from "./browser.js";
+import { lintCss, lintInlineStyle } from "./css.js";
+import { applySuppressions } from "./suppressions.js";
 
 const chars = BidiLens.chars;
 const rules = BidiLens.rules;
@@ -507,7 +509,7 @@ function addDirFix(source, tagStart, tag) {
 // A fix for a finding inside a text surface (text node or attribute value).
 // rawStart/rawEnd delimit the offending token or control in the source;
 // surfaceEnd is where an unclosed control should be closed.
-function surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, inAttribute) {
+function surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, inAttribute, options) {
   if (f.rule === "bidi-controls") {
     if (f.controlKind === "unclosed") {
       return {
@@ -530,11 +532,11 @@ function surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, inAttribute) {
     return null;
   }
 
-  // flipped-range is reported only: with a neutral dash the range follows the
-  // paragraph direction, which is the natural reading order in RTL text.
-  // Pinning it to LTR is a convention choice for the author, not a safe
-  // automatic fix.
-  if (f.rule === "unisolated-token" || f.rule === "flipped-number") {
+  // flipped-range is reported only by default: with a neutral dash the range
+  // follows the paragraph direction, which is the natural reading order in
+  // RTL text. `options.fixRanges` opts into pinning it to LTR.
+  if (f.rule === "unisolated-token" || f.rule === "flipped-number" ||
+      (f.rule === "flipped-range" && options && options.fixRanges)) {
     const raw = source.slice(rawStart, rawEnd);
     if (inAttribute) {
       return {
@@ -584,7 +586,20 @@ function toFinding(f, source, lineStarts, index, extra) {
   return finding;
 }
 
+function cssFields(cf) {
+  const fields = { selector: cf.selector || null };
+  if (cf.cssProp !== undefined) fields.cssProp = cf.cssProp;
+  if (cf.cssValue !== undefined) fields.cssValue = cf.cssValue;
+  if (cf.cssLogical !== undefined) fields.cssLogical = cf.cssLogical;
+  return fields;
+}
+
+const SFC_SKIP_TEXT_TAGS = new Set(
+  [...SKIP_TEXT_TAGS].filter((tag) => tag !== "template")
+);
+
 function lintHtml(source, options = {}) {
+  const skipTextTags = options.sfc ? SFC_SKIP_TEXT_TAGS : SKIP_TEXT_TAGS;
   const lineStarts = computeLineStarts(source);
   const doc = parse(source);
   const cache = new WeakMap();
@@ -685,8 +700,68 @@ function lintHtml(source, options = {}) {
           const rawEnd = base + decoded.map[f.index + (f.length || 0)];
           findings.push(toFinding(f, source, lineStarts, rawStart, {
             token: f.token,
-            fix: surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, true)
+            fix: surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, true, options)
           }));
+        }
+      }
+
+      // Inline style="..." on an element whose resolved direction is RTL.
+      const styleAttr = getAttr(node, "style");
+      if (styleAttr && styleAttr.value && !hasHiddenAncestor(node)) {
+        const decodedStyle = decodeEntitiesWithMap(styleAttr.value);
+        const idAttr = getAttr(node, "id");
+        const selector = node.tag + (idAttr && idAttr.value ? "#" + idAttr.value : "") + "[style]";
+        const cssFindings = lintInlineStyle(decodedStyle.text, {
+          dir: node._dir || "ltr",
+          selector
+        });
+        const cssStarts = computeLineStarts(decodedStyle.text);
+        for (const cf of cssFindings) {
+          const cssOffset = cssStarts[cf.line - 1] + cf.column - 1;
+          const mapIndex = Math.min(cssOffset, decodedStyle.map.length - 1);
+          const rawStart = styleAttr.valueStart + decodedStyle.map[mapIndex];
+          let fix = null;
+          if (cf._fix) {
+            const sIdx = Math.min(cf._fix.start, decodedStyle.map.length - 1);
+            const eIdx = Math.min(cf._fix.end, decodedStyle.map.length - 1);
+            fix = {
+              ...cf._fix,
+              start: styleAttr.valueStart + decodedStyle.map[sIdx],
+              end: styleAttr.valueStart + decodedStyle.map[eIdx]
+            };
+          }
+          findings.push(toFinding(cf, source, lineStarts, rawStart, {
+            fix,
+            fields: cssFields(cf)
+          }));
+        }
+      }
+
+      // <style> blocks: RTL-scoped CSS rules inside the document.
+      if (node.tag === "style" && !hasAncestorTag(node.parent, new Set(["template", "noscript"]))) {
+        const rawChild = node.children && node.children.find(
+          (child) => child.type === "text" && child.rawText
+        );
+        if (rawChild && rawChild.text) {
+          const cssText = rawChild.text;
+          const cssFindings = lintCss(cssText);
+          const cssStarts = computeLineStarts(cssText);
+          for (const cf of cssFindings) {
+            const cssOffset = cssStarts[cf.line - 1] + cf.column - 1;
+            const absIndex = rawChild.start + cssOffset;
+            let fix = null;
+            if (cf._fix) {
+              fix = {
+                ...cf._fix,
+                start: cf._fix.start + rawChild.start,
+                end: cf._fix.end + rawChild.start
+              };
+            }
+            findings.push(toFinding(cf, source, lineStarts, absIndex, {
+              fix,
+              fields: cssFields(cf)
+            }));
+          }
         }
       }
     }
@@ -694,7 +769,7 @@ function lintHtml(source, options = {}) {
     if (node.type === "text" && node.text.trim()) {
       const parent = node.parent;
       const skipped = !parent ||
-        hasAncestorTag(parent, SKIP_TEXT_TAGS) ||
+        hasAncestorTag(parent, skipTextTags) ||
         hasHiddenAncestor(parent);
 
       if (!skipped) {
@@ -714,7 +789,7 @@ function lintHtml(source, options = {}) {
           const rawEnd = node.start + decoded.map[f.index + (f.length || 0)];
           findings.push(toFinding(f, source, lineStarts, rawStart, {
             token: f.token,
-            fix: surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, false)
+            fix: surfaceFix(f, source, rawStart, rawEnd, surfaceEnd, false, options)
           }));
         }
 
@@ -754,7 +829,7 @@ function lintHtml(source, options = {}) {
   }
 
   findings.sort((a, b) => a.line - b.line || a.column - b.column || a.rule.localeCompare(b.rule));
-  return findings;
+  return applySuppressions(findings, source, "html");
 }
 
 export { lintHtml, parse, decodeEntities, decodeEntitiesWithMap };

@@ -74,6 +74,10 @@
       "vscode.fixed": "Bidi Lens: fixed {n} issue(s).",
       "vscode.noFixes": "Bidi Lens: no safe fixes to apply.",
       "vscode.configError": "Bidi Lens: ignoring {file}: {message}",
+      "vscode.workspaceScanned": "Bidi Lens: scanned {files} files, {findings} findings.",
+      "vscode.statusClean": "Bidi Lens: clean",
+      "vscode.statusCount": "Bidi Lens: {n}",
+      "vscode.statusTooltip": "Bidi Lens findings in this file. Click to open Problems.",
 
       "rule.page-direction": "The page language is \"{lang}\", but {detail} The page renders left-to-right.",
       "rule.page-direction.dirMissing": "no dir is set on <html>.",
@@ -90,6 +94,8 @@
       "rule.bidi-controls.unclosed.suggestion": "Close it with {close}.",
       "rule.bidi-controls.unmatched": "{control} without a matching opening control.",
       "rule.bidi-controls.unmatched.suggestion": "Remove it, or add the matching opener before the intended span.",
+      "rule.hidden-control": "Hidden {control} control in source code can reorder how this line is displayed.",
+      "rule.hidden-control.suggestion": "Remove the control unless it is genuinely required.",
       "rule.bidi-override": "A {control} override can visually reorder text without changing the characters.",
       "rule.bidi-override.suggestion": "Remove the override unless it is required. Use <bdi> or dir=\"rtl\" / dir=\"ltr\" instead.",
       "rule.invalid-dir.empty": "The dir attribute has no value.",
@@ -175,6 +181,10 @@
       "vscode.fixed": "Bidi Lens: عدد الإصلاحات المطبقة: {n}.",
       "vscode.noFixes": "Bidi Lens: لا توجد إصلاحات آمنة قابلة للتطبيق.",
       "vscode.configError": "Bidi Lens: تم تجاهل {file}: {message}",
+      "vscode.workspaceScanned": "Bidi Lens: عدد الملفات المفحوصة: {files}، والملاحظات: {findings}.",
+      "vscode.statusClean": "Bidi Lens: سليم",
+      "vscode.statusCount": "Bidi Lens: عدد الملاحظات {n}",
+      "vscode.statusTooltip": "ملاحظات Bidi Lens في هذا الملف. اضغط لفتح لوحة المشكلات.",
 
       "rule.page-direction": "لغة الصفحة هي \u00ab{lang}\u00bb، لكن {detail} لذلك تُعرض الصفحة من اليسار إلى اليمين.",
       "rule.page-direction.dirMissing": "سمة dir غير موجودة على <html>.",
@@ -191,6 +201,8 @@
       "rule.bidi-controls.unclosed.suggestion": "أغلقه بـ {close}.",
       "rule.bidi-controls.unmatched": "محرف الإغلاق {control} بلا محرف فتح مطابق.",
       "rule.bidi-controls.unmatched.suggestion": "احذفه، أو أضف محرف الفتح المطابق قبل النص المقصود.",
+      "rule.hidden-control": "محرف التحكم {control} مخفي في الكود المصدري وقد يعيد ترتيب طريقة عرض هذا السطر.",
+      "rule.hidden-control.suggestion": "أزل محرف التحكم ما لم يكن له سبب حقيقي.",
       "rule.bidi-override": "محرف التجاوز {control} قد يعيد ترتيب النص بصرياً دون تغيير الحروف.",
       "rule.bidi-override.suggestion": "أزل محرف التجاوز ما لم يكن ضرورياً. استخدم <bdi> أو dir=\"rtl\" / dir=\"ltr\" بدلاً منه.",
       "rule.invalid-dir.empty": "سمة dir بلا قيمة.",
@@ -312,6 +324,12 @@
           suggestion: t(lang, "rule.token.suggestion", { token: token })
         };
       case "bidi-controls":
+        if (f.controlKind === "hidden") {
+          return {
+            message: t(lang, "rule.hidden-control", { control: control }),
+            suggestion: t(lang, "rule.hidden-control.suggestion")
+          };
+        }
         if (f.controlKind === "unmatched-close") {
           return {
             message: t(lang, "rule.bidi-controls.unmatched", { control: control }),

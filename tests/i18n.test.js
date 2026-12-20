@@ -116,10 +116,11 @@ test("UI and CLI strings exist in both languages", () => {
     "cli.fixLabel", "cli.atLabel", "cli.headingFixesApplied", "cli.headingFixesAvailable",
     "cli.headingFindings", "cli.clean", "cli.cleanFixed", "cli.cleanAvailable",
     "cli.scanned", "cli.inFiles", "cli.extraFixed", "cli.extraAvailable",
-    "vscode.fixAll", "vscode.fixed", "vscode.noFixes", "vscode.configError"
+    "vscode.fixAll", "vscode.fixed", "vscode.noFixes", "vscode.configError", "vscode.workspaceScanned",
+    "vscode.statusClean", "vscode.statusCount", "vscode.statusTooltip"
   ];
   const params = {
-    n: 1, fixed: "1 issue", remaining: "1 finding", files: "1 file",
+    n: 1, fixed: "1 issue", remaining: "1 finding", files: "1 file", findings: "2 findings",
     file: "bidi-lens.config.json", message: "bad JSON"
   };
   for (const key of keys) {

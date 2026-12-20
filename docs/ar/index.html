@@ -50,7 +50,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> <bdi dir="ltr">v0.1.0</bdi> · <bdi dir="ltr">MIT</bdi> · بلا اعتماديات وقت التشغيل</p>
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> <bdi dir="ltr">v0.2.0</bdi> · <bdi dir="ltr">MIT</bdi> · بلا اعتماديات وقت التشغيل</p>
           <h1>اكتشف أخطاء اتجاه النص <span class="grad">قبل أن يراها مستخدموك.</span></h1>
           <p class="lead">
             ‏<bdi dir="ltr">Bidi Lens</bdi> مدقق ومصلح آمن للنص ثنائي الاتجاه في الصفحات العربية
@@ -378,7 +378,9 @@
           و<code>physical-css</code> يقرأ أوراق الأنماط لذا يتوفر في <bdi dir="ltr">CLI</bdi> وإضافة
           <bdi dir="ltr">VS Code</bdi>. أما الباقي فمشترك بين الواجهات الثلاث. و<code>flipped-range</code>
           مسألة اتفاق اتجاه لا خطأ دائم: اترك النطاق ليتدفق مع <bdi dir="ltr">RTL</bdi>، أو اعزله ليثبت
-          على <bdi dir="ltr">LTR</bdi>. يُبلَّغ عنه فقط ولا يغيّره أي إصلاح تلقائي.
+          على <bdi dir="ltr">LTR</bdi>. يُبلَّغ عنه فقط افتراضياً؛ ويمكن اختيار العزل عبر
+          <code>--fix-ranges</code> أو <code>"fixRanges": true</code> أو <code>bidiLens.fixRanges</code>.
+          <a href="rules.html">مرجع القواعد الكامل</a>.
         </p>
       </div>
     </section>
@@ -504,7 +506,7 @@
           <p class="kicker">ابدأ الآن</p>
           <h2>ثبّت إضافة <bdi dir="ltr">VS Code</bdi> أو إضافة المتصفح، أو شغّل <bdi dir="ltr">CLI</bdi> في <bdi dir="ltr">CI</bdi>.</h2>
           <p class="section-lead">
-            الإصدار 0.1.0 متاح من مستودع <bdi dir="ltr">GitHub</bdi> وملفات الإصدار. لم يُنشر شيء بعد على
+            الإصدار 0.2.0 متاح من مستودع <bdi dir="ltr">GitHub</bdi> وملفات الإصدار. لم يُنشر شيء بعد على
             <bdi dir="ltr">Chrome Web Store</bdi> أو <bdi dir="ltr">VS Code Marketplace</bdi> أو <bdi dir="ltr">npm</bdi>.
           </p>
         </div>
@@ -519,7 +521,7 @@
               و<bdi dir="ltr">Edge</bdi> و<bdi dir="ltr">Brave</bdi>). قائمة <bdi dir="ltr">Chrome Web Store</bdi>
               قيد الإعداد؛ والبناء غير المحزوم هو طريقة التثبيت الحالية.</p>
             <ol>
-              <li>نزّل <code>bidi-lens-extension-0.1.0.zip</code> وفكّ ضغطه.</li>
+              <li>نزّل <code>bidi-lens-extension-0.2.0.zip</code> وفكّ ضغطه.</li>
               <li>افتح <code>chrome://extensions</code> (أو <code>edge://extensions</code>)، فعّل
                 <strong>وضع المطور</strong>، اضغط <strong>Load unpacked</strong>، واختر المجلد الذي يحتوي
                 <code>manifest.json</code> مباشرة.</li>
@@ -527,7 +529,7 @@
                 سيطلب <bdi dir="ltr">Chrome</bdi> الإذن فقط عندما يحتاجه الوضع.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-extension-0.1.0.zip">نزّل <bdi dir="ltr">.zip</bdi></a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.2.0/bidi-lens-extension-0.2.0.zip">نزّل <bdi dir="ltr">.zip</bdi></a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">كل الإصدارات</a>
             </div>
           </article>
@@ -537,14 +539,16 @@
               <span aria-hidden="true" style="font-family: var(--mono); color: var(--accent-hi); direction: ltr;">&lt;/&gt;</span>
               إضافة <bdi dir="ltr">VS Code</bdi>
             </h3>
-            <p><bdi dir="ltr">VS Code 1.85+</bdi>. تشخيصات في لوحة المشكلات لملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> المفتوحة، وإصلاحات سريعة، و«إصلاح الكل»، وإصلاح اختياري عند الحفظ.</p>
+            <p><bdi dir="ltr">VS Code 1.85+</bdi>. تشخيصات وإصلاحات سريعة في لوحة المشكلات لملفات <bdi dir="ltr">HTML</bdi>
+              و<bdi dir="ltr">CSS</bdi> و<bdi dir="ltr">Markdown</bdi> و<bdi dir="ltr">Vue</bdi> و<bdi dir="ltr">Svelte</bdi>
+              و<bdi dir="ltr">JSX/TSX</bdi>، و«إصلاح الكل»، والإصلاح عند الحفظ، وفحص مساحة العمل، وإصلاح سريع صريح لاتفاق النطاقات.</p>
             <ol>
-              <li>نزّل <code>bidi-lens-0.1.0.vsix</code> من الإصدار.</li>
-              <li>شغّل <code>code --install-extension bidi-lens-0.1.0.vsix</code>، أو في <bdi dir="ltr">VS Code</bdi> اختر <strong>Extensions ← … ← Install from VSIX…</strong>.</li>
+              <li>نزّل <code>bidi-lens-0.2.0.vsix</code> من الإصدار.</li>
+              <li>شغّل <code>code --install-extension bidi-lens-0.2.0.vsix</code>، أو في <bdi dir="ltr">VS Code</bdi> اختر <strong>Extensions ← … ← Install from VSIX…</strong>.</li>
               <li>افتح ملف <bdi dir="ltr">HTML</bdi> أو <bdi dir="ltr">CSS</bdi>. استخدم المصباح للإصلاحات السريعة، أو شغّل <strong>Bidi Lens: Fix all safe issues in this file</strong>. للإصلاح عند الحفظ اضبط <code>editor.codeActionsOnSave</code> على <code>source.fixAll.bidiLens</code>.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-0.1.0.vsix">نزّل <bdi dir="ltr">.vsix</bdi></a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.2.0/bidi-lens-0.2.0.vsix">نزّل <bdi dir="ltr">.vsix</bdi></a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">كل الإصدارات</a>
             </div>
           </article>
@@ -554,8 +558,10 @@
               <span aria-hidden="true" style="font-family: var(--mono); color: var(--accent-hi); direction: ltr;">&gt;_</span>
               سطر الأوامر
             </h3>
-            <p><bdi dir="ltr">Node 20+</bdi> وبلا اعتماديات وقت تشغيل. افحص مجلداً أو عاين الإصلاحات أو
-              أعد كتابة الملفات في مكانها بالمحرك نفسه.</p>
+            <p><bdi dir="ltr">Node 20+</bdi> وبلا اعتماديات وقت تشغيل. يفحص <bdi dir="ltr">HTML</bdi>
+              و<bdi dir="ltr">CSS</bdi> و<bdi dir="ltr">Markdown</bdi> و<bdi dir="ltr">Vue</bdi> و<bdi dir="ltr">Svelte</bdi>
+              و<bdi dir="ltr">JSX/TSX</bdi>، ويعاين الإصلاحات أو يكتبها، ويُخرج <bdi dir="ltr">JSON/SARIF</bdi>،
+              ويحصر طلبات الدمج عبر خط الأساس و<code>--changed-only</code>.</p>
             <div class="code-block">
               <pre dir="ltr"><code>git clone https://github.com/Ha-ni12/bidi-lens.git
 cd bidi-lens
@@ -565,7 +571,7 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
               <button class="copy-btn" type="button" data-copied="تم النسخ" data-failed="تعذّر النسخ">نسخ</button>
             </div>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.1.0/bidi-lens-0.1.0.tgz">نزّل الحزمة</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.2.0/bidi-lens-0.2.0.tgz">نزّل الحزمة</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens">انسخه من <bdi dir="ltr">GitHub</bdi></a>
             </div>
           </article>
@@ -627,6 +633,14 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
             <p>إعداداتك فقط: لغة النافذة في <code>localStorage</code>، وأوضاع المواقع و«إصلاح تلقائي
               افتراضياً» في <code>chrome.storage.sync</code>. لا محتوى صفحات ولا روابط ولا ملاحظات. الشيء
               الوحيد الذي يغادر المتصفح هو ما تنسخه بنفسك عبر «نسخ <bdi dir="ltr">JSON</bdi>».</p>
+          </details>
+          <details>
+            <summary>ما الجديد في 0.2.0؟</summary>
+            <p>ملفات أكثر (<bdi dir="ltr">Markdown/MDX</bdi> و<bdi dir="ltr">Vue</bdi> و<bdi dir="ltr">Svelte</bdi> و<bdi dir="ltr">JSX/TSX</bdi>)،
+              وفحص <code>&lt;style&gt;</code> و<code>style=""</code>، وتعليقات الكتم داخل الملفات، وخط الأساس و<code>--changed-only</code>،
+              ومخرجات <bdi dir="ltr">SARIF</bdi>، ووضع <code>--trojan-source</code> الاختياري، وعزل النطاقات الاختياري. وتضيف إضافة
+              <bdi dir="ltr">VS Code</bdi> فحص مساحة العمل وعدّاداً في شريط الحالة والأنواع الجديدة وإصلاحاً سريعاً صريحاً لاتفاق النطاقات.
+              وتضيف إضافة المتصفح اختصار <bdi dir="ltr">Alt+Shift+B</bdi>.</p>
           </details>
           <details>
             <summary>هل توجد إضافة لـ <bdi dir="ltr">VS Code</bdi>؟</summary>

@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.2.0
+
+### CLI and core
+
+- **More file types**: Markdown/MDX prose, Vue/Svelte templates (including their `<style>` blocks), and JSX/TSX text nodes. Code fences, inline code, JS strings, template literals and comments are skipped; link destinations and HTML/JSX tags are masked.
+- **Inline `<style>` blocks and `style=""` attributes** on RTL elements are scanned for physical CSS and fixed to logical equivalents.
+- **Inline suppressions**: `bidi-lens-disable-next-line [rules]`, `bidi-lens-disable-line`, `bidi-lens-disable` / `bidi-lens-enable` in HTML/Markdown/Vue/Svelte comments, CSS comments and JSX comments.
+- **`--sarif`**: SARIF 2.1.0 output with rule metadata, localized messages and locations, for code scanning.
+- **Baselines and diffs**: `--baseline <file>`, `--update-baseline <file>` (config `baseline`), `--changed-only`, `--since <ref>`.
+- **`--trojan-source`**: raw scan of any file for hidden bidi controls (LRM/RLM/ALM, embeddings, overrides, isolates, PDF/PDI), reported as errors; never edits.
+- **`--fix-ranges` / config `fixRanges`**: opt-in isolation of neutral-dash ranges. Default remains report-only.
+- Shared config parser (`src/core/config.js`) validates `fixRanges` and `baseline`.
+- Deterministic fuzz/property tests for the scanners and fixer, plus `npm run bench`.
+
+### VS Code extension
+
+- **Bidi Lens: Scan workspace** command lints closed HTML/CSS/Markdown/Vue/Svelte/JSX/TSX files into the Problems panel with progress.
+- New file types in diagnostics, Quick Fixes and Fix all.
+- **Explicit range Quick Fix** (`wrap … in <bdi dir="ltr">`) offered as a non-preferred convention action; `bidiLens.fixRanges` makes it preferred and includes ranges in Fix all.
+- Status bar item with the active file's finding count; clicking opens Problems.
+- Inline styles and inline suppressions come from the shared core.
+
+### Browser extension
+
+- Keyboard shortcut **Alt+Shift+B** opens the Bidi Lens popup (`_execute_action`).
+
+### Automation and community
+
+- GitHub Actions CI (Node 20/22, tests, self-check, browser e2e, VS Code integration, packaging) and tag-triggered release workflow.
+- Composite GitHub Action (`action.yml`) and pre-commit hook (`.pre-commit-hooks.yaml`).
+- `CONTRIBUTING.md`, `SECURITY.md`, issue/PR templates, Dependabot, CODEOWNERS.
+- Rule reference pages on the website (English + Arabic) with deep links from VS Code diagnostics.
+
 ## 0.1.0
 
 First packaged release.

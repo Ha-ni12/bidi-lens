@@ -8,5 +8,7 @@
   "config.language.en": "الإنجليزية",
   "config.language.ar": "العربية",
   "config.useConfigFile": "قراءة القواعد واللغة من bidi-lens.config.json في جذر مجلد العمل. إعدادات VS Code تتجاوز الملف لكل قاعدة.",
-  "config.rules": "درجة كل قاعدة: off أو warning أو error. تتجاوز bidi-lens.config.json. القواعد: page-direction، rtl-block-ltr، unisolated-token، flipped-range، flipped-number، bidi-controls، bidi-override، invalid-dir، physical-css."
+  "config.rules": "درجة كل قاعدة: off أو warning أو error. تتجاوز bidi-lens.config.json. القواعد: page-direction، rtl-block-ltr، unisolated-token، flipped-range، flipped-number، bidi-controls، bidi-override، invalid-dir، physical-css.",
+  "command.scanWorkspace": "فحص مساحة العمل بحثاً عن مشكلات اتجاه النص",
+  "config.fixRanges": "عزل النطاقات ذات الشرطة المحايدة إلى LTR عند الإصلاح أيضاً (اتفاق اتجاه؛ متوقف افتراضياً لتبقى النطاقات للتبليغ فقط)."
 }

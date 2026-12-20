@@ -80,7 +80,7 @@ async function main() {
   copy("rtl-tokens.html", "settings.html");
   copy("rtl-tokens.html", "config.html");
   copy("physical.css", "styles.css");
-  fs.writeFileSync(path.join(workspaceDir, "notes.md"), "# Not scanned\n\nالمدة 1–9 دقائق.\n");
+  fs.writeFileSync(path.join(workspaceDir, "notes.txt"), "# Not scanned\n\nالمدة 1–9 دقائق.\n");
 
   const testsPath = path.join(vscodeDir, "test", "runTests.cjs");
   const args = [

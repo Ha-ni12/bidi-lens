@@ -2,7 +2,7 @@
   "name": "bidi-lens",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "ha-ni12",
   "license": "MIT",
   "icon": "icon.png",
@@ -27,8 +27,14 @@
   "activationEvents": [
     "onLanguage:html",
     "onLanguage:css",
+    "onLanguage:markdown",
+    "onLanguage:vue",
+    "onLanguage:svelte",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescriptreact",
     "onCommand:bidiLens.fixAll",
-    "onCommand:bidiLens.applyFix"
+    "onCommand:bidiLens.applyFix",
+    "onCommand:bidiLens.scanWorkspace"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -41,6 +47,11 @@
       {
         "command": "bidiLens.fixAll",
         "title": "%command.fixAll%",
+        "category": "Bidi Lens"
+      },
+      {
+        "command": "bidiLens.scanWorkspace",
+        "title": "%command.scanWorkspace%",
         "category": "Bidi Lens"
       }
     ],
@@ -80,6 +91,11 @@
           "type": "boolean",
           "default": true,
           "description": "%config.useConfigFile%"
+        },
+        "bidiLens.fixRanges": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.fixRanges%"
         },
         "bidiLens.rules": {
           "type": "object",

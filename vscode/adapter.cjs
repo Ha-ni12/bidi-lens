@@ -11,7 +11,13 @@ const EXT_BY_SUFFIX = new Map([
   [".html", ".html"],
   [".htm", ".html"],
   [".xhtml", ".html"],
-  [".css", ".css"]
+  [".vue", ".vue"],
+  [".svelte", ".svelte"],
+  [".css", ".css"],
+  [".md", ".md"],
+  [".mdx", ".md"],
+  [".jsx", ".jsx"],
+  [".tsx", ".jsx"]
 ]);
 
 function extname(fileName) {
@@ -29,6 +35,10 @@ function extensionForDocument(fileName, languageId) {
   if (EXT_BY_SUFFIX.has(suffix)) return EXT_BY_SUFFIX.get(suffix);
   if (languageId === "html") return ".html";
   if (languageId === "css") return ".css";
+  if (languageId === "markdown") return ".md";
+  if (languageId === "vue") return ".vue";
+  if (languageId === "svelte") return ".svelte";
+  if (languageId === "javascriptreact" || languageId === "typescriptreact") return ".jsx";
   return null;
 }
 

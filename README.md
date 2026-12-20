@@ -2,6 +2,8 @@
 
 A content-level bidirectional text linter for Arabic, Persian, Urdu and other RTL scripts.
 
+[![CI](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Ha-ni12/bidi-lens)](https://github.com/Ha-ni12/bidi-lens/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Website:** [ha-ni12.github.io/bidi-lens](https://ha-ni12.github.io/bidi-lens/) · [العربية](https://ha-ni12.github.io/bidi-lens/ar/) — the problem, how it works, the rules, how it compares, and install steps.
 
 Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whether your **text still reads correctly** after it does: emails and URLs whose punctuation gets stolen by the paragraph, phone numbers that lose their leading `+` or digit-group order, unbalanced bidi controls, RTL blocks left inheriting LTR direction, and digit ranges whose direction depends on the dash (see the note under the rules table).
@@ -76,13 +78,25 @@ From a checkout, run `node bin/bidi-lens.js [paths...] [options]` (or `npm link`
 node bin/bidi-lens.js [paths...] [options]
 ```
 
-Paths can be files or directories. Directories are walked recursively for `.html`, `.htm`, `.xhtml` and `.css`, skipping hidden directories and common build/dependency directories (`node_modules`, `.git`, `dist`, `build`, `.next`, `out`, `coverage`, `vendor`, ...).
+Paths can be files or directories. Directories are walked recursively for `.html`, `.htm`, `.xhtml`, `.css`, `.md`, `.mdx`, `.vue`, `.svelte`, `.jsx` and `.tsx`, skipping hidden directories and common build/dependency directories (`node_modules`, `.git`, `dist`, `build`, `.next`, `out`, `coverage`, `vendor`, ...).
+
+- **Markdown/MDX**: prose lines are scanned; fenced code, inline code, link destinations and HTML/JSX tags are skipped. Fixes wrap tokens in `<bdi dir="ltr">…</bdi>`.
+- **Vue/Svelte**: the template is parsed like HTML (including `<style>` blocks); `<script>` content is skipped.
+- **JSX/TSX**: JS strings, template literals and comments are masked out; RTL JSX text is scanned and fixes insert `<bdi dir="ltr">…</bdi>`, which is valid JSX.
+- **HTML**: `<style>` blocks and `style="…"` attributes on RTL elements are scanned for physical CSS; `script`, `style` text, `noscript`, `template`, hidden nodes and non-visible attributes stay excluded from prose checks.
 
 | Option | Effect |
 |---|---|
 | `--fix` | Rewrite files in place with every safe fix, then re-scan and report what is left |
 | `--fix-dry-run` | Show the fixes that `--fix` would apply, without writing anything |
+| `--fix-ranges` | With `--fix`, also isolate neutral-dash ranges to LTR (convention; config `fixRanges`) |
 | `--json` | Machine-readable report (see below) |
+| `--sarif` | SARIF 2.1.0 report with rules and locations (for code scanning) |
+| `--baseline <file>` | Suppress findings recorded in a baseline file (config `baseline`) |
+| `--update-baseline <file>` | Write current findings to a baseline file and exit clean |
+| `--changed-only` | Lint only files changed in git (staged, unstaged, and untracked) |
+| `--since <ref>` | Git ref for `--changed-only` (default `HEAD`; implies `--changed-only`) |
+| `--trojan-source` | Raw scan of any file for hidden bidi controls; reports errors and never edits |
 | `--lang <en\|ar>` | Output language: English (default) or Arabic |
 | `--quiet` | List only errors; counts still include warnings |
 | `--max-warnings <n>` | Exit 1 when warnings exceed `n` (`-1` disables) |
@@ -107,7 +121,7 @@ What each fix does:
 
 - **Tokens and digit groups in text** (emails, URLs, bare domains, phone numbers, space-separated digit groups) are wrapped in `<bdi dir="ltr">…</bdi>`.
 - **Tokens and digit groups inside attribute values** (`placeholder`, `title`, `alt`) cannot hold tags, so they are wrapped with U+2066 / U+2069 (LRI / PDI).
-- **`flipped-range` is never auto-fixed.** A neutral-dash range follows the paragraph direction; wrapping it is a convention choice. The rule is reported with a manual suggestion and left alone by `--fix`, the browser extension, and the VS Code extension.
+- **`flipped-range` is never auto-fixed by default.** A neutral-dash range follows the paragraph direction; wrapping it is a convention choice. The rule is reported with a manual suggestion and left alone by `--fix`, the browser extension, and the VS Code extension. Opt into LTR isolation with `--fix-ranges`, config `"fixRanges": true`, or VS Code `bidiLens.fixRanges`.
 - **Unclosed controls** get their matching closer appended at the end of the text node (or attribute value); **stray closers** (PDI/PDF without an opener) are removed. Overrides (RLO/LRO) are never silently rewritten: a balanced override stays as a manual warning.
 - **`page-direction`** gets `dir="rtl"` on `<html>` when `dir` is missing. An explicit `dir="ltr"` on an Arabic page is left for a human, because a bilingual page can be deliberate.
 - **`rtl-block-ltr`** gets `dir="rtl"` on the block.
@@ -145,6 +159,38 @@ Before and after for one line (the paragraph inherits `dir="rtl"` from an Arabic
 
 Rules disabled in config (`"off"`) are not applied, and rules with a severity override keep that severity in the remaining report. `--fix-dry-run` prints the same list as `would fix` and never writes. Review the diff like any other codemod before committing.
 
+### Inline suppressions
+
+Suppress specific findings without disabling a rule for the whole project:
+
+```html
+<!-- bidi-lens-disable-next-line unisolated-token -->
+<p>راسلنا على user@example.com</p>
+<!-- bidi-lens-disable flipped-range -->
+<p>المدة 1–9 دقائق.</p>
+<!-- bidi-lens-enable -->
+```
+
+`bidi-lens-disable-line` suppresses the comment's own line. Omit rule names to suppress every rule. CSS comments (`/* bidi-lens-disable-next-line physical-css */`) and JSX comments (`{/* bidi-lens-disable-next-line */}` or `// bidi-lens-...`) support the same directives. Suppressed findings are not auto-fixed.
+
+### Baselines, changed-only, SARIF and Trojan Source
+
+```sh
+# Record existing findings once, then fail CI only on new ones
+bidi-lens . --update-baseline bidi-lens.baseline.json
+bidi-lens . --baseline bidi-lens.baseline.json --max-warnings 0
+
+# Lint only files changed in a pull request and emit SARIF
+bidi-lens . --changed-only --since origin/main --sarif > bidi-lens.sarif
+
+# Security scan for hidden bidi controls in any source file
+bidi-lens src --trojan-source
+```
+
+Baseline fingerprints use file, rule, token/control/property and normalized line text (not line numbers), with counts for duplicates. `--trojan-source` reports LRM/RLM/ALM, embeddings, overrides, isolates and PDF/PDI as errors; it is read-only and cannot be combined with `--fix`.
+
+A composite GitHub Action (`action.yml`) and a pre-commit hook (`.pre-commit-hooks.yaml`) run the same CLI.
+
 ### Configuration
 
 `bidi-lens.config.json`:
@@ -178,7 +224,7 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
 ```json
 {
   "tool": "bidi-lens",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6, "fixed": 0 },
   "results": [
     {
@@ -206,19 +252,22 @@ CSS findings add a `selector` field naming the RTL-scoped selector. Control find
 
 ### Install
 
-Download `bidi-lens-0.1.0.vsix` from the [v0.1.0 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.1.0) and install it:
+Download `bidi-lens-0.2.0.vsix` from the [v0.2.0 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.2.0) and install it:
 
 ```sh
-code --install-extension bidi-lens-0.1.0.vsix
+code --install-extension bidi-lens-0.2.0.vsix
 ```
 
 Or run **Extensions → … → Install from VSIX…** in VS Code. From a checkout, `npm run pack:vscode` builds `release/bidi-lens-<version>.vsix`. Marketplace publishing is a manual step for now.
 
 ### What it does
 
-- **Diagnostics** in the Problems panel for open `.html`, `.htm`, `.xhtml` and `.css` documents (including unsaved buffers), using the same static rules as the CLI. Each diagnostic links to the rule table on the website.
+- **Diagnostics** in the Problems panel for open `.html`, `.htm`, `.xhtml`, `.css`, `.md`, `.mdx`, `.vue`, `.svelte`, `.jsx` and `.tsx` documents (including unsaved buffers), using the same static rules as the CLI. Each diagnostic links to its rule page on the website.
 - **Quick Fix** lightbulb for every safe fix: wrap tokens in `<bdi dir="ltr">` (or U+2066/U+2069 in `placeholder`/`title`/`alt`), close or remove bidi controls, add `dir="rtl"` to RTL pages and blocks, remove invalid `dir`, and rewrite physical CSS in RTL scopes.
-- **Bidi Lens: Fix all safe issues in this file** in the command palette and editor context menu, or as the `source.fixAll.bidiLens` code action. `flipped-range` and bidi overrides are reported but never auto-changed.
+- **Bidi Lens: Fix all safe issues in this file** in the command palette and editor context menu, or as the `source.fixAll.bidiLens` code action. `flipped-range` and bidi overrides are reported but never auto-changed unless `bidiLens.fixRanges` is enabled.
+- **Explicit range Quick Fix**: a non-preferred `wrap … in <bdi dir="ltr">` action on `flipped-range` diagnostics lets you apply the LTR convention deliberately without enabling it for every fix.
+- **Bidi Lens: Scan workspace** lints closed HTML/CSS/Markdown/Vue/Svelte/JSX/TSX files into the Problems panel with progress and a summary count.
+- **Status bar** shows the active file's finding count (click opens Problems).
 - **Fix on save** through VS Code's standard code-action setting:
 
   ```json
@@ -233,10 +282,11 @@ Or run **Extensions → … → Install from VSIX…** in VS Code. From a checko
 | `bidiLens.language` | `auto` | `auto`, `en`, or `ar` for diagnostics and quick-fix titles. `auto` follows the VS Code display language, then `bidi-lens.config.json`, then English. |
 | `bidiLens.useConfigFile` | `true` | Read `bidi-lens.config.json` from the workspace folder root. |
 | `bidiLens.rules` | `{}` | Per-rule `off` / `warning` / `error`; overrides the config file per rule. |
+| `bidiLens.fixRanges` | `false` | Also isolate neutral-dash ranges to LTR when fixing (convention). |
 
 The extension watches `bidi-lens.config.json` and re-lints open documents when it changes. It runs locally, makes no network requests, and only edits a file when you apply a fix or enable fix on save.
 
-Scope: HTML and CSS files only (no JSX/TSX/Vue/Svelte, no inline `<style>`/`style=""` scanning), and no computed styles, so `rtl-text-align` stays browser-only. Diagnostics cover open documents; there is no workspace-wide scan. See [`vscode/README.md`](vscode/README.md) for the extension's own readme.
+Scope: HTML, CSS, Markdown/MDX, Vue, Svelte and JSX/TSX text. No computed styles, so `rtl-text-align` stays browser-only; JS strings/comments and Markdown code are skipped. Diagnostics cover open documents automatically, and **Scan workspace** covers closed files on demand. See [`vscode/README.md`](vscode/README.md) for the extension's own readme.
 
 ## Browser extension
 
@@ -310,6 +360,7 @@ npm test             # unit + CLI tests (node:test, no dependencies)
 npm run self         # dogfood: lint the extension's own HTML
 npm run e2e          # real-browser check (see below)
 npm run test:vscode  # real VS Code extension-host check (temp profile; needs `code` on PATH or VSCODE_BIN)
+npm run bench        # ~1 MB HTML lint/fix timing (informational)
 ```
 
 Zero runtime dependencies; `node:test` is the only test framework.
@@ -322,8 +373,14 @@ src/cli.js              argument parsing, discovery, config, exit codes
 src/core/browser.js     loads the shared classic scripts for Node
 src/core/html.js        tolerant HTML tokenizer/tree, direction resolution, raw offsets, HTML fixes
 src/core/css.js         RTL-scoped CSS physical-property scanner and fixes
-src/core/fix.js         edit application, multi-pass fixing, rule config filtering
+src/core/fix.js         edit application, multi-pass fixing, rule config filtering, file-type routing
 src/core/config.js      shared bidi-lens.config.json parser (CLI + VS Code)
+src/core/suppressions.js inline bidi-lens-disable/enable directives
+src/core/markdown.js    Markdown/MDX prose scanner
+src/core/jsx.js         JSX/TSX text scanner (masks strings and comments)
+src/core/trojan.js      raw hidden-control scan (--trojan-source)
+src/core/baseline.js    baseline fingerprints and filtering
+src/format/sarif.js     SARIF 2.1.0 output
 src/format/pretty.js    terminal output with code frames and fix lists
 src/format/json.js      JSON report
 extension/core/*.js     shared rule engine (classic scripts, no build step)
@@ -349,6 +406,8 @@ scripts/e2e-browser.mjs browser end-to-end check
 scripts/pack-extension.mjs  validates extension/ and builds the release zip (zero deps)
 scripts/pack-vscode.mjs     stages the shared core and builds the VSIX
 scripts/test-vscode.mjs     launches VS Code with temp profile dirs and runs the integration checks
+scripts/bench.mjs           informational benchmark on a generated ~1 MB document
+action.yml, .pre-commit-hooks.yaml, .github/workflows/  CI, release, action and hook integration
 docs/                   static project website (English + Arabic), served by GitHub Pages from /docs
 release/                generated artifacts (git-ignored)
 ```

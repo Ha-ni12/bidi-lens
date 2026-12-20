@@ -53,7 +53,23 @@ export function parseConfig(data) {
     maxWarnings = n;
   }
 
-  return { ignores, rules, maxWarnings, language };
+  let fixRanges = false;
+  if (data.fixRanges != null) {
+    if (typeof data.fixRanges !== "boolean") {
+      throw new Error("fixRanges must be true or false");
+    }
+    fixRanges = data.fixRanges;
+  }
+
+  let baseline = null;
+  if (data.baseline != null) {
+    if (typeof data.baseline !== "string" || !data.baseline.trim()) {
+      throw new Error("baseline must be a file path");
+    }
+    baseline = data.baseline;
+  }
+
+  return { ignores, rules, maxWarnings, language, fixRanges, baseline };
 }
 
 export function parseConfigText(text) {

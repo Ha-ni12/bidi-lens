@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Workspace scan command for closed HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files.
+- Markdown, Vue, Svelte and JSX/TSX support in diagnostics, Quick Fixes and Fix all.
+- Explicit non-preferred range Quick Fix; `bidiLens.fixRanges` setting (default `false`) opts into range isolation in Fix all.
+- Status bar finding count for the active file.
+- Inline `<style>` blocks, `style=""` attributes and inline suppression directives from the shared core.
+- Keyboard shortcut note for the browser extension is documented in the root changelog.
+
 ## 0.1.0
 
 - Initial VS Code extension.

@@ -5,6 +5,7 @@
  * migration is already covered well by rtl-lint and bidi-guard.
  */
 import { BidiLens } from "./browser.js";
+import { applySuppressions } from "./suppressions.js";
 
 const rules = BidiLens.rules;
 
@@ -280,7 +281,18 @@ function lintCss(source, options = {}) {
   const findings = [];
   parseRules(source, 0, source.length, lineStarts, findings);
   findings.sort((a, b) => a.line - b.line || a.column - b.column || a.rule.localeCompare(b.rule));
+  return applySuppressions(findings, source, "css");
+}
+
+// Inline style="..." declarations have no selector of their own; they are in
+// an RTL scope when the element's resolved direction is rtl.
+function lintInlineStyle(text, options = {}) {
+  if (!text || options.dir !== "rtl") return [];
+  const lineStarts = computeLineStarts(text);
+  const findings = [];
+  parseDeclarations(text, 0, text.length, options.selector || "style", lineStarts, findings);
+  findings.sort((a, b) => a.line - b.line || a.column - b.column || a.rule.localeCompare(b.rule));
   return findings;
 }
 
-export { lintCss };
+export { lintCss, lintInlineStyle };

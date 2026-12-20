@@ -17,6 +17,8 @@
  */
 import { lintHtml } from "./html.js";
 import { lintCss } from "./css.js";
+import { lintMarkdown } from "./markdown.js";
+import { lintJsx } from "./jsx.js";
 
 const MAX_PASSES = 5;
 
@@ -35,8 +37,15 @@ export function applyRuleConfig(findings, ruleConfig = {}) {
   return out;
 }
 
-function lintByExt(source, ext, ruleConfig) {
-  const findings = ext === ".css" ? lintCss(source) : lintHtml(source);
+export function lintByExt(source, ext, ruleConfig = {}, options = {}) {
+  let findings;
+  const opts = ext === ".vue" || ext === ".svelte"
+    ? { ...options, sfc: true }
+    : options;
+  if (ext === ".css") findings = lintCss(source, opts);
+  else if (ext === ".md" || ext === ".mdx") findings = lintMarkdown(source, opts);
+  else if (ext === ".jsx" || ext === ".tsx") findings = lintJsx(source, opts);
+  else findings = lintHtml(source, opts);
   return applyRuleConfig(findings, ruleConfig);
 }
 
@@ -66,12 +75,12 @@ export function applyEdits(source, edits) {
   return { text: out, applied: applied.reverse() };
 }
 
-export function fixSource(source, ext, ruleConfig = {}) {
+export function fixSource(source, ext, ruleConfig = {}, options = {}) {
   let current = source;
   const applied = [];
 
   for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const findings = lintByExt(current, ext, ruleConfig);
+    const findings = lintByExt(current, ext, ruleConfig, options);
     const edits = [];
     for (const finding of findings) {
       if (!finding._fix) continue;
@@ -88,6 +97,6 @@ export function fixSource(source, ext, ruleConfig = {}) {
   return {
     source: current,
     applied,
-    remaining: lintByExt(current, ext, ruleConfig)
+    remaining: lintByExt(current, ext, ruleConfig, options)
   };
 }

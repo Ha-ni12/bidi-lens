@@ -1,0 +1,7 @@
+- id: bidi-lens
+  name: Bidi Lens
+  description: Check RTL/bidi text in HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files
+  entry: bidi-lens
+  language: node
+  types_or: [html, css, markdown, vue, svelte, tsx, jsx]
+  pass_filenames: true

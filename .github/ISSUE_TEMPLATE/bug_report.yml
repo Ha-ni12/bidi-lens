@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a wrong finding, a missed case, a bad fix, or a crash
+labels: [bug]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - CLI
+        - Browser extension
+        - VS Code extension
+        - Website
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal sample
+      description: The smallest HTML/CSS/Markdown/JSX snippet that reproduces the issue.
+      render: html
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Command/version, finding output, or screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
