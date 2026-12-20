@@ -42,7 +42,8 @@ const ui = {
   autoDefaultRow: document.getElementById("autoDefaultRow"),
   empty: document.getElementById("empty"),
   list: document.getElementById("findings"),
-  hint: document.getElementById("hint")
+  hint: document.getElementById("hint"),
+  helpLink: document.getElementById("helpLink")
 };
 
 let locale = loadLocale();
@@ -490,6 +491,12 @@ function renderPhase() {
   ui.lang.setAttribute("aria-label", t("langSwitch"));
   ui.copy.textContent = t("copy");
   ui.fix.textContent = t("fixButton");
+  ui.helpLink.textContent = t("helpLabel");
+  ui.helpLink.title = t("helpTooltip");
+  ui.helpLink.setAttribute("aria-label", t("helpTooltip"));
+  ui.helpLink.href = locale === "ar"
+    ? "https://ha-ni12.github.io/bidi-lens/ar/"
+    : "https://ha-ni12.github.io/bidi-lens/";
   ui.siteLabel.textContent = t("siteLabel");
   ui.siteMode.setAttribute("aria-label", t("siteModeLabel"));
   ui.modeOff.textContent = t("modeOff");

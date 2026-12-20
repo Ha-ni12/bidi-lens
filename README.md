@@ -239,7 +239,7 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
 ```json
 {
   "tool": "bidi-lens",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6, "fixed": 0 },
   "results": [
     {
@@ -273,10 +273,10 @@ Install **Bidi Lens** from the [Visual Studio Marketplace](https://marketplace.v
 code --install-extension ha-ni12.bidi-lens
 ```
 
-Offline or from a release, download `bidi-lens-0.5.1.vsix` from the [v0.5.1 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.1) and install it:
+Offline or from a release, download `bidi-lens-0.5.2.vsix` from the [v0.5.2 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.2) and install it:
 
 ```sh
-code --install-extension bidi-lens-0.5.1.vsix
+code --install-extension bidi-lens-0.5.2.vsix
 ```
 
 Or run **Extensions → … → Install from VSIX…** in VS Code. From a checkout, `npm run pack:vscode` builds `release/bidi-lens-<version>.vsix`.
@@ -330,6 +330,7 @@ Scope: HTML, CSS, Markdown/MDX, Vue, Svelte and JSX/TSX text. No computed styles
   - **Off** stops the observer or removes the forced direction on the open tab, removes the stored mode, unregisters the script and drops the narrow site permission. Fixes already applied to the open tab stay until you reload.
 - **Auto-fix by default** (global, off by default): a checkbox in the popup turns automatic fixing on for every new http(s) site. Enabling it asks for the broad optional host permission (`http://*/*`, `https://*/*`) and registers one content script for all http(s) sites; sites without a stored mode then use Auto-fix, while a per-site **Off** or **Force RTL** overrides the default. Turning it off removes the broad grant and the global script; explicit per-site modes keep working when their narrow origins survive, otherwise Chrome is asked for those origins in the same click and any that are still denied are cleaned up. If you revoke the broad access in Chrome's extension settings, the next popup open turns the setting back off.
 - **Export / Import settings** in the footer: downloads or restores a `bidi-lens-settings.json` file with the global Auto-fix by default flag and per-site modes. Imported modes are registered when access is available; sites without access are skipped.
+- **Help link** in the footer opens the usage guide and documentation in the popup's language (English or Arabic) in a new tab.
 - Language button in the header: switches the popup between English and Arabic (RTL layout), persists the choice, and follows the browser language on first run. In Arabic, code fragments inside messages and fix suggestions are isolated with `<bdi dir="ltr">` so tags and code fragments keep their order.
 - The popup follows the portfolio design system on a near-black canvas with hairline borders, monospace metadata, system fonts only, light theme via `prefers-color-scheme`, reduced-motion support, and a palette drawn from the logo (blue `#0052cc` / light blue `#5aa9ff`, green `#00c853` / `#00e676`). Rounded corners come from a transparent viewport with a rounded `.app` surface.
 - Highlights findings in the page: text-level findings use the CSS Custom Highlight API (amber for warnings, red for errors), element-level findings get an outline styled by a small `<style>` inserted into each document or shadow root that contains one. Nothing is left behind once highlights are cleared.

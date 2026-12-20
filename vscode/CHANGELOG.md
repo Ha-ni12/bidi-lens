@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- Version alignment with the shared 0.5.2 core (browser popup Help link). No VS Code UI changes.
+
 ## 0.5.1
 
 - Published on the Visual Studio Marketplace as `ha-ni12.bidi-lens` under the Hani Lab publisher.

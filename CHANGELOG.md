@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- **Browser extension Help link.** The popup footer now has a small **Help** link (Arabic: **مساعدة**) that opens the usage guide and documentation in the popup's current language in a new tab. It is RTL-aware, keyboard focusable, and gives first-time users a direct path to the rules and setup notes.
+- Version alignment across the browser extension, VS Code extension and CLI. No rule or fixer changes.
+
 ## 0.5.1
 
 - **VS Code Marketplace listing.** Bidi Lens is published on the Visual Studio Marketplace as `ha-ni12.bidi-lens` under the **Hani Lab** publisher. The VS Code README now leads with Marketplace install steps and includes the real Problems-panel screenshot, so the Marketplace overview shows the extension in action. No rule or engine changes; version alignment across the CLI, browser extension and VS Code extension.

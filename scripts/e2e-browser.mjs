@@ -566,6 +566,19 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       assert.equal(state.copyDisabled, false);
       assert.match(state.hint, /Click a finding/);
 
+      const helpEn = await popup.cdp.eval(`({
+        label: document.getElementById("helpLink").textContent,
+        href: document.getElementById("helpLink").href,
+        target: document.getElementById("helpLink").target,
+        rel: document.getElementById("helpLink").rel,
+        title: document.getElementById("helpLink").title
+      })`);
+      assert.equal(helpEn.label, "Help");
+      assert.equal(helpEn.href, "https://ha-ni12.github.io/bidi-lens/");
+      assert.equal(helpEn.target, "_blank");
+      assert.match(helpEn.rel, /noopener/);
+      assert.match(helpEn.title, /usage guide/);
+
       const rules = await popup.cdp.eval(
         `Array.from(document.querySelectorAll("#findings .rule"), (el) => el.textContent)`
       );
@@ -609,7 +622,10 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
         rule: document.querySelector("#findings .rule").textContent,
         msg: document.querySelector("#findings .finding-msg").textContent,
         fix: document.querySelector("#findings .finding-fix").textContent,
-        hint: document.getElementById("hint").textContent
+        hint: document.getElementById("hint").textContent,
+        help: document.getElementById("helpLink").textContent,
+        helpHref: document.getElementById("helpLink").href,
+        helpTitle: document.getElementById("helpLink").title
       })`);
       assert.equal(arState.dir, "rtl");
       assert.equal(arState.lang, "ar");
@@ -620,15 +636,22 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       assert.match(arState.msg, /[\u0600-\u06FF]/);
       assert.match(arState.fix, /^الإصلاح: /);
       assert.match(arState.hint, /[\u0600-\u06FF]/);
+      assert.equal(arState.help, "مساعدة");
+      assert.equal(arState.helpHref, "https://ha-ni12.github.io/bidi-lens/ar/");
+      assert.match(arState.helpTitle, /[\u0600-\u06FF]/);
 
       await popup.cdp.eval(`document.getElementById("lang").click()`);
       await sleep(100);
       const backToEn = await popup.cdp.eval(`({
         dir: document.documentElement.dir,
-        scan: document.getElementById("scan").textContent
+        scan: document.getElementById("scan").textContent,
+        help: document.getElementById("helpLink").textContent,
+        helpHref: document.getElementById("helpLink").href
       })`);
       assert.equal(backToEn.dir, "ltr");
       assert.equal(backToEn.scan, "Scan page");
+      assert.equal(backToEn.help, "Help");
+      assert.equal(backToEn.helpHref, "https://ha-ni12.github.io/bidi-lens/");
 
       // Fix page: safe fixes land in the live DOM, the popup re-scans, and
       // only manual findings (none here) would remain.
