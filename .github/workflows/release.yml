@@ -8,15 +8,24 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "20"
+          node-version: "22"
+
+      - name: Verify tag matches package.json version
+        run: |
+          node -e "const p=require('./package.json'); if ('v'+p.version !== process.env.GITHUB_REF_NAME) { console.error('Tag ' + process.env.GITHUB_REF_NAME + ' does not match package.json version ' + p.version); process.exit(1); }"
 
       - name: Unit and CLI tests
         run: npm test
@@ -24,8 +33,43 @@ jobs:
       - name: Self-check
         run: npm run self
 
+      - name: Install Chromium for the browser e2e check
+        run: npx --yes playwright install --with-deps chromium
+
+      - name: Browser e2e
+        run: npm run e2e
+
+      - name: Install VS Code
+        run: |
+          curl -fsSL "https://update.code.visualstudio.com/latest/linux-x64/stable" -o /tmp/vscode.tar.gz
+          mkdir -p /tmp/vscode
+          tar -xzf /tmp/vscode.tar.gz -C /tmp/vscode --strip-components=1
+          sudo ln -sf /tmp/vscode/bin/code /usr/local/bin/code
+
+      - name: VS Code integration tests
+        run: xvfb-run -a npm run test:vscode
+
       - name: Build release artifacts
         run: npm run release
+
+      - name: Prepare release images
+        run: |
+          cp docs/assets/icon128.png release/bidi-lens-logo.png
+          cp docs/assets/vscode-problems-en.png release/bidi-lens-screenshot.png
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          (
+            cd release
+            sha256sum \
+              bidi-lens-*.tgz \
+              bidi-lens-*.vsix \
+              bidi-lens-extension-*.zip \
+              bidi-lens-firefox-*.zip \
+              bidi-lens-logo.png \
+              bidi-lens-screenshot.png
+          ) > release/SHA256SUMS.txt
+          sha256sum CHANGELOG.md PRIVACY.md STORE_LISTING.md >> release/SHA256SUMS.txt
 
       - name: Upload assets to the GitHub release
         env:
@@ -37,4 +81,7 @@ jobs:
             release/bidi-lens-firefox-*.zip \
             release/bidi-lens-*.vsix \
             release/bidi-lens-*.tgz \
+            release/bidi-lens-logo.png \
+            release/bidi-lens-screenshot.png \
+            release/SHA256SUMS.txt \
             --clobber

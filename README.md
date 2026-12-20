@@ -1,5 +1,9 @@
 # Bidi Lens
 
+<p align="center">
+  <img src="https://ha-ni12.github.io/bidi-lens/assets/icon128.png" width="96" height="96" alt="Bidi Lens logo">
+</p>
+
 A content-level bidirectional text linter for Arabic, Persian, Urdu and other RTL scripts.
 
 [![CI](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Ha-ni12/bidi-lens)](https://github.com/Ha-ni12/bidi-lens/releases) [![npm](https://img.shields.io/npm/v/bidi-lens)](https://www.npmjs.com/package/bidi-lens) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -264,6 +268,8 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
 CSS findings add a `selector` field naming the RTL-scoped selector. Control findings add `control` and `controlKind` (`unclosed`, `unmatched-close`, `override`). With `--fix` or `--fix-dry-run`, `summary.fixed` counts applied (or available) fixes and each result has a `fixes` array of `{ rule, description }`; `findings` then holds what remains. With `--lang ar`, only `message`, `suggestion` and fix `description` are Arabic; rule names, severities, JSON keys and `token` values stay stable.
 
 ## VS Code extension
+
+![Bidi Lens diagnostics in the VS Code Problems panel](https://ha-ni12.github.io/bidi-lens/assets/vscode-problems-en.png)
 
 ### Install
 

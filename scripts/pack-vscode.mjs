@@ -13,6 +13,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const vscodeDir = path.join(root, "vscode");
 const vendorDir = path.join(vscodeDir, "vendor");
 const releaseDir = path.join(root, "release");
+// Pinned so packaging stays reproducible and works on the Node 20 floor.
+const VSCE_SPEC = "@vscode/vsce@3.9.2";
 
 const VENDOR_FILES = [
   "src/core/browser.js",
@@ -68,7 +70,7 @@ export function packVscode() {
   const version = syncVersion();
   fs.mkdirSync(releaseDir, { recursive: true });
   const out = path.join(releaseDir, `bidi-lens-${version}.vsix`);
-  const args = ["--yes", "@vscode/vsce", "package", "--no-dependencies", "--out", out];
+  const args = ["--yes", VSCE_SPEC, "package", "--no-dependencies", "--out", out];
   const result = process.platform === "win32"
     ? spawnSync(
       process.env.ComSpec || "cmd.exe",
