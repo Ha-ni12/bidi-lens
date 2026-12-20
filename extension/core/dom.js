@@ -33,10 +33,73 @@
     findings: []
   };
 
+  function viewOf(el) {
+    var doc = el && el.ownerDocument;
+    return (doc && doc.defaultView) || global;
+  }
+
+  function parentElementOf(node) {
+    if (!node) return null;
+    if (node.assignedSlot) return node.assignedSlot;
+    if (node.parentElement) return node.parentElement;
+    var parent = node.parentNode;
+    return parent && parent.host ? parent.host : null;
+  }
+
+  function rootOf(node) {
+    if (node && typeof node.getRootNode === "function") return node.getRootNode();
+    return node && node.ownerDocument ? node.ownerDocument : document;
+  }
+
+  // Visits a root (document, element, text node or shadow root) in tree
+  // order, descending into open shadow roots. Shadow roots are where custom
+  // elements keep their rendered content, and querySelectorAll() cannot see
+  // past their boundary.
+  // Like Node.contains(), but crosses shadow boundaries: a host contains the
+  // nodes its open shadow root renders. Node.contains() stops at the shadow
+  // root, which would keep both a host and its shadow text in the root list.
+  function containsScoped(ancestor, node) {
+    for (var n = node; n;) {
+      if (n === ancestor) return true;
+      if (n.nodeType === 3) n = n.parentNode;
+      else if (n.nodeType === 11) n = n.host || null;
+      else if (n.parentNode) n = n.parentNode;
+      else n = n.host || null;
+    }
+    return false;
+  }
+
+  function collectScoped(root, texts, elements) {
+    function walkChildren(parent) {
+      for (var child = parent.firstChild; child; child = child.nextSibling) walk(child);
+    }
+    function walk(node) {
+      if (!node) return;
+      if (node.nodeType === 3) {
+        if (texts) texts.push(node);
+        return;
+      }
+      if (node.nodeType === 1) {
+        if (elements) elements.push(node);
+        if (node.shadowRoot) walkChildren(node.shadowRoot);
+        walkChildren(node);
+        return;
+      }
+      if (node.nodeType === 9 || node.nodeType === 11) walkChildren(node);
+    }
+    walk(root);
+  }
+
+  function allElements() {
+    var elements = [];
+    if (document.documentElement) collectScoped(document.documentElement, null, elements);
+    return elements;
+  }
+
   function styleOf(el, cache) {
     var style = cache.get(el);
     if (!style) {
-      style = global.getComputedStyle(el);
+      style = viewOf(el).getComputedStyle(el);
       cache.set(el, style);
     }
     return style;
@@ -53,7 +116,7 @@
   }
 
   function isSkipped(el) {
-    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+    for (var n = el; n && n.nodeType === 1; n = parentElementOf(n)) {
       if (SKIP_TAGS[n.tagName]) return true;
       if (n.hasAttribute("hidden")) return true;
       if (n.getAttribute("aria-hidden") === "true") return true;
@@ -62,7 +125,7 @@
   }
 
   function isCodeLike(el) {
-    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+    for (var n = el; n && n.nodeType === 1; n = parentElementOf(n)) {
       if (CODE_TAGS[n.tagName]) return true;
       if (n.isContentEditable) return true;
     }
@@ -70,7 +133,7 @@
   }
 
   function nearestBlock(el, cache) {
-    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+    for (var n = el; n && n.nodeType === 1; n = parentElementOf(n)) {
       var display = styleOf(n, cache).display;
       if (BLOCK_DISPLAY[display]) return n;
     }
@@ -79,7 +142,7 @@
 
   function hasExplicitDir(el) {
     var html = document.documentElement;
-    for (var n = el; n && n.nodeType === 1 && n !== html; n = n.parentElement) {
+    for (var n = el; n && n.nodeType === 1 && n !== html; n = parentElementOf(n)) {
       if (n.hasAttribute("dir")) return true;
     }
     return false;
@@ -148,7 +211,7 @@
   }
 
   function scanTextNode(node, list, cache) {
-    var parent = node.parentElement;
+    var parent = parentElementOf(node);
     if (!parent) return;
     var text = node.nodeValue;
     if (!text || !text.trim()) return;
@@ -192,28 +255,21 @@
     }
   }
 
-  // Runs fn over root itself (when it is an element matching the selector)
-  // and every matching descendant. Used so scoped scans of added subtrees
-  // treat the subtree root exactly like a full-page scan would.
-  function eachInRoot(root, selector, fn) {
-    if (!root) return;
-    if (root.nodeType === 1) {
-      var selfMatch = false;
+  function eachMatching(elements, selector, fn) {
+    for (var i = 0; i < elements.length; i++) {
+      var el = elements[i];
+      var match = false;
       try {
-        selfMatch = root.matches(selector);
+        match = el.matches(selector);
       } catch (err) {
-        selfMatch = false;
+        match = false;
       }
-      if (selfMatch) fn(root);
-    }
-    if (root.querySelectorAll) {
-      var nodes = root.querySelectorAll(selector);
-      for (var i = 0; i < nodes.length; i++) fn(nodes[i]);
+      if (match) fn(el);
     }
   }
 
-  function scanAttributes(root, list, cache) {
-    eachInRoot(root, "[placeholder], [title], [alt]", function (el) {
+  function scanAttributes(elements, list, cache) {
+    eachMatching(elements, "[placeholder], [title], [alt]", function (el) {
       if (isSkipped(el) || !isVisible(el, cache)) return;
       for (var a = 0; a < TEXT_ATTRS.length; a++) {
         var name = TEXT_ATTRS[a];
@@ -259,22 +315,28 @@
   // Counting those would judge a container (say, a row of buttons) by text
   // that already renders under an explicit dir of its own.
   function blockText(el) {
+    function collectChildren(parent) {
+      var out = "";
+      for (var c = parent.firstChild; c; c = c.nextSibling) out += collect(c);
+      return out;
+    }
     function collect(node) {
       if (node.nodeType === 3) return node.nodeValue || "";
+      if (node.nodeType === 11) return collectChildren(node);
       if (node.nodeType !== 1) return "";
       if (node !== el) {
         if (node.hasAttribute("dir") || SKIP_TAGS[node.tagName]) return "";
         if (node.hasAttribute("hidden")) return "";
       }
-      var out = "";
-      for (var c = node.firstChild; c; c = c.nextSibling) out += collect(c);
+      var out = node.shadowRoot ? collectChildren(node.shadowRoot) : "";
+      out += collectChildren(node);
       return out;
     }
     return collect(el);
   }
 
-  function scanBlocks(root, list, cache, skipBlockDirection) {
-    eachInRoot(root, "*", function (el) {
+  function scanBlocks(elements, list, cache, skipBlockDirection) {
+    eachMatching(elements, "*", function (el) {
       // <body>/<html> are the page container, not a content block: flagging
       // them would turn a single Arabic paragraph on an English page into a
       // page-level finding.
@@ -317,8 +379,8 @@
     });
   }
 
-  function scanDirections(root, list) {
-    eachInRoot(root, "[dir]", function (el) {
+  function scanDirections(elements, list) {
+    eachMatching(elements, "[dir]", function (el) {
       var value = String(el.getAttribute("dir") || "").toLowerCase();
       if (value !== "ltr" && value !== "rtl" && value !== "auto") {
         pushFinding(list, "invalid-dir", el,
@@ -348,37 +410,35 @@
     return true;
   }
 
+  var OUTLINE_CSS =
+    "[data-bidi-lens='error']{outline:2px solid #ff5a5a!important;outline-offset:2px!important}" +
+    "[data-bidi-lens='warning']{outline:2px solid #f0a33c!important;outline-offset:2px!important}";
+
+  // Removes marks and outline styles from the document and every open shadow
+  // root. Document-level querySelectorAll cannot see into shadow trees, so
+  // cleanup walks the same scoped tree the scanner uses.
+  function clearMarks() {
+    var elements = allElements();
+    for (var i = 0; i < elements.length; i++) {
+      var el = elements[i];
+      if (el.hasAttribute("data-bidi-lens")) el.removeAttribute("data-bidi-lens");
+      if (el.tagName === "STYLE" && el.hasAttribute("data-bidi-lens-style") && el.parentNode) {
+        el.parentNode.removeChild(el);
+      }
+    }
+    var legacy = document.getElementById("bidi-lens-style");
+    if (legacy && legacy.parentNode) legacy.parentNode.removeChild(legacy);
+  }
+
   function applyHighlights() {
     var doc = document;
     if (!doc || !doc.documentElement) return;
 
-    var styleId = "bidi-lens-style";
-    var style = doc.getElementById(styleId);
-
-    // The outline stylesheet is only needed for element-level findings; text
-    // findings use the CSS Custom Highlight API. Keep the DOM clean otherwise.
-    var needsOutline = false;
-    for (var n = 0; n < state.findings.length; n++) {
-      var fid = state.findings[n].id;
-      if (!state.ranges.has(fid) && state.elements.has(fid)) {
-        needsOutline = true;
-        break;
-      }
-    }
-
-    if (needsOutline && !style) {
-      style = doc.createElement("style");
-      style.id = styleId;
-      style.textContent =
-        "[data-bidi-lens='error']{outline:2px solid #ff5a5a!important;outline-offset:2px!important}" +
-        "[data-bidi-lens='warning']{outline:2px solid #f0a33c!important;outline-offset:2px!important}";
-      (doc.head || doc.documentElement).appendChild(style);
-    } else if (!needsOutline && style && style.parentNode) {
-      style.parentNode.removeChild(style);
-    }
-
-    var marked = doc.querySelectorAll("[data-bidi-lens]");
-    for (var m = 0; m < marked.length; m++) marked[m].removeAttribute("data-bidi-lens");
+    // Text findings use the CSS Custom Highlight API; element findings need
+    // an outline stylesheet. That stylesheet has to live in each root that
+    // contains an outlined element, because document styles do not cross
+    // shadow boundaries. Keep the DOM clean otherwise.
+    clearMarks();
 
     if (global.CSS && global.CSS.highlights && typeof global.Highlight === "function") {
       global.CSS.highlights.delete("bidi-lens-error");
@@ -395,25 +455,37 @@
       if (warningHighlight.size) global.CSS.highlights.set("bidi-lens-warning", warningHighlight);
     }
 
+    var outlineRoots = [];
     state.findings.forEach(function (finding) {
       if (state.ranges.has(finding.id)) return;
       var el = state.elements.get(finding.id);
-      if (el && !el.hasAttribute("data-bidi-lens")) {
+      if (!el) return;
+      if (!el.hasAttribute("data-bidi-lens")) {
         el.setAttribute("data-bidi-lens", finding.severity);
       }
+      var root = rootOf(el);
+      if (root && outlineRoots.indexOf(root) === -1) outlineRoots.push(root);
     });
+
+    for (var r = 0; r < outlineRoots.length; r++) {
+      var root = outlineRoots[r];
+      var style = doc.createElement("style");
+      style.setAttribute("data-bidi-lens-style", "");
+      style.textContent = OUTLINE_CSS;
+      if (root.nodeType === 9) {
+        (doc.head || doc.documentElement).appendChild(style);
+      } else if (root.nodeType === 11) {
+        root.appendChild(style);
+      }
+    }
   }
 
   function clearHighlights() {
-    var doc = document;
-    var marked = doc.querySelectorAll("[data-bidi-lens]");
-    for (var i = 0; i < marked.length; i++) marked[i].removeAttribute("data-bidi-lens");
+    clearMarks();
     if (global.CSS && global.CSS.highlights) {
       global.CSS.highlights.delete("bidi-lens-error");
       global.CSS.highlights.delete("bidi-lens-warning");
     }
-    var style = doc.getElementById("bidi-lens-style");
-    if (style && style.parentNode) style.parentNode.removeChild(style);
   }
 
   function focusFinding(id) {
@@ -651,38 +723,44 @@
     var cache = new Map();
     var list = [];
     var pageError = includePage ? scanPageDirection(list, cache) : false;
+    var texts = [];
+    var elements = [];
+    var seenTexts = new Set();
+    var seenElements = new Set();
 
+    // Roots passed by the incremental auto-fixer can overlap across shadow
+    // boundaries (a host and a changed text node inside its shadow root), so
+    // visit every node at most once per pass.
     for (var r = 0; r < roots.length; r++) {
       var root = roots[r];
       if (!root || !root.isConnected) continue;
-
-      if (root.nodeType === 3) {
-        var parent = root.parentElement;
-        if (root.nodeValue && root.nodeValue.trim() && parent &&
-            !isSkipped(parent) && isVisible(parent, cache)) {
-          scanTextNode(root, list, cache);
-        }
-        continue;
+      if (root.nodeType !== 1 && root.nodeType !== 3 && root.nodeType !== 9 && root.nodeType !== 11) continue;
+      var batchTexts = [];
+      var batchElements = [];
+      collectScoped(root, batchTexts, batchElements);
+      for (var bt = 0; bt < batchTexts.length; bt++) {
+        if (seenTexts.has(batchTexts[bt])) continue;
+        seenTexts.add(batchTexts[bt]);
+        texts.push(batchTexts[bt]);
       }
-      if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) continue;
-
-      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-        acceptNode: function (node) {
-          if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-          var parentEl = node.parentElement;
-          if (!parentEl || isSkipped(parentEl)) return NodeFilter.FILTER_REJECT;
-          if (!isVisible(parentEl, cache)) return NodeFilter.FILTER_REJECT;
-          return NodeFilter.FILTER_ACCEPT;
-        }
-      });
-
-      var node;
-      while ((node = walker.nextNode())) scanTextNode(node, list, cache);
-
-      scanAttributes(root, list, cache);
-      scanDirections(root, list);
-      scanBlocks(root, list, cache, pageError);
+      for (var be = 0; be < batchElements.length; be++) {
+        if (seenElements.has(batchElements[be])) continue;
+        seenElements.add(batchElements[be]);
+        elements.push(batchElements[be]);
+      }
     }
+
+    for (var t = 0; t < texts.length; t++) {
+      var textNode = texts[t];
+      if (!textNode.nodeValue || !textNode.nodeValue.trim()) continue;
+      var parentEl = parentElementOf(textNode);
+      if (!parentEl || isSkipped(parentEl) || !isVisible(parentEl, cache)) continue;
+      scanTextNode(textNode, list, cache);
+    }
+
+    scanAttributes(elements, list, cache);
+    scanDirections(elements, list);
+    scanBlocks(elements, list, cache, pageError);
 
     state.findings = list;
     if (!silent) applyHighlights();
@@ -843,7 +921,7 @@
       for (var b = 0; b < unique.length; b++) {
         if (a === b) continue;
         var other = unique[b];
-        if (other.nodeType === 1 && other.contains(unique[a])) {
+        if (other.nodeType === 1 && containsScoped(other, unique[a])) {
           inner = true;
           break;
         }

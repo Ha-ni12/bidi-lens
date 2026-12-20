@@ -315,6 +315,65 @@ async function phaseDomScanner(port, server, browser) {
     "page-direction:error:html"
   ]);
 
+  // Open shadow roots: text, attributes, nested shadow roots, block direction
+  // and text-align are all scanned, highlighted in place and fixed.
+  {
+    const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/shadow-dom.html`);
+    try {
+      const findings = await pageFindings(cdp);
+      assert.deepEqual(summarize(findings), [
+        "unisolated-token:warning:user@shadow.example.com",
+        "unisolated-token:warning:nested@example.com",
+        "unisolated-token:warning:shadow@example.com",
+        "rtl-block-ltr:warning:div#shadow-block",
+        "rtl-text-align:warning:div#shadow-align.ltr-left"
+      ], "shadow DOM findings");
+      assert.equal(findings.every((f) => f.fixable), true, "shadow DOM findings are fixable");
+
+      const highlighted = JSON.parse(await cdp.eval(`(() => {
+        const root = document.getElementById("host").shadowRoot;
+        const nested = root.getElementById("inner").shadowRoot;
+        return JSON.stringify({
+          marks: Array.from(root.querySelectorAll("[data-bidi-lens]"), (el) => el.id + ":" + el.dataset.bidiLens),
+          styleInRoot: !!root.querySelector("style[data-bidi-lens-style]"),
+          nestedToken: nested.getElementById("nested-token").textContent,
+          highlightRanges: CSS.highlights.has("bidi-lens-warning") ? CSS.highlights.get("bidi-lens-warning").size : 0
+        });
+      })()`));
+      assert.deepEqual(highlighted.marks, ["shadow-input:warning", "shadow-block:warning", "shadow-align:warning"]);
+      assert.equal(highlighted.styleInRoot, true, "outline style is injected into the shadow root");
+      assert.ok(highlighted.highlightRanges >= 2, "text ranges inside shadow roots are highlighted");
+
+      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ record: false }))"));
+      assert.equal(fixed.applied, 5);
+      assert.deepEqual(fixed.findings, []);
+      const after = JSON.parse(await cdp.eval(`(() => {
+        const root = document.getElementById("host").shadowRoot;
+        const nested = root.getElementById("inner").shadowRoot;
+        return JSON.stringify({
+          token: root.getElementById("shadow-token").textContent,
+          placeholder: root.getElementById("shadow-input").placeholder,
+          blockDir: root.getElementById("shadow-block").getAttribute("dir"),
+          align: root.getElementById("shadow-align").style.textAlign,
+          nested: nested.getElementById("nested-token").textContent,
+          marks: root.querySelectorAll("[data-bidi-lens]").length + nested.querySelectorAll("[data-bidi-lens]").length,
+          styles: root.querySelectorAll("style[data-bidi-lens-style]").length
+        });
+      })()`));
+      assert.ok(after.token.includes("\u2066user@shadow.example.com\u2069"), "shadow text token isolated");
+      assert.ok(after.placeholder.includes("\u2066shadow@example.com\u2069"), "shadow attribute token isolated");
+      assert.equal(after.blockDir, "rtl");
+      assert.equal(after.align, "start");
+      assert.ok(after.nested.includes("\u2066nested@example.com\u2069"), "nested shadow token isolated");
+      assert.equal(after.marks, 0);
+      assert.equal(after.styles, 0);
+      console.log("  ok  DOM shadow roots: text, attributes, nested roots, highlights and fixes");
+    } finally {
+      cdp.close();
+      await closeTarget(browser, target.id);
+    }
+  }
+
   // The real portfolio: the AR page must come out clean, including the
   // terminal that is deliberately dir="ltr" and the isolated tokens.
   await scan(`${origin}/portfolio/ar/index.html`, [], 800);
@@ -840,6 +899,44 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
         assert.deepEqual(a11y.badInputs, [], "every visible popup input has a label");
         assert.equal(a11y.lang, "en");
         assert.equal(a11y.dir, "ltr");
+
+        // Arabic UI: RTL document, localized accessible names, zero
+        // letter-spacing (Arabic must stay joined), no horizontal overflow.
+        await popup3.cdp.eval(`document.getElementById("lang").click()`);
+        await sleep(200);
+        const arAudit = await popup3.cdp.eval(`(() => {
+          const named = (el) => (el.textContent.trim() || el.getAttribute("aria-label") || el.getAttribute("title") || "").trim();
+          const buttons = Array.from(document.querySelectorAll("button"));
+          const unnamed = buttons.filter((b) => !named(b)).map((b) => b.id || b.className);
+          const badImgs = Array.from(document.querySelectorAll("img")).filter((i) => !i.hasAttribute("alt")).map((i) => i.getAttribute("src"));
+          const badInputs = Array.from(document.querySelectorAll("input")).filter((i) => !i.hidden && i.type !== "hidden" && !(i.labels && i.labels.length) && !i.getAttribute("aria-label")).map((i) => i.id);
+          const spaced = Array.from(document.querySelectorAll("body *")).filter((el) => {
+            const ls = getComputedStyle(el).letterSpacing;
+            return ls !== "normal" && Math.abs(parseFloat(ls)) > 0.01;
+          }).map((el) => el.tagName + (el.id ? "#" + el.id : "")).slice(0, 5);
+          return {
+            lang: document.documentElement.lang,
+            dir: document.documentElement.dir,
+            unnamed, badImgs, badInputs, spaced,
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            bodyOverflow: document.body.scrollWidth - document.body.clientWidth,
+            arabicButtons: buttons.filter((b) => /[\\u0600-\\u06FF]/.test(named(b))).length,
+            latinIsolated: document.querySelectorAll("bdi[dir='ltr']").length
+          };
+        })()`);
+        assert.equal(arAudit.lang, "ar");
+        assert.equal(arAudit.dir, "rtl");
+        assert.deepEqual(arAudit.unnamed, [], "every Arabic popup button has an accessible name");
+        assert.deepEqual(arAudit.badImgs, [], "every Arabic popup image has an alt attribute");
+        assert.deepEqual(arAudit.badInputs, [], "every visible Arabic popup input has a label");
+        assert.deepEqual(arAudit.spaced, [], "Arabic UI text has no letter-spacing");
+        assert.equal(arAudit.overflow, 0, "Arabic popup does not overflow horizontally");
+        assert.equal(arAudit.bodyOverflow, 0, "Arabic popup body does not overflow horizontally");
+        assert.ok(arAudit.arabicButtons >= 5, `Arabic popup labels are translated (${arAudit.arabicButtons})`);
+        assert.ok(arAudit.latinIsolated >= 1, "Latin fragments in the Arabic popup are isolated with bdi dir=ltr");
+        await popup3.cdp.eval(`document.getElementById("lang").click()`);
+        await sleep(200);
+        assert.equal(await popup3.cdp.eval(`document.documentElement.lang`), "en");
       } finally {
         popup3.cdp.close();
         await closeTarget(browser, popup3.target.id);
@@ -899,6 +996,149 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
       await closeTarget(browser, popup.target.id);
       await closeTarget(browser, page.target.id);
     }
+  }
+}
+
+/* ---------------------------------------------------- Phase B2: frames */
+
+async function frameEval(page, frameId, expression) {
+  const world = await page.cdp.send("Page.createIsolatedWorld", {
+    frameId,
+    worldName: "bidi-lens-e2e",
+    grantUniveralAccess: true
+  });
+  const result = await page.cdp.send("Runtime.evaluate", {
+    expression,
+    contextId: world.executionContextId,
+    returnByValue: true
+  });
+  if (result.exceptionDetails) throw new Error("frame eval failed: " + result.exceptionDetails.text);
+  return result.result.value;
+}
+
+async function phaseFramesPopup(port, sw, browser, extensionId, origin) {
+  // The second server gives the page a genuinely cross-origin child frame on
+  // another port. The temp extension has host access for 127.0.0.1, matching
+  // what a user grants through the optional permission prompt.
+  const server2 = await startServer();
+  const origin2 = `http://127.0.0.1:${server2.address().port}`;
+  const crossChild = `${origin2}/bidi-lens/tests/fixtures/frame-child.html`;
+  const url = `${origin}/bidi-lens/tests/fixtures/frames.html?cross=${encodeURIComponent(crossChild)}`;
+  const { page, popup, state } = await runPopupOnUrl(sw, browser, port, extensionId, url);
+  try {
+    assert.equal(state.findings, 3, `frame findings: ${JSON.stringify(state)}`);
+    assert.equal(state.warnings, "3");
+    assert.equal(state.errors, "0");
+
+    const tree = await page.cdp.send("Page.getFrameTree");
+    const children = tree.frameTree.childFrames || [];
+    const sameUrl = `${origin}/bidi-lens/tests/fixtures/frame-child.html`;
+    const sameFrame = children.find((entry) => entry.frame.url === sameUrl);
+    const crossFrame = children.find((entry) => entry.frame.url === crossChild);
+    assert.ok(sameFrame, "same-origin child frame found");
+    assert.ok(crossFrame, "cross-origin child frame found");
+
+    // chrome.scripting frame ids are integers; CDP frame ids are strings. Ask
+    // the extension for its own frameId -> URL map so routing assertions use
+    // the same ids the popup sees.
+    const frameProbe = await popup.cdp.eval(
+      `chrome.scripting.executeScript({ target: { tabId: activeTab.id, allFrames: true }, func: () => location.href })` +
+      `.then((rows) => rows.map((row) => [row.frameId, row.result]))`
+    );
+    const sameScriptingId = (frameProbe.find((row) => row[1] === sameUrl) || [])[0];
+    const crossScriptingId = (frameProbe.find((row) => row[1] === crossChild) || [])[0];
+    assert.equal(typeof sameScriptingId, "number", "same-origin frame id from scripting");
+    assert.equal(typeof crossScriptingId, "number", "cross-origin frame id from scripting");
+
+    const snapshot = async () => {
+      const top = await page.cdp.eval(`document.getElementById("top-token").textContent`);
+      const same = await frameEval(page, sameFrame.frame.id, `document.getElementById("child-token").textContent`);
+      const cross = await frameEval(page, crossFrame.frame.id, `document.getElementById("child-token").textContent`);
+      return { top, same, cross };
+    };
+    const isolated = (text) => text.includes("\u2066child@example.com\u2069") || text.includes("\u2066top@example.com\u2069");
+    const before = await snapshot();
+    assert.equal(isolated(before.top), false);
+    assert.equal(isolated(before.same), false);
+    assert.equal(isolated(before.cross), false);
+
+    // Fix exactly one finding inside the same-origin frame via its button.
+    const list = await popup.cdp.eval(`Array.from(document.querySelectorAll("#findings .finding"), (el) => ({
+      id: el.dataset.id,
+      message: el.querySelector(".finding-msg").textContent,
+      frame: (findingRoutes.get(el.dataset.id) || {}).frameId
+    }))`);
+    assert.equal(list.length, 3);
+    assert.equal(list.filter((entry) => entry.frame === 0).length, 1);
+    const sameFinding = list.find((entry) => entry.frame === sameScriptingId);
+    assert.ok(sameFinding, "same-origin frame finding is routed to its frame: " + JSON.stringify({ list, sameScriptingId, crossScriptingId, frameProbe }));
+    await popup.cdp.eval(`document.querySelector('#findings .finding[data-id="${sameFinding.id}"] .finding-fix-btn').click()`);
+    const oneFixed = await poll(async () => {
+      const count = await popup.cdp.eval(`document.querySelectorAll("#findings .finding").length`);
+      return count === 2 ? count : null;
+    }, 8000);
+    assert.equal(oneFixed, 2, "per-finding Fix in a child frame removes only that finding");
+
+    const afterOne = await snapshot();
+    assert.equal(isolated(afterOne.top), false, "top frame is unchanged by the child-frame fix");
+    assert.equal(isolated(afterOne.same), true, "same-origin frame token was isolated");
+    assert.equal(afterOne.same.includes("\u2066child@example.com\u2069"), true);
+    assert.equal(isolated(afterOne.cross), false, "cross-origin frame is unchanged");
+
+    // Fix page now covers the remaining top and cross-origin frame findings.
+    await popup.cdp.eval(`document.getElementById("fix").click()`);
+    const allFixed = await poll(async () => {
+      const s = await popup.cdp.eval(`({
+        hint: document.getElementById("hint").textContent,
+        findings: document.querySelectorAll("#findings .finding").length,
+        compareHidden: document.getElementById("compare").hidden
+      })`);
+      return /Fixed 2 issues/.test(s.hint) && s.findings === 0 ? s : null;
+    }, 8000);
+    assert.ok(allFixed, "remaining frame findings fixed");
+    assert.equal(allFixed.compareHidden, false, "compare toggle appears for frame fixes");
+
+    const afterAll = await snapshot();
+    assert.ok(afterAll.top.includes("\u2066top@example.com\u2069"), "top token isolated");
+    assert.ok(afterAll.same.includes("\u2066child@example.com\u2069"), "same-frame token still isolated");
+    assert.ok(afterAll.cross.includes("\u2066child@example.com\u2069"), "cross-origin frame token isolated");
+
+    // Before / After switches every frame together.
+    await popup.cdp.eval(`document.getElementById("viewBefore").click()`);
+    const beforeState = await poll(async () => {
+      const s = await popup.cdp.eval(`({
+        hint: document.getElementById("hint").textContent,
+        findings: document.querySelectorAll("#findings .finding").length
+      })`);
+      return /Showing the page before fixes/.test(s.hint) && s.findings === 3 ? s : null;
+    }, 8000);
+    assert.ok(beforeState, "Before view restored all frame findings");
+    const restored = await snapshot();
+    assert.equal(isolated(restored.top), false);
+    assert.equal(isolated(restored.same), false);
+    assert.equal(isolated(restored.cross), false);
+
+    await popup.cdp.eval(`document.getElementById("viewAfter").click()`);
+    const afterState = await poll(async () => {
+      const s = await popup.cdp.eval(`({
+        hint: document.getElementById("hint").textContent,
+        findings: document.querySelectorAll("#findings .finding").length
+      })`);
+      return /Fixed 2 issues/.test(s.hint) && s.findings === 0 ? s : null;
+    }, 8000);
+    assert.ok(afterState, "After view re-applied frame fixes");
+    const reapplied = await snapshot();
+    assert.ok(reapplied.top.includes("\u2066top@example.com\u2069"));
+    assert.ok(reapplied.same.includes("\u2066child@example.com\u2069"));
+    assert.ok(reapplied.cross.includes("\u2066child@example.com\u2069"));
+
+    console.log("  ok  iframes: same-origin + cross-origin findings, per-frame Fix, Fix page, Before/After");
+  } finally {
+    popup.cdp.close();
+    page.cdp.close();
+    await closeTarget(browser, popup.target.id);
+    await closeTarget(browser, page.target.id);
+    server2.close();
   }
 }
 
@@ -1027,6 +1267,46 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     );
     assert.ok(attrFixed, "placeholder of added input was auto-fixed");
 
+    // Shadow DOM: an added custom element's shadow root, a node appended
+    // inside a shadow root, and an in-place text change in a shadow tree.
+    await page.cdp.eval(`window.addShadowHost()`);
+    const shadowHostFixed = await poll(
+      () => page.cdp.eval(`(() => {
+        const host = document.getElementById("late-host");
+        const p = host && host.shadowRoot && host.shadowRoot.getElementById("late-shadow");
+        return !!p && p.textContent.includes("\\u2066shadow@example.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(shadowHostFixed, "shadow root of an added host was auto-fixed");
+
+    await page.cdp.eval(`window.addShadowInner()`);
+    const shadowInnerFixed = await poll(
+      () => page.cdp.eval(`(() => {
+        const root = document.getElementById("late-host") && document.getElementById("late-host").shadowRoot;
+        const p = root && root.getElementById("deep-shadow");
+        return !!p && p.textContent.includes("\\u2066deep@example.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(shadowInnerFixed, "node appended inside a shadow root was auto-fixed");
+
+    await page.cdp.eval(`window.changeShadowText()`);
+    const shadowTextFixed = await poll(
+      () => page.cdp.eval(`(() => {
+        const host = document.getElementById("late-host");
+        const p = host && host.shadowRoot && host.shadowRoot.getElementById("late-shadow");
+        return !!p && p.textContent.includes("\\u2066changed@example.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(shadowTextFixed, "in-place text change inside a shadow root was auto-fixed");
+    assert.equal(
+      await page.cdp.eval(`document.querySelectorAll("[data-bidi-lens]").length + document.getElementById("late-host").shadowRoot.querySelectorAll("[data-bidi-lens]").length`),
+      0,
+      "auto-fix leaves no marks in the document or its shadow roots"
+    );
+
     // Reload: auto-fix must run on page load without any popup interaction.
     await reloadPage();
     const autoOnLoad = await poll(
@@ -1066,6 +1346,17 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
     })()`);
     assert.equal(afterSwitch.exists, true);
     assert.equal(afterSwitch.text.includes("\u2066"), false, "auto-fix observer stopped in Force RTL mode");
+
+    // Shadow-root observers must be disconnected too.
+    await page.cdp.eval(`window.addShadowHost()`);
+    await sleep(700);
+    const shadowAfterSwitch = await page.cdp.eval(`(() => {
+      const host = document.getElementById("late-host");
+      const p = host && host.shadowRoot && host.shadowRoot.getElementById("late-shadow");
+      return p ? p.textContent : "";
+    })()`);
+    assert.ok(shadowAfterSwitch.length > 0, "added shadow host exists in Force RTL mode");
+    assert.equal(shadowAfterSwitch.includes("\u2066"), false, "shadow-root auto-fix observer stopped in Force RTL mode");
 
     // ---- Force RTL -> Off --------------------------------------------------
     await popup.cdp.eval(`document.getElementById("modeOff").click()`, { userGesture: true });
@@ -1392,6 +1683,7 @@ try {
 
     console.log("Extension popup (temp copy with e2e service worker):");
     await phasePopup(port, swCdp, browser, extensionId, origin);
+    await phaseFramesPopup(port, swCdp, browser, extensionId, origin);
     await phaseAutoFix(port, swCdp, browser, extensionId, origin);
     completed = true;
   } catch (err) {

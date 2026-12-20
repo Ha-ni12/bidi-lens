@@ -24,6 +24,26 @@
       input.placeholder = "بريدك later@example.com";
       document.body.appendChild(input);
     };
+    window.addShadowHost = function () {
+      var host = document.createElement("x-late");
+      host.id = "late-host";
+      var root = host.attachShadow({ mode: "open" });
+      root.innerHTML =
+        '<p id="late-shadow" dir="rtl">راسل shadow@example.com الآن.</p><span id="late-inner"></span>';
+      document.body.appendChild(host);
+    };
+    window.addShadowInner = function () {
+      var root = document.getElementById("late-host").shadowRoot;
+      var p = document.createElement("p");
+      p.id = "deep-shadow";
+      p.dir = "rtl";
+      p.textContent = "تواصل مع deep@example.com فورا.";
+      root.getElementById("late-inner").appendChild(p);
+    };
+    window.changeShadowText = function () {
+      var root = document.getElementById("late-host").shadowRoot;
+      root.getElementById("late-shadow").firstChild.nodeValue = "راسل changed@example.com الآن.";
+    };
   </script>
 </body>
 </html>

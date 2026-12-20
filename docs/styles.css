@@ -744,6 +744,18 @@ h3 { color: var(--ink); }
   text-align: center;
 }
 
+.gallery .shot-wide {
+  grid-column: 1 / -1;
+}
+
+.shot-wide img {
+  max-width: 860px;
+}
+
+.shot-wide figcaption {
+  max-width: 62ch;
+}
+
 /* ---------------------------------------------------------------- tables */
 
 .table-wrap {

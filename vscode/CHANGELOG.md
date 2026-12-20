@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- JSX/TSX literal attribute strings (`placeholder`, `title`, `alt`) are now scanned and fixed through the shared core: tokens and digit groups get U+2066 / U+2069 inside the attribute value, and bidi controls inside the value are closed or removed.
+- Version alignment with the shared 0.5.0 core. No other VS Code UI changes.
+
 ## 0.4.0
 
 - Version alignment with the shared 0.4.0 core (browser settings export/import, Firefox package). No VS Code UI changes.

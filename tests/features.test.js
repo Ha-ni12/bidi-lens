@@ -221,6 +221,65 @@ test("JSX scans text nodes, skips strings/comments, and wraps with <bdi>", () =>
   assert.match(fixed.source, /const label = "راسلنا على string@example\.com";/);
 });
 
+test("JSX scans placeholder/title/alt attribute strings and isolates tokens in place", () => {
+  const source = [
+    "export function Field({ label }) {",
+    "  return (",
+    "    <div dir=\"rtl\">",
+    "      <p title=\"نص عادي\">مرحبا <span>{`قيمة ${label}`}</span></p>",
+    "      <input placeholder=\"أدخل بريدك user@example.com هنا\" title={'اتصل على +90 555 123 4567'} />",
+    "      <img alt=\"زوروا https://example.org/pricing اليوم\"",
+    "           title='نطاق 1–9 محايد' />",
+    "      <input placeholder={label} aria-label=\"بريد user@ignored.example.com\" />",
+    "    </div>",
+    "  );",
+    "}"
+  ].join("\n");
+
+  const findings = lintJsx(source);
+  assert.deepEqual(findings.map((f) => [f.rule, f.token, f.attribute, f.line]), [
+    ["unisolated-token", "user@example.com", "placeholder", 5],
+    ["flipped-number", "+90 555 123 4567", "title", 5],
+    ["unisolated-token", "https://example.org/pricing", "alt", 6],
+    ["flipped-range", "1–9", "title", 7]
+  ]);
+  assert.equal(findings.filter((f) => f._fix).length, 3, "range stays report-only by default");
+
+  const fixed = fixSource(source, ".tsx");
+  assert.equal(fixed.applied.length, 3);
+  assert.deepEqual(fixed.remaining.map((f) => [f.rule, f.token]), [["flipped-range", "1–9"]]);
+  assert.match(fixed.source, /placeholder="أدخل بريدك \u2066user@example\.com\u2069 هنا"/);
+  assert.match(fixed.source, /title=\{'اتصل على \u2066\+90 555 123 4567\u2069'\}/);
+  assert.match(fixed.source, /alt="زوروا \u2066https:\/\/example\.org\/pricing\u2069 اليوم"/);
+  assert.match(fixed.source, /title="نص عادي"/);
+  assert.match(fixed.source, /placeholder=\{label\}/);
+  assert.match(fixed.source, /aria-label="بريد user@ignored\.example\.com"/);
+  assert.match(fixed.source, /title='نطاق 1\u20139 محايد'/);
+
+  const withRanges = fixSource(source, ".tsx", {}, { fixRanges: true });
+  assert.equal(withRanges.applied.length, 4);
+  assert.deepEqual(withRanges.remaining, []);
+  assert.match(withRanges.source, /title='نطاق \u20661\u20139\u2069 محايد'/);
+});
+
+test("JSX attribute controls are closed or removed inside the value", () => {
+  const source = [
+    "export const Card = () => (",
+    "  <img alt=\"بريد \u2066مستخدم هنا\" title=\"نص \u2069 آخر\" />",
+    ");"
+  ].join("\n");
+  const findings = lintJsx(source);
+  assert.deepEqual(findings.map((f) => [f.rule, f.control, f.controlKind, f.attribute]), [
+    ["bidi-controls", "LRI", "unclosed", "alt"],
+    ["bidi-controls", "PDI", "unmatched-close", "title"]
+  ]);
+  const fixed = fixSource(source, ".tsx");
+  assert.equal(fixed.applied.length, 2);
+  assert.deepEqual(fixed.remaining, []);
+  assert.match(fixed.source, /alt="بريد \u2066مستخدم هنا\u2069"/);
+  assert.match(fixed.source, /title="نص  آخر"/);
+});
+
 test("CLI discovers Markdown, Vue, Svelte and JSX files", () => {
   const dir = tempDir();
   fs.writeFileSync(path.join(dir, "page.md"), "راسلنا على user@example.com\n");

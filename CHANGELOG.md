@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- **Browser extension: iframes and open shadow DOM.** The popup scans the top frame and every reachable subframe and merges the findings. Click-to-scroll, per-finding **Fix**, **Fix page** and **Before / After** are routed to the frame that owns each finding. Same-origin and permitted cross-origin frames are fixed and compared per frame; frames the extension cannot access are skipped. Scanning, highlights, outlines, fixes and the Before / After history now descend into open shadow roots, including nested ones, and auto-fix attaches a `MutationObserver` to each open shadow root (including roots of elements added later) so content added inside custom elements and in-place shadow text changes are fixed too. Closed shadow roots stay unreachable by design.
+- **JSX/TSX attribute strings.** Literal `placeholder`, `title` and `alt` values (`attr="..."`, `attr='...'`, `attr={"..."}`) are scanned as rendered text in JSX/TSX, with entity offsets mapped back to source. Fixes isolate tokens and digit groups with U+2066 / U+2069 inside the value (`isolate-attr`) and close or remove bidi controls there. Dynamic expressions and template literals are skipped. Shared by the CLI, the language server and the VS Code extension.
+- **VS Code screenshot.** A real capture of the installed VSIX in VS Code (Problems panel, diagnostics and editor squiggles) is stored under `release/screenshots/` and on the website.
+- **Accessibility / RTL audit.** The browser e2e accessibility check now also runs on the Arabic popup: `lang="ar"`, `dir="rtl"`, accessible names for every button, labels for visible inputs, `alt` on images, zero letter-spacing on Arabic text, no horizontal overflow, and `<bdi dir="ltr">` around Latin fragments. The English and Arabic website pages were audited at desktop and mobile widths with zero issues.
+
 ## 0.4.0
 
 - **Browser settings export / import**: the popup can export the global "Auto-fix by default" flag and per-site modes to `bidi-lens-settings.json`, and import them back. Imported site modes are registered when access is available; sites without access are skipped and reported.

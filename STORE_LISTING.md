@@ -5,10 +5,10 @@
 | Field | Value |
 |---|---|
 | Name | Bidi Lens |
-| Version | 0.4.0 |
+| Version | 0.5.0 |
 | Category | Developer Tools |
 | Languages | English, Arabic |
-| Package | `release/bidi-lens-extension-0.4.0.zip` |
+| Package | `release/bidi-lens-extension-0.5.0.zip` |
 | Store icon | 128×128 PNG (`extension/icons/icon128.png`) |
 | Homepage / support | https://ha-ni12.github.io/bidi-lens/ · https://github.com/Ha-ni12/bidi-lens |
 | Privacy policy | https://ha-ni12.github.io/bidi-lens/privacy.html |
@@ -21,11 +21,11 @@ Find and fix bidi bugs: unisolated emails and phones, unbalanced controls, range
 
 Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Persian, Urdu and other right-to-left pages: emails, URLs and phone numbers that are not isolated, digit ranges whose direction depends on the dash, unbalanced or hidden bidi control characters, RTL blocks that inherit left-to-right direction, left-aligned RTL text, and invalid `dir` values.
 
-**Scan page** checks the live rendered page and lists every finding with severity, rule, message, and the exact fix. Click a finding to scroll to it; text is highlighted in place and blocks get an outline.
+**Scan page** checks the live rendered page and lists every finding with severity, rule, message, and the exact fix. It covers the top document and every frame it can reach, and looks inside open shadow roots so content rendered by custom elements is included. Click a finding to scroll to it; text is highlighted in place and blocks get an outline.
 
-**Fix page** repairs the page in the current tab: tokens (emails, URLs, phones, digit groups) are wrapped with Unicode isolates (U+2066 / U+2069), RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get `text-align: start`, unclosed controls are closed and stray ones removed. Overrides (RLO/LRO) and neutral-dash ranges are left for manual review. A **Before / After** switch then flips the page between the original and fixed states in place, without reloading, so you can compare; nothing is persisted, and reloading the tab restores the original page.
+**Fix page** repairs the page in the current tab: tokens (emails, URLs, phones, digit groups) are wrapped with Unicode isolates (U+2066 / U+2069), RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get `text-align: start`, unclosed controls are closed and stray ones removed. Each fixable finding also has its own **Fix** button. Fixes follow each finding to its own frame. Overrides (RLO/LRO) and neutral-dash ranges are left for manual review. A **Before / After** switch then flips the page between the original and fixed states in place, without reloading, so you can compare; nothing is persisted, and reloading the tab restores the original page.
 
-**Per-site mode** — choose what Bidi Lens does on each site: **Off**, **Auto-fix**, or **Force RTL**. Auto-fix fixes the page immediately, then keeps fixing new content as it appears (single-page apps, infinite scroll). Force RTL switches the whole page direction right-to-left without rewriting any text, applied at page start so there is no left-to-right flash. The mode is remembered per site and synced by Chrome. Choosing Auto-fix or Force RTL asks for access to that site only; Off removes the stored setting, the registration, and the site access.
+**Per-site mode** — choose what Bidi Lens does on each site: **Off**, **Auto-fix**, or **Force RTL**. Auto-fix fixes the page immediately, then keeps fixing new content as it appears (single-page apps, infinite scroll), including inside iframes and open shadow roots. Force RTL switches the whole page direction right-to-left without rewriting any text, applied at page start so there is no left-to-right flash. The mode is remembered per site and synced by Chrome. Choosing Auto-fix or Force RTL asks for access to that site only; Off removes the stored setting, the registration, and the site access.
 
 **Auto-fix by default** (optional) applies Auto-fix to every new http(s) site without opening the popup, while per-site Off or Force RTL still overrides it. It is off by default and asks for access to all http(s) sites only when you tick it; unticking it removes that access.
 
@@ -50,7 +50,9 @@ Bidi Lens finds and fixes real bidirectional-text bugs on Arabic, Persian, Urdu 
 
 ## Assets still to capture before submission
 
-- Screenshots: 1280×800 (or 640×400), up to 5. Generated promo captures live in `release/screenshots/` (regenerate with the promo script): `cws-01-findings-en.png`, `cws-02-before-after-en.png`, `cws-03-findings-ar.png`. Suggested additions if desired: per-site mode selector (Off / Auto-fix / Force RTL) with Auto-fix by default, Force RTL on an LTR page.
+- Chrome Web Store screenshots: 1280×800, up to 5. Promo captures live in `release/screenshots/`: `cws-01-findings-en.png`, `cws-02-before-after-en.png`, `cws-03-findings-ar.png` (Regenerate the popup promo captures from the popup UI with the promo script; the VS Code capture is taken from a real VS Code window running the installed VSIX.)
+- VS Code screenshot (1280×800): `release/screenshots/vscode-01-problems-en.png`, also embedded on the website as `docs/assets/vscode-problems-en.png`.
+- Suggested CWS additions if desired: per-site mode selector (Off / Auto-fix / Force RTL) with Auto-fix by default, Force RTL on an LTR page.
 - Small promo tile 440×280 (optional), large promo tile 920×680 (optional).
 - Privacy policy URL (host `PRIVACY.md`, e.g. on GitHub Pages or the repo).
 
@@ -72,7 +74,7 @@ Where Bidi Lens differs (verified in this repo):
 
 - [ ] `npm test`, `npm run e2e`, `npm run test:vscode`, `npm run self` pass
 - [ ] `npm run release` built the zip, VSIX, and tarball
-- [ ] Load `release/bidi-lens-extension-0.4.0.zip` (or `extension/`) unpacked in Chrome/Chromium and smoke-test
+- [ ] Load `release/bidi-lens-extension-0.5.0.zip` (or `extension/`) unpacked in Chrome/Chromium and smoke-test
 - [ ] Screenshots captured
 - [ ] Privacy policy hosted and URL pasted into the dashboard
 - [ ] Permissions justification table pasted into the dashboard

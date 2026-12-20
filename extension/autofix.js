@@ -26,7 +26,8 @@
   var DEBOUNCE_MS = 250;
 
   var state = {
-    observer: null,
+    observers: [],
+    observedRoots: new WeakSet(),
     timer: null,
     pending: [],
     mode: null,
@@ -94,6 +95,7 @@
           if (node.nodeType === 1 || node.nodeType === 3) {
             state.pending.push(node);
             relevant = true;
+            if (node.nodeType === 1) observeShadowTree(node);
           }
         }
       }
@@ -122,21 +124,48 @@
     NS.dom.clearHighlights();
   }
 
-  function startObserver() {
-    if (state.observer) return;
-    state.observer = new MutationObserver(onMutations);
-    state.observer.observe(document.documentElement, {
+  // Shadow roots need their own observer: a MutationObserver on the document
+  // does not see changes inside a shadow tree. Walk open shadow roots so auto
+  // mode also fixes content that custom elements render.
+  function observeRoot(root) {
+    if (!root || state.observedRoots.has(root)) return;
+    var observer = new MutationObserver(onMutations);
+    observer.observe(root, {
       childList: true,
       subtree: true,
       characterData: true
     });
+    state.observedRoots.add(root);
+    state.observers.push(observer);
+  }
+
+  function observeShadowTree(node) {
+    if (!node) return;
+    if (node.nodeType === 1) {
+      if (node.shadowRoot) {
+        observeRoot(node.shadowRoot);
+        var shadowChildren = node.shadowRoot.children;
+        for (var s = 0; s < shadowChildren.length; s++) observeShadowTree(shadowChildren[s]);
+      }
+      var children = node.children;
+      for (var c = 0; c < children.length; c++) observeShadowTree(children[c]);
+    } else if (node.nodeType === 11) {
+      var light = node.children;
+      for (var k = 0; k < light.length; k++) observeShadowTree(light[k]);
+    }
+  }
+
+  function startObserver() {
+    if (state.observers.length) return;
+    state.observedRoots = new WeakSet();
+    observeRoot(document.documentElement);
+    observeShadowTree(document.documentElement);
   }
 
   function stopObserver() {
-    if (state.observer) {
-      state.observer.disconnect();
-      state.observer = null;
-    }
+    for (var i = 0; i < state.observers.length; i++) state.observers[i].disconnect();
+    state.observers = [];
+    state.observedRoots = new WeakSet();
     if (state.timer !== null) {
       global.clearTimeout(state.timer);
       state.timer = null;

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bidi Lens iframe e2e</title>
+</head>
+<body>
+  <p id="top-token" dir="rtl">تواصل معنا عبر top@example.com اليوم.</p>
+  <iframe id="same-frame" src="frame-child.html"></iframe>
+  <iframe id="cross-frame"></iframe>
+  <script>
+    const cross = new URLSearchParams(location.search).get("cross");
+    if (cross) document.getElementById("cross-frame").src = cross;
+  </script>
+</body>
+</html>

@@ -50,7 +50,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> <bdi dir="ltr">v0.4.0</bdi> · <bdi dir="ltr">MIT</bdi> · بلا اعتماديات وقت التشغيل</p>
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> <bdi dir="ltr">v0.5.0</bdi> · <bdi dir="ltr">MIT</bdi> · بلا اعتماديات وقت التشغيل</p>
           <h1>اكتشف أخطاء اتجاه النص <span class="grad">قبل أن يراها مستخدموك.</span></h1>
           <p class="lead">
             ‏<bdi dir="ltr">Bidi Lens</bdi> مدقق ومصلح آمن للنص ثنائي الاتجاه في الصفحات العربية
@@ -212,7 +212,8 @@
             <h3>افحص الصفحة المعروضة</h3>
             <p>تحقن إضافة المتصفح النواة المشتركة في التبويب النشط، وتقرأ الاتجاه المحسوب والظهور، وتحل
               <code>dir="auto"</code>، وتبلغ فقط عما يُعرض فعلاً — لا العناصر المخفية ولا السكربتات ولا
-              الأنماط.</p>
+              الأنماط. وتتبع الإطارات الفرعية من المصدر نفسه أو من مصادر مسموح بها، وتنزل إلى جذور الظل
+              المفتوحة، فيُفحص أيضاً المحتوى الذي تعرضه العناصر المخصصة والإطارات المضمّنة.</p>
           </article>
           <article class="step">
             <span class="step-num" aria-hidden="true">02</span>
@@ -227,7 +228,7 @@
             <p>يغلّف «إصلاح الصفحة» الرموز بـ <bdi dir="ltr">U+2066/U+2069</bdi>، ويضيف
               <code>dir="rtl"</code> حيث ينقص، ويضبط <code>text-align: start</code> ضمنياً، ويغلق محارف
               التحكم غير المغلقة ويزيل الزائدة. تبقى النطاقات ذات الشرطة المحايدة ومحارف التجاوز
-              و<code>dir="ltr"</code> الصريح على <code>&lt;html&gt;</code> للمراجعة اليدوية. ولكل ملاحظة قابلة للإصلاح زر «إصلاح» خاص بها في النافذة. تتكرر
+              و<code>dir="ltr"</code> الصريح على <code>&lt;html&gt;</code> للمراجعة اليدوية. ولكل ملاحظة قابلة للإصلاح زر «إصلاح» خاص بها في النافذة. تُوجَّه الإصلاحات إلى الإطار الذي يملك كل ملاحظة وتصل إلى جذور الظل المفتوحة، وتتكرر
               التمريرات حتى الاستقرار.</p>
           </article>
           <article class="step">
@@ -240,7 +241,7 @@
             <span class="step-num" aria-hidden="true">05</span>
             <h3>اختر وضع الموقع</h3>
             <p><strong>إيقاف</strong> أو <strong>إصلاح تلقائي</strong> أو <strong>فرض RTL</strong> لكل
-              أصل. يعمل الإصلاح التلقائي عند التحميل ويراقب المحتوى الجديد بتأخير 250 مللي ثانية. يفرض
+              أصل. يعمل الإصلاح التلقائي عند التحميل ويراقب المحتوى الجديد — بما فيه العقد المضافة وجذور الظل المفتوحة — بتأخير 250 مللي ثانية. يفرض
               <bdi dir="ltr">RTL</bdi> الاتجاه عبر <bdi dir="ltr">CSSOM</bdi> عند
               <code>document_start</code> فلا يمنعه <bdi dir="ltr">CSP</bdi> الصارم. و«إصلاح تلقائي
               افتراضياً» يوسّع الإصلاح التلقائي للمواقع الجديدة، اختيارياً.</p>
@@ -248,11 +249,11 @@
           <article class="step">
             <span class="step-num" aria-hidden="true">06</span>
             <h3>خذ المحرك نفسه إلى محررك و<bdi dir="ltr">CI</bdi></h3>
-            <p>تفحص الأداة ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> بالقواعد نفسها،
+            <p>تفحص الأداة ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> و<bdi dir="ltr">Markdown</bdi> و<bdi dir="ltr">Vue</bdi> و<bdi dir="ltr">Svelte</bdi> و<bdi dir="ltr">JSX/TSX</bdi> بالقواعد نفسها،
               وتعاين الإصلاحات بـ <code>--fix-dry-run</code>، وتعيد الكتابة بـ <code>--fix</code>، وتُخرج
               <bdi dir="ltr">JSON</bdi>، وتضبط رموز الخروج، وتطبع بالإنجليزية أو العربية. وتجلب إضافة
               <bdi dir="ltr">VS Code</bdi> التشخيصات والإصلاحات السريعة و«إصلاح الكل» والإصلاح عند الحفظ
-              إلى ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> المفتوحة.</p>
+              إلى ملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> و<bdi dir="ltr">Markdown</bdi> و<bdi dir="ltr">Vue</bdi> و<bdi dir="ltr">Svelte</bdi> و<bdi dir="ltr">JSX/TSX</bdi> المفتوحة، بما فيها قيم الخصائص النصية الحرفية <code>placeholder</code> و<code>title</code> و<code>alt</code>.</p>
           </article>
         </div>
 
@@ -271,6 +272,11 @@
             <img src="../assets/popup-findings-ar.png" width="475" height="683"
                  alt="نافذة Bidi Lens بالعربية بتخطيط من اليمين إلى اليسار ومقاطع كود معزولة">
             <figcaption>النافذة بالعربية: تخطيط <bdi dir="ltr">RTL</bdi> وخط عربي ومقاطع الكود معزولة بـ <code dir="ltr">&lt;bdi dir="ltr"&gt;</code>.</figcaption>
+          </figure>
+          <figure class="shot shot-wide">
+            <img src="../assets/vscode-problems-en.png" width="1280" height="800"
+                 alt="محرر VS Code مع إضافة Bidi Lens مثبتة: ملف HTML تجريبي بخطوط متعرجة وملاحظات Bidi Lens الخمس في لوحة المشكلات">
+            <figcaption>محرر <bdi dir="ltr">VS Code</bdi> الحقيقي مع الإضافة المثبتة: تظهر الملاحظات خطوطاً متعرجة في المحرر وتشخيصات في لوحة المشكلات بالقاعدة والموقع والإصلاح، ويعرض شريط الحالة العدد.</figcaption>
           </figure>
         </div>
       </div>
@@ -506,7 +512,7 @@
           <p class="kicker">ابدأ الآن</p>
           <h2>ثبّت إضافة <bdi dir="ltr">VS Code</bdi> أو إضافة المتصفح، أو شغّل <bdi dir="ltr">CLI</bdi> في <bdi dir="ltr">CI</bdi>.</h2>
           <p class="section-lead">
-            الإصدار 0.4.0 متاح من مستودع <bdi dir="ltr">GitHub</bdi> وملفات الإصدار. لم يُنشر شيء بعد على
+            الإصدار 0.5.0 متاح من مستودع <bdi dir="ltr">GitHub</bdi> وملفات الإصدار. لم يُنشر شيء بعد على
             <bdi dir="ltr">Chrome Web Store</bdi> أو <bdi dir="ltr">VS Code Marketplace</bdi> أو <bdi dir="ltr">npm</bdi>.
           </p>
         </div>
@@ -519,9 +525,9 @@
             </h3>
             <p><bdi dir="ltr">Manifest V3</bdi> لـ <bdi dir="ltr">Chromium 105+</bdi> (<bdi dir="ltr">Chrome</bdi>
               و<bdi dir="ltr">Edge</bdi> و<bdi dir="ltr">Brave</bdi>). قائمة <bdi dir="ltr">Chrome Web Store</bdi>
-              قيد الإعداد؛ والبناء غير المحزوم هو طريقة التثبيت الحالية. وتتوفر حزمة <bdi dir="ltr">Firefox 142+</bdi> (<code>bidi-lens-firefox-0.4.0.zip</code>) مع كل إصدار.</p>
+              قيد الإعداد؛ والبناء غير المحزوم هو طريقة التثبيت الحالية. وتتوفر حزمة <bdi dir="ltr">Firefox 142+</bdi> (<code>bidi-lens-firefox-0.5.0.zip</code>) مع كل إصدار.</p>
             <ol>
-              <li>نزّل <code>bidi-lens-extension-0.4.0.zip</code> وفكّ ضغطه.</li>
+              <li>نزّل <code>bidi-lens-extension-0.5.0.zip</code> وفكّ ضغطه.</li>
               <li>افتح <code>chrome://extensions</code> (أو <code>edge://extensions</code>)، فعّل
                 <strong>وضع المطور</strong>، اضغط <strong>Load unpacked</strong>، واختر المجلد الذي يحتوي
                 <code>manifest.json</code> مباشرة.</li>
@@ -529,7 +535,7 @@
                 سيطلب <bdi dir="ltr">Chrome</bdi> الإذن فقط عندما يحتاجه الوضع.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.4.0/bidi-lens-extension-0.4.0.zip">نزّل <bdi dir="ltr">.zip</bdi></a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-extension-0.5.0.zip">نزّل <bdi dir="ltr">.zip</bdi></a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">كل الإصدارات</a>
             </div>
           </article>
@@ -543,12 +549,12 @@
               و<bdi dir="ltr">CSS</bdi> و<bdi dir="ltr">Markdown</bdi> و<bdi dir="ltr">Vue</bdi> و<bdi dir="ltr">Svelte</bdi>
               و<bdi dir="ltr">JSX/TSX</bdi>، و«إصلاح الكل»، والإصلاح عند الحفظ، وفحص مساحة العمل، وإصلاح سريع صريح لاتفاق النطاقات.</p>
             <ol>
-              <li>نزّل <code>bidi-lens-0.4.0.vsix</code> من الإصدار.</li>
-              <li>شغّل <code>code --install-extension bidi-lens-0.4.0.vsix</code>، أو في <bdi dir="ltr">VS Code</bdi> اختر <strong>Extensions ← … ← Install from VSIX…</strong>.</li>
+              <li>نزّل <code>bidi-lens-0.5.0.vsix</code> من الإصدار.</li>
+              <li>شغّل <code>code --install-extension bidi-lens-0.5.0.vsix</code>، أو في <bdi dir="ltr">VS Code</bdi> اختر <strong>Extensions ← … ← Install from VSIX…</strong>.</li>
               <li>افتح ملف <bdi dir="ltr">HTML</bdi> أو <bdi dir="ltr">CSS</bdi>. استخدم المصباح للإصلاحات السريعة، أو شغّل <strong>Bidi Lens: Fix all safe issues in this file</strong>. للإصلاح عند الحفظ اضبط <code>editor.codeActionsOnSave</code> على <code>source.fixAll.bidiLens</code>.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.4.0/bidi-lens-0.4.0.vsix">نزّل <bdi dir="ltr">.vsix</bdi></a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-0.5.0.vsix">نزّل <bdi dir="ltr">.vsix</bdi></a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">كل الإصدارات</a>
             </div>
           </article>
@@ -571,7 +577,7 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
               <button class="copy-btn" type="button" data-copied="تم النسخ" data-failed="تعذّر النسخ">نسخ</button>
             </div>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.4.0/bidi-lens-0.4.0.tgz">نزّل الحزمة</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-0.5.0.tgz">نزّل الحزمة</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens">انسخه من <bdi dir="ltr">GitHub</bdi></a>
             </div>
           </article>
@@ -624,9 +630,12 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
           </details>
           <details>
             <summary>هل تعمل إضافة المتصفح داخل <bdi dir="ltr">iframes</bdi> و<bdi dir="ltr">shadow DOM</bdi>؟</summary>
-            <p>الإصلاح التلقائي وفرض <bdi dir="ltr">RTL</bdi> ومراقب الطفرات تعمل في الإطار الرئيسي فقط؛
-              لا يفحص سكربت المحتوى النص داخل <bdi dir="ltr">iframes</bdi> و<bdi dir="ltr">shadow DOM</bdi>.
-              النافذة تفحص المستند الرئيسي للتبويب النشط.</p>
+            <p>نعم. تفحص النافذة الإطار الرئيسي وكل إطار تستطيع الإضافة الوصول إليه — إطارات المصدر نفسه
+              دائماً، وإطارات المصادر الأخرى عند منح الوصول — وتدمج الملاحظات. وتُعاد كل ملاحظة إلى
+              الإطار الذي يملكها للنقر والانتقال، ولزر <strong>إصلاح</strong> الخاص بها، ولـ«إصلاح
+              الصفحة» و«قبل / بعد». وتُفحص جذور الظل المفتوحة وتُصلح، بما فيها المتداخلة؛ ويراقب الإصلاح
+              التلقائي جذور الظل المفتوحة وجذور العناصر المخصصة المضافة لاحقاً. تبقى جذور الظل المغلقة
+              والإطارات التي لا تستطيع الإضافة الوصول إليها (مثل الإطارات المعزولة) خارج الفحص.</p>
           </details>
           <details>
             <summary>ماذا تخزّن إضافة المتصفح؟</summary>
@@ -635,12 +644,12 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
               الوحيد الذي يغادر المتصفح هو ما تنسخه بنفسك عبر «نسخ <bdi dir="ltr">JSON</bdi>».</p>
           </details>
           <details>
-            <summary>ما الجديد في 0.4.0؟</summary>
-            <p>تصدير واستيراد إعدادات إضافة المتصفح، وحزمة <bdi dir="ltr">Firefox 142+</bdi> مرفقة مع كل إصدار، وفحص تلقائي لإمكانية الوصول في اختبار المتصفح. وأضاف 0.3.0 خادم <code>bidi-lens-lsp</code> وزر <strong>إصلاح</strong> لكل ملاحظة ومحرك إصلاح أسرع؛ وأضاف 0.2.0 دعم <bdi dir="ltr">Markdown/Vue/Svelte/JSX</bdi> والكتم وخط الأساس و<bdi dir="ltr">SARIF</bdi> و<bdi dir="ltr">Trojan Source</bdi>.</p>
+            <summary>ما الجديد في 0.5.0؟</summary>
+            <p>فحص وإصلاح الإطارات الفرعية وجذور الظل المفتوحة في النافذة، وزر <strong>إصلاح</strong> لكل ملاحظة و«قبل / بعد» موجّهان إلى الإطار صاحب الملاحظة، ومراقبات الإصلاح التلقائي الواعية لجذور الظل، وقيم خصائص <bdi dir="ltr">JSX/TSX</bdi> النصية الحرفية (<code>placeholder</code> و<code>title</code> و<code>alt</code>) في المحرك المشترك. وأضاف 0.4.0 تصدير واستيراد الإعدادات وحزمة <bdi dir="ltr">Firefox 142+</bdi> وفحص إمكانية الوصول؛ وأضاف 0.3.0 خادم <code>bidi-lens-lsp</code> وزر <strong>إصلاح</strong> لكل ملاحظة؛ وأضاف 0.2.0 دعم <bdi dir="ltr">Markdown/Vue/Svelte/JSX</bdi> والكتم وخط الأساس و<bdi dir="ltr">SARIF</bdi> و<bdi dir="ltr">Trojan Source</bdi>.</p>
           </details>
           <details>
             <summary>هل توجد إضافة لـ <bdi dir="ltr">VS Code</bdi>؟</summary>
-            <p>نعم. تعرض الملاحظات في لوحة المشكلات لملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> المفتوحة بالقواعد الثابتة نفسها التي تستخدمها أداة <bdi dir="ltr">CLI</bdi>، وتقدم إصلاحات سريعة و«إصلاح الكل»، ويمكنها الإصلاح عند الحفظ عبر <code>source.fixAll.bidiLens</code>، وتقرأ <code>bidi-lens.config.json</code>، وتتحدث الإنجليزية والعربية. لا تحلل <bdi dir="ltr">JSX</bdi> أو <bdi dir="ltr">Vue</bdi> أو <bdi dir="ltr">Svelte</bdi> ولا ترى الأنماط المحسوبة، لذا تبقى <code>rtl-text-align</code> في إضافة المتصفح. ثبّت ملف <code>.vsix</code> من الإصدار أو ابنه بـ <code>npm run pack:vscode</code>.</p>
+            <p>نعم. تعرض الملاحظات في لوحة المشكلات لملفات <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> و<bdi dir="ltr">Markdown</bdi> و<bdi dir="ltr">Vue</bdi> و<bdi dir="ltr">Svelte</bdi> و<bdi dir="ltr">JSX/TSX</bdi> المفتوحة بالقواعد الثابتة نفسها التي تستخدمها أداة <bdi dir="ltr">CLI</bdi>، وتقدم إصلاحات سريعة و«إصلاح الكل»، ويمكنها الإصلاح عند الحفظ عبر <code>source.fixAll.bidiLens</code>، وتقرأ <code>bidi-lens.config.json</code>، وتتحدث الإنجليزية والعربية. وتُفحص قيم الخصائص النصية الحرفية في <bdi dir="ltr">JSX/TSX</bdi> لـ <code>placeholder</code> و<code>title</code> و<code>alt</code> وتُصلح داخل القيمة. لا ترى الأنماط المحسوبة، لذا تبقى <code>rtl-text-align</code> في إضافة المتصفح. ثبّت ملف <code>.vsix</code> من الإصدار أو ابنه بـ <code>npm run pack:vscode</code>.</p>
           </details>
           <details>
             <summary>لماذا بلا اعتماديات؟</summary>

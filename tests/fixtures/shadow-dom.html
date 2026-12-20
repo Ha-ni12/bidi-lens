@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bidi Lens shadow DOM e2e</title>
+</head>
+<body>
+  <x-card id="host"></x-card>
+  <script>
+    const host = document.getElementById("host");
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>.ltr-left { text-align: left; }</style>
+      <p id="shadow-token" dir="rtl">تواصل معنا عبر user@shadow.example.com اليوم.</p>
+      <p id="shadow-attr" dir="rtl"><input id="shadow-input" placeholder="أدخل بريدك shadow@example.com هنا"></p>
+      <div id="shadow-block">هذا النص العربي يظهر داخل الظل بدون اتجاه محدد.</div>
+      <div id="shadow-align" dir="rtl" class="ltr-left">هذا النص محاذى لليسار رغم اتجاهه.</div>
+      <span id="inner"></span>
+    `;
+    const inner = root.getElementById("inner");
+    inner.attachShadow({ mode: "open" }).innerHTML =
+      `<p id="nested-token" dir="rtl">راسل الفريق على nested@example.com مباشرة.</p>`;
+  </script>
+</body>
+</html>

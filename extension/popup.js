@@ -50,6 +50,8 @@ let activeTab = null;
 let lastFindings = null;
 let lastReport = null;
 let lastFix = null; // { applied, remaining, view: "after" | "before" }
+let findingRoutes = new Map(); // popup finding id -> { frameId, localId }
+let activeFrames = []; // frame ids that answered the latest scan
 let pageInfo = { title: "", url: "" };
 let phase = "idle"; // idle | loading | done | error
 let errorInfo = null; // { key } or { detail }
@@ -233,10 +235,12 @@ function render(findings) {
 
     item.addEventListener("click", () => {
       if (!activeTab) return;
+      const route = findingRoutes.get(finding.id);
+      if (!route) return;
       chrome.scripting.executeScript({
-        target: { tabId: activeTab.id },
+        target: { tabId: activeTab.id, frameIds: [route.frameId] },
         func: (id) => globalThis.BidiLens.dom.focusFinding(id),
-        args: [finding.id]
+        args: [route.localId]
       }).catch(() => {});
     });
 
@@ -359,6 +363,7 @@ async function registerSite(base, mode) {
     id,
     matches: [base + "/*"],
     js: AUTO_FILES,
+    allFrames: true,
     runAt: mode === "rtl" ? "document_start" : "document_idle",
     persistAcrossSessions: true
   }]);
@@ -370,6 +375,7 @@ async function registerGlobalAuto() {
     id: GLOBAL_SCRIPT_ID,
     matches: BROAD_ORIGINS,
     js: AUTO_FILES,
+    allFrames: true,
     runAt: "document_idle",
     persistAcrossSessions: true
   }]);
@@ -578,29 +584,79 @@ async function getActiveTab() {
   return tabs && tabs[0] ? tabs[0] : null;
 }
 
-async function injectCore(tabId) {
-  await chrome.scripting.executeScript({
-    target: { tabId },
-    files: CORE_FILES
-  });
+function scanFrameState() {
+  const dom = globalThis.BidiLens.dom;
+  const findings = dom.scanPage();
+  return { findings, fix: dom.getFixState ? dom.getFixState() : null };
+}
+
+function taggedFindings(frameId, findings, routes) {
+  const out = [];
+  for (const finding of findings || []) {
+    const displayId = frameId + ":" + finding.id;
+    routes.set(displayId, { frameId, localId: finding.id });
+    out.push({ ...finding, id: displayId });
+  }
+  return out;
+}
+
+function mergeScanResults(results) {
+  const routes = new Map();
+  const findings = [];
+  const frames = [];
+  let fix = null;
+  const ordered = (results || [])
+    .filter((entry) => entry && entry.result && Array.isArray(entry.result.findings))
+    .sort((a, b) => (a.frameId == null ? 0 : a.frameId) - (b.frameId == null ? 0 : b.frameId));
+  for (const entry of ordered) {
+    const frameId = typeof entry.frameId === "number" ? entry.frameId : 0;
+    const value = entry.result;
+    frames.push(frameId);
+    findings.push(...taggedFindings(frameId, value.findings, routes));
+    const state = value.fix;
+    if (state && state.view) {
+      if (!fix) fix = { applied: 0, remaining: 0, view: state.view };
+      fix.applied += state.applied || 0;
+      fix.remaining += state.remaining || 0;
+      if (state.view === "before") fix.view = "before";
+    }
+  }
+  return { findings, fix, frames, routes };
+}
+
+// Runs func in each listed frame separately, so one detached or unprivileged
+// frame cannot fail the whole tab. Results are settled per frame.
+async function runInFrames(tabId, frameIds, func, args) {
+  const ids = Array.from(new Set((frameIds && frameIds.length ? frameIds : [0])));
+  const settled = await Promise.all(ids.map(async (frameId) => {
+    try {
+      const [entry] = await chrome.scripting.executeScript({
+        target: { tabId, frameIds: [frameId] },
+        func,
+        args: args || []
+      });
+      return { frameId, value: entry ? entry.result : undefined };
+    } catch (err) {
+      return { frameId, error: err && err.message ? err.message : "frame failed" };
+    }
+  }));
+  return settled.sort((a, b) => a.frameId - b.frameId);
 }
 
 async function scan(tabId) {
-  await injectCore(tabId);
-  const [result] = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: () => {
-      const dom = globalThis.BidiLens.dom;
-      const findings = dom.scanPage();
-      return { findings, fix: dom.getFixState ? dom.getFixState() : null };
-    }
-  });
-  const value = result && result.result;
-  if (Array.isArray(value)) return { findings: value, fix: null };
-  return {
-    findings: value && Array.isArray(value.findings) ? value.findings : [],
-    fix: value && value.fix && value.fix.view ? value.fix : null
-  };
+  let results;
+  try {
+    // Scans the top document and every subframe the extension can reach.
+    // Cross-origin frames need host access; when that is missing the whole
+    // all-frames injection rejects, so fall back to the top frame only.
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: CORE_FILES });
+    results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: scanFrameState });
+  } catch (err) {
+    await chrome.scripting.executeScript({ target: { tabId }, files: CORE_FILES });
+    results = await chrome.scripting.executeScript({ target: { tabId }, func: scanFrameState });
+  }
+  const merged = mergeScanResults(results);
+  return { findings: merged.findings, fix: merged.fix, frames: merged.frames, routes: merged.routes };
 }
 
 async function runScan() {
@@ -624,7 +680,10 @@ async function runScan() {
     autoDefault = reconciled.autoDefault;
 
     const scanned = await scan(activeTab.id);
-    lastFindings = scanned.findings;
+    const merged = scanned.findings;
+    findingRoutes = scanned.routes;
+    activeFrames = scanned.frames;
+    lastFindings = merged;
     lastFix = scanned.fix && siteMode === "off"
       ? { applied: scanned.fix.applied || 0, remaining: scanned.fix.remaining || 0, view: scanned.fix.view }
       : null;
@@ -634,6 +693,8 @@ async function runScan() {
   } catch (err) {
     lastFindings = null;
     lastReport = null;
+    findingRoutes = new Map();
+    activeFrames = [];
     siteBase = null;
     siteMode = "off";
     autoDefault = false;
@@ -650,15 +711,25 @@ async function runFix() {
   ui.fix.textContent = t("fixing");
 
   try {
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: activeTab.id },
-      func: () => globalThis.BidiLens.dom.fixPage()
+    const settled = await runInFrames(activeTab.id, activeFrames, () => {
+      const result = globalThis.BidiLens.dom.fixPage();
+      return { applied: result.applied, findings: result.findings };
     });
-    const value = result && result.result;
-    if (!value || typeof value.applied !== "number") throw new Error("fix failed");
+    const responded = settled.filter((entry) => !entry.error && entry.value && typeof entry.value.applied === "number");
+    if (!responded.length) throw new Error("fix failed");
 
-    lastFindings = Array.isArray(value.findings) ? value.findings : [];
-    if (value.applied === 0) {
+    const routes = new Map();
+    const findings = [];
+    let applied = 0;
+    for (const entry of responded) {
+      findings.push(...taggedFindings(entry.frameId, entry.value.findings, routes));
+      applied += entry.value.applied;
+    }
+    activeFrames = responded.map((entry) => entry.frameId);
+    findingRoutes = routes;
+    lastFindings = findings;
+
+    if (applied === 0) {
       if (lastFix) {
         lastFix.remaining = lastFindings.length;
         buildReport();
@@ -671,7 +742,7 @@ async function runFix() {
       return;
     }
 
-    lastFix = { applied: value.applied, remaining: lastFindings.length, view: "after" };
+    lastFix = { applied, remaining: lastFindings.length, view: "after" };
     buildReport();
     renderPhase();
   } catch (err) {
@@ -685,15 +756,29 @@ async function runFixFinding(id) {
   if (lastFix && lastFix.view === "before") return;
 
   try {
+    const route = findingRoutes.get(id);
+    if (!route) throw new Error("missing finding route");
     const [result] = await chrome.scripting.executeScript({
-      target: { tabId: activeTab.id },
+      target: { tabId: activeTab.id, frameIds: [route.frameId] },
       func: (findingId) => globalThis.BidiLens.dom.fixFinding(findingId),
-      args: [id]
+      args: [route.localId]
     });
     const value = result && result.result;
     if (!value || typeof value.applied !== "number") throw new Error("fix failed");
 
-    lastFindings = Array.isArray(value.findings) ? value.findings : [];
+    // Keep findings from other frames; only the routed frame changed.
+    const otherFindings = [];
+    const routes = new Map();
+    for (const finding of lastFindings || []) {
+      const existing = findingRoutes.get(finding.id);
+      if (existing && existing.frameId !== route.frameId) {
+        otherFindings.push(finding);
+        routes.set(finding.id, existing);
+      }
+    }
+    const updated = taggedFindings(route.frameId, value.findings, routes);
+    findingRoutes = routes;
+    lastFindings = otherFindings.concat(updated);
     if (value.applied > 0) {
       const prev = lastFix && lastFix.view === "after" ? lastFix : null;
       lastFix = {
@@ -718,18 +803,26 @@ async function onViewChange(view) {
   renderPhase();
 
   try {
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: activeTab.id },
-      func: (targetView) => globalThis.BidiLens.dom.setFixView(targetView),
-      args: [view]
-    });
-    const value = result && result.result;
-    if (!value || (value.view !== "before" && value.view !== "after")) {
-      throw new Error("view switch failed");
+    const settled = await runInFrames(activeTab.id, activeFrames, (targetView) => {
+      return globalThis.BidiLens.dom.setFixView(targetView);
+    }, [view]);
+    const routes = new Map();
+    const findings = [];
+    const frames = [];
+    let switched = false;
+    for (const entry of settled) {
+      const value = entry.value;
+      if (entry.error || !value || !Array.isArray(value.findings)) continue;
+      frames.push(entry.frameId);
+      findings.push(...taggedFindings(entry.frameId, value.findings, routes));
+      if (value.view === "before" || value.view === "after") switched = true;
     }
-    lastFindings = Array.isArray(value.findings) ? value.findings : [];
-    lastFix.view = value.view;
-    if (value.view === "after") lastFix.remaining = lastFindings.length;
+    if (!switched) throw new Error("view switch failed");
+    activeFrames = frames;
+    findingRoutes = routes;
+    lastFindings = findings;
+    lastFix.view = view;
+    if (view === "after") lastFix.remaining = lastFindings.length;
     viewBusy = false;
     buildReport();
     renderPhase();
@@ -742,20 +835,38 @@ async function onViewChange(view) {
 
 // Injects the core + autofix scripts into the current tab (a no-op when the
 // content script is already loaded) and switches its mode immediately.
+// Frames the extension cannot reach are skipped by falling back to the top
+// frame; allFrames covers same-origin and permitted cross-origin frames.
 async function applyTabMode(tabId, mode) {
-  await chrome.scripting.executeScript({
-    target: { tabId },
-    files: AUTO_FILES
-  });
-  await chrome.scripting.executeScript({
-    target: { tabId },
-    func: (nextMode) => {
-      if (globalThis.BidiLens && globalThis.BidiLens.autofix && globalThis.BidiLens.autofix.setMode) {
-        globalThis.BidiLens.autofix.setMode(nextMode);
-      }
-    },
-    args: [mode]
-  });
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      files: AUTO_FILES
+    });
+  } catch (err) {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: AUTO_FILES
+    });
+  }
+  const setMode = (nextMode) => {
+    if (globalThis.BidiLens && globalThis.BidiLens.autofix && globalThis.BidiLens.autofix.setMode) {
+      globalThis.BidiLens.autofix.setMode(nextMode);
+    }
+  };
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: setMode,
+      args: [mode]
+    });
+  } catch (err) {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: setMode,
+      args: [mode]
+    });
+  }
 }
 
 async function onSiteModeChange(mode) {

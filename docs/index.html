@@ -49,7 +49,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v0.4.0 · MIT · zero runtime dependencies</p>
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v0.5.0 · MIT · zero runtime dependencies</p>
           <h1>Find and fix bidi bugs <span class="grad">before your users see them.</span></h1>
           <p class="lead">
             Bidi Lens is a linter and safe autofixer for bidirectional text on Arabic, Persian,
@@ -210,7 +210,9 @@
             <h3>Scan the rendered page</h3>
             <p>The browser extension injects the shared core into the active tab, reads computed direction and
               visibility, resolves <code>dir="auto"</code>, and reports only what actually renders — not
-              hidden nodes, scripts or styles.</p>
+              hidden nodes, scripts or styles. It follows same-origin and permitted cross-origin iframes and
+              descends into open shadow roots, so content rendered by custom elements and embedded frames is
+              scanned too.</p>
           </article>
           <article class="step">
             <span class="step-num" aria-hidden="true">02</span>
@@ -225,7 +227,7 @@
             <p>Fix page wraps tokens with U+2066/U+2069, adds <code>dir="rtl"</code> where it is missing,
               sets inline <code>text-align: start</code>, closes unclosed controls and removes stray
               closers. Neutral-dash ranges, overrides and an explicit <code>dir="ltr"</code> on
-              <code>&lt;html&gt;</code> stay for a human. Each fixable finding also has its own <strong>Fix</strong> button in the popup. Passes repeat until stable.</p>
+              <code>&lt;html&gt;</code> stay for a human. Each fixable finding also has its own <strong>Fix</strong> button in the popup. Fixes are routed to the frame that owns each finding and reach open shadow roots; passes repeat until stable.</p>
           </article>
           <article class="step">
             <span class="step-num" aria-hidden="true">04</span>
@@ -238,17 +240,18 @@
             <span class="step-num" aria-hidden="true">05</span>
             <h3>Pick a site mode</h3>
             <p><strong>Off</strong>, <strong>Auto-fix</strong> or <strong>Force RTL</strong> per origin.
-              Auto-fix runs on load and watches new content with a 250 ms debounce. Force RTL sets inline
+              Auto-fix runs on load and watches new content — including added nodes and open shadow roots — with a 250 ms debounce. Force RTL sets inline
               direction through the CSSOM at <code>document_start</code>, so strict CSP cannot block it.
               Auto-fix by default extends Auto-fix to new sites, opt-in.</p>
           </article>
           <article class="step">
             <span class="step-num" aria-hidden="true">06</span>
             <h3>Take the same engine to your editor and CI</h3>
-            <p>The CLI scans HTML and CSS files with the same rules, previews fixes with
+            <p>The CLI scans HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files with the same rules, previews fixes with
               <code>--fix-dry-run</code>, rewrites with <code>--fix</code>, emits JSON, sets exit codes,
               and prints in English or Arabic. The VS Code extension brings diagnostics, Quick Fixes,
-              Fix all and optional fix on save to open HTML and CSS files.</p>
+              Fix all and optional fix on save to open HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files,
+              including literal <code>placeholder</code>, <code>title</code> and <code>alt</code> attribute strings.</p>
           </article>
         </div>
 
@@ -267,6 +270,11 @@
             <img src="assets/popup-findings-ar.png" width="475" height="683"
                  alt="Bidi Lens popup in Arabic with a right-to-left layout and isolated code fragments">
             <figcaption>The popup in Arabic: RTL layout, Arabic typography, and code fragments isolated with <code dir="ltr">&lt;bdi dir="ltr"&gt;</code>.</figcaption>
+          </figure>
+          <figure class="shot shot-wide">
+            <img src="assets/vscode-problems-en.png" width="1280" height="800"
+                 alt="VS Code with the installed Bidi Lens extension: a demo HTML file with bidi squiggles in the editor and five findings in the Problems panel">
+            <figcaption>Real VS Code running the installed extension: findings appear as editor squiggles and as Problems-panel diagnostics with rule, location and fix, and the status bar shows the count.</figcaption>
           </figure>
         </div>
       </div>
@@ -500,7 +508,7 @@
           <p class="kicker">Get started</p>
           <h2>Install for VS Code or the browser, or run the CLI in CI.</h2>
           <p class="section-lead">
-            Version 0.4.0 is available from the GitHub repository and its release assets. Nothing is
+            Version 0.5.0 is available from the GitHub repository and its release assets. Nothing is
             published to the Chrome Web Store, the VS Code Marketplace or npm yet.
           </p>
         </div>
@@ -511,14 +519,14 @@
               <img src="assets/icon64.png" width="28" height="28" alt="" style="border-radius:50%">
               Browser extension
             </h3>
-            <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install. A Firefox 142+ package (<code>bidi-lens-firefox-0.4.0.zip</code>) is attached to each release.</p>
+            <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install. A Firefox 142+ package (<code>bidi-lens-firefox-0.5.0.zip</code>) is attached to each release.</p>
             <ol>
-              <li>Download <code>bidi-lens-extension-0.4.0.zip</code> and unzip it.</li>
+              <li>Download <code>bidi-lens-extension-0.5.0.zip</code> and unzip it.</li>
               <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and pick the folder that directly contains <code>manifest.json</code>.</li>
               <li>Pin <strong>Bidi Lens</strong>, open any page, and click its icon. Choose a site mode — Chrome asks for access only when a mode needs it.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.4.0/bidi-lens-extension-0.4.0.zip">Download .zip</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-extension-0.5.0.zip">Download .zip</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
             </div>
           </article>
@@ -530,12 +538,12 @@
             </h3>
             <p>VS Code 1.85+. Problems-panel diagnostics and Quick Fixes for HTML, CSS, Markdown, Vue, Svelte and JSX/TSX, Fix all, fix on save, workspace scan, and an explicit range-convention Quick Fix.</p>
             <ol>
-              <li>Download <code>bidi-lens-0.4.0.vsix</code> from the release.</li>
-              <li>Run <code>code --install-extension bidi-lens-0.4.0.vsix</code>, or in VS Code choose <strong>Extensions → … → Install from VSIX…</strong>.</li>
+              <li>Download <code>bidi-lens-0.5.0.vsix</code> from the release.</li>
+              <li>Run <code>code --install-extension bidi-lens-0.5.0.vsix</code>, or in VS Code choose <strong>Extensions → … → Install from VSIX…</strong>.</li>
               <li>Open an HTML or CSS file. Use the lightbulb for Quick Fixes, or run <strong>Bidi Lens: Fix all safe issues in this file</strong>. For fix on save, set <code>editor.codeActionsOnSave</code> to <code>source.fixAll.bidiLens</code>.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.4.0/bidi-lens-0.4.0.vsix">Download .vsix</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-0.5.0.vsix">Download .vsix</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
             </div>
           </article>
@@ -555,7 +563,7 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
               <button class="copy-btn" type="button" data-copied="Copied" data-failed="Copy failed">Copy</button>
             </div>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.4.0/bidi-lens-0.4.0.tgz">Download tarball</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-0.5.0.tgz">Download tarball</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens">Clone on GitHub</a>
             </div>
           </article>
@@ -596,19 +604,25 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
           </details>
           <details>
             <summary>Does the browser extension work inside iframes and shadow DOM?</summary>
-            <p>Auto-fix, Force RTL and the mutation observer run in the top frame only; text inside iframes and shadow DOM is not scanned by the content script. The popup scans the main document of the active tab.</p>
+            <p>Yes. The popup scans the top frame and every frame the extension can reach — same-origin
+              frames always, cross-origin frames when access is granted — and merges the findings. A finding
+              inside one frame is routed back to that frame for click-to-scroll, per-finding <strong>Fix</strong>,
+              <strong>Fix page</strong> and <strong>Before / After</strong>. Open shadow roots are scanned and
+              fixed, including nested roots; auto-fix also observes open shadow roots and roots of custom
+              elements added later. Closed shadow roots and frames the extension cannot access (such as
+              sandboxed frames) are skipped.</p>
           </details>
           <details>
             <summary>What does the browser extension store?</summary>
             <p>Only your own settings: the popup language in <code>localStorage</code>, and the per-site modes plus the Auto-fix by default flag in <code>chrome.storage.sync</code>. No page content, no URLs, no findings. The only thing that leaves the browser is what you explicitly copy with Copy JSON.</p>
           </details>
           <details>
-            <summary>What changed in 0.4.0?</summary>
-            <p>Browser settings export/import, a Firefox 142+ package attached to every release, and an automated accessibility check in the browser e2e. 0.3.0 added the <code>bidi-lens-lsp</code> language server, per-finding <strong>Fix</strong> buttons and a linear-time fix engine; 0.2.0 added Markdown/Vue/Svelte/JSX support, suppressions, baselines, SARIF and Trojan Source.</p>
+            <summary>What changed in 0.5.0?</summary>
+            <p>Iframe and open-shadow-DOM scanning and fixing across the popup, per-finding <strong>Fix</strong> and Before / After, shadow-aware auto-fix observers, and JSX/TSX literal attribute strings (<code>placeholder</code>, <code>title</code>, <code>alt</code>) in the shared engine. 0.4.0 added settings export/import, a Firefox 142+ package and the accessibility check; 0.3.0 added the <code>bidi-lens-lsp</code> language server and per-finding <strong>Fix</strong> buttons; 0.2.0 added Markdown/Vue/Svelte/JSX support, suppressions, baselines, SARIF and Trojan Source.</p>
           </details>
           <details>
             <summary>Is there a VS Code extension?</summary>
-            <p>Yes. It reports findings in the Problems panel for open HTML and CSS files using the same static rules as the CLI, offers Quick Fixes and <strong>Fix all</strong>, can fix on save through <code>source.fixAll.bidiLens</code>, reads <code>bidi-lens.config.json</code>, and speaks English and Arabic. It does not parse JSX, Vue or Svelte and cannot see computed styles, so <code>rtl-text-align</code> stays in the browser extension. Install the <code>.vsix</code> from the release or build it with <code>npm run pack:vscode</code>.</p>
+            <p>Yes. It reports findings in the Problems panel for open HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files using the same static rules as the CLI, offers Quick Fixes and <strong>Fix all</strong>, can fix on save through <code>source.fixAll.bidiLens</code>, reads <code>bidi-lens.config.json</code>, and speaks English and Arabic. Literal JSX/TSX attribute strings for <code>placeholder</code>, <code>title</code> and <code>alt</code> are scanned and fixed inside the value. It cannot see computed styles, so <code>rtl-text-align</code> stays in the browser extension. Install the <code>.vsix</code> from the release or build it with <code>npm run pack:vscode</code>.</p>
           </details>
           <details>
             <summary>Why zero dependencies?</summary>
