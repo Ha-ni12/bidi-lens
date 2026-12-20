@@ -25,10 +25,14 @@ jobs:
       - name: Self-check
         run: npm run self
 
+      # The e2e harness uses the global WebSocket client, available without
+      # flags from Node 22 on; unit/CLI tests still cover Node 20.
       - name: Install Chromium for the browser e2e check
+        if: matrix.node == 22
         run: npx --yes playwright install --with-deps chromium
 
       - name: Browser e2e
+        if: matrix.node == 22
         run: npm run e2e
 
       - name: Install VS Code
