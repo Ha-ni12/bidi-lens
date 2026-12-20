@@ -508,8 +508,8 @@
           <p class="kicker">Get started</p>
           <h2>Install for VS Code or the browser, or run the CLI in CI.</h2>
           <p class="section-lead">
-            Version 0.5.0 is available from the GitHub repository and its release assets. Nothing is
-            published to the Chrome Web Store, the VS Code Marketplace or npm yet.
+            Version 0.5.0 is available on npm and from the GitHub repository and its release assets. The
+            Chrome Web Store and VS Code Marketplace listings are not published yet.
           </p>
         </div>
 
@@ -555,16 +555,15 @@
             </h3>
             <p>Node 20+, zero runtime dependencies. Scans HTML, CSS, Markdown, Vue, Svelte and JSX/TSX; preview or rewrite fixes, emit JSON/SARIF, and gate pull requests with baselines and <code>--changed-only</code>. Also ships <code>bidi-lens-lsp</code> for any LSP editor.</p>
             <div class="code-block">
-              <pre><code>git clone https://github.com/Ha-ni12/bidi-lens.git
-cd bidi-lens
-npm install -g .
+              <pre><code>npm install -g bidi-lens
 bidi-lens path/to/site
-bidi-lens path/to/site --fix --lang ar</code></pre>
+bidi-lens path/to/site --fix --lang ar
+npx bidi-lens path/to/site     # or run without installing</code></pre>
               <button class="copy-btn" type="button" data-copied="Copied" data-failed="Copy failed">Copy</button>
             </div>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-0.5.0.tgz">Download tarball</a>
-              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens">Clone on GitHub</a>
+              <a class="btn btn-primary btn-sm" href="https://www.npmjs.com/package/bidi-lens">View on npm</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.0/bidi-lens-0.5.0.tgz">Download tarball</a>
             </div>
           </article>
         </div>

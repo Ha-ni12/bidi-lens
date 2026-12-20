@@ -2,7 +2,7 @@
 
 A content-level bidirectional text linter for Arabic, Persian, Urdu and other RTL scripts.
 
-[![CI](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Ha-ni12/bidi-lens)](https://github.com/Ha-ni12/bidi-lens/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Ha-ni12/bidi-lens)](https://github.com/Ha-ni12/bidi-lens/releases) [![npm](https://img.shields.io/npm/v/bidi-lens)](https://www.npmjs.com/package/bidi-lens) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Website:** [ha-ni12.github.io/bidi-lens](https://ha-ni12.github.io/bidi-lens/) · [العربية](https://ha-ni12.github.io/bidi-lens/ar/) — the problem, how it works, the rules, how it compares, and install steps.
 
@@ -66,7 +66,7 @@ The rules are deliberately narrow so that a clean report means something:
 
 ## CLI
 
-Once published:
+Install from npm or run it without installing:
 
 ```sh
 npm install -g bidi-lens     # global CLI
@@ -374,7 +374,7 @@ npm run release          # Chrome zip + Firefox zip + VS Code VSIX + npm tarball
 - The Firefox zip is a temporary-load/AMO package: the manifest gets a Gecko id (`bidi-lens@ha-ni12.github.io`, minimum Firefox 142) and `compat.js` maps the promise-based `browser` namespace onto `chrome` for the popup and content scripts.
 - The packager fails if the manifest version differs from `package.json`, the manifest description exceeds 132 characters, or the manifest / popup references a missing file.
 - Store listing copy and permission justifications live in `STORE_LISTING.md`; the privacy policy is `PRIVACY.md`; history is in `CHANGELOG.md`.
-- Nothing is published automatically: `npm publish`, the Chrome Web Store upload, and VS Code Marketplace publishing are manual steps. `release/` is git-ignored.
+- The release script only builds artifacts: `npm publish`, the Chrome Web Store upload, and VS Code Marketplace publishing remain manual steps. `release/` is git-ignored.
 
 ## Development
 
