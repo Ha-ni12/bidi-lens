@@ -197,6 +197,7 @@ async function launchBrowser(browserPath, extensionPath, port, userDataDir) {
     "--disable-sync",
     "--disable-features=Translate",
     "--window-size=1280,900",
+    ...(process.env.CI ? ["--headless=new"] : []),
     `--load-extension=${extensionPath}`,
     `--disable-extensions-except=${extensionPath}`,
     "about:blank"
@@ -1291,6 +1292,7 @@ let child;
 let browser;
 let swCdp;
 let exitCode = 0;
+let completed = false;
 
 try {
   console.log(`Browser: ${browserPath}`);
@@ -1310,6 +1312,7 @@ try {
     console.log("Extension popup (temp copy with e2e service worker):");
     await phasePopup(port, swCdp, browser, extensionId, origin);
     await phaseAutoFix(port, swCdp, browser, extensionId, origin);
+    completed = true;
   } catch (err) {
     exitCode = 1;
     console.error("e2e failed:", err.message);
@@ -1329,6 +1332,6 @@ try {
   for (const dir of [extCopy, userDataDir]) {
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
   }
-  if (exitCode === 0) console.log("e2e: all checks passed");
+  if (exitCode === 0 && completed) console.log("e2e: all checks passed");
   else process.exitCode = 1;
 }
