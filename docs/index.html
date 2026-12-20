@@ -257,24 +257,34 @@
 
         <div class="gallery">
           <figure class="shot">
-            <img src="assets/popup-findings-en.png" width="475" height="674"
-                 alt="Bidi Lens popup showing four bidi warnings with rule, message, selector and fix">
-            <figcaption>Findings list: rule, severity, message, selector and the exact fix. Click to scroll; Copy JSON exports it.</figcaption>
+            <img src="assets/showcase/popup-website-en.png" width="475" height="720"
+                 alt="Bidi Lens popup scanning the Bidi Lens website: three warnings with rule, message, selector and fix">
+            <figcaption>Scanning the Bidi Lens website itself: the popup finds three issues in the live demo panels and links to Help in the footer.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/popup-before-en.png" width="475" height="690"
-                 alt="Bidi Lens popup in Before view after Fix page, listing the original four findings">
-            <figcaption>Before view after Fix page: the original DOM is restored in place and the original findings are listed again.</figcaption>
+            <img src="assets/showcase/popup-fix-page-en.gif" width="475" height="736"
+                 alt="Animated: Bidi Lens popup fixing the page, showing the clean state, then comparing Before and After">
+            <figcaption>Fix page, then compare Before / After without reloading: the clean state and the restored original findings.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/popup-findings-ar.png" width="475" height="683"
+            <img src="assets/showcase/popup-website-ar.png" width="475" height="730"
                  alt="Bidi Lens popup in Arabic with a right-to-left layout and isolated code fragments">
-            <figcaption>The popup in Arabic: RTL layout, Arabic typography, and code fragments isolated with <code dir="ltr">&lt;bdi dir="ltr"&gt;</code>.</figcaption>
+            <figcaption>The popup in Arabic: RTL layout, Arabic typography, code fragments isolated with <code dir="ltr">&lt;bdi dir="ltr"&gt;</code>, and the Help link in Arabic.</figcaption>
           </figure>
           <figure class="shot shot-wide">
-            <img src="assets/vscode-problems-en.png" width="1280" height="800"
+            <img src="assets/showcase/vscode-overview-en.png" width="1280" height="800"
                  alt="VS Code with the installed Bidi Lens extension: a demo HTML file with bidi squiggles in the editor and five findings in the Problems panel">
-            <figcaption>Real VS Code running the installed extension: findings appear as editor squiggles and as Problems-panel diagnostics with rule, location and fix, and the status bar shows the count.</figcaption>
+            <figcaption>Real VS Code running the installed extension: editor squiggles, Problems-panel diagnostics with rule, location and fix, the status bar count, and the small Docs button.</figcaption>
+          </figure>
+          <figure class="shot shot-wide">
+            <img src="assets/showcase/vscode-quickfix-en.png" width="1280" height="800"
+                 alt="VS Code Quick Fix menu offering Bidi Lens fixes for an email, a phone number and all safe issues in the file">
+            <figcaption>The Quick Fix menu on an email token: wrap the token, wrap the phone number, or fix all safe issues in the file.</figcaption>
+          </figure>
+          <figure class="shot shot-wide">
+            <img src="assets/showcase/vscode-fix-all-en.gif" width="960" height="600"
+                 alt="Animated: Bidi Lens Fix all safe issues in VS Code fixes three tokens and leaves the two neutral-dash ranges reported">
+            <figcaption>Fix all safe issues: five findings become two report-only neutral-dash ranges, with a confirmation toast and the updated file.</figcaption>
           </figure>
         </div>
       </div>

@@ -33,6 +33,28 @@ tests/fixtures/rtl-tokens.html  6 findings
 ✖ 6 warnings in 1 file (scanned 1)
 ```
 
+## Showcase
+
+Real captures of the extension running on a real file in VS Code and on the Bidi Lens website.
+
+### VS Code extension
+
+Diagnostics in the Problems panel, Quick Fixes in the editor, and Fix all:
+
+![Bidi Lens Quick Fix menu in VS Code](https://ha-ni12.github.io/bidi-lens/assets/showcase/vscode-quickfix-en.png)
+
+![Bidi Lens Fix all safe issues in VS Code](https://ha-ni12.github.io/bidi-lens/assets/showcase/vscode-fix-all-en.gif)
+
+### Browser extension
+
+Scanning the Bidi Lens website itself, fixing the page, and comparing Before / After:
+
+![Bidi Lens popup scanning the Bidi Lens website](https://ha-ni12.github.io/bidi-lens/assets/showcase/popup-website-en.png)
+
+![Bidi Lens popup in Arabic](https://ha-ni12.github.io/bidi-lens/assets/showcase/popup-website-ar.png)
+
+![Bidi Lens Fix page and Before / After in the popup](https://ha-ni12.github.io/bidi-lens/assets/showcase/popup-fix-page-en.gif)
+
 ## Rules
 
 | Rule | Severity | Where | What it catches | Fix | Auto-fixed |
@@ -269,7 +291,7 @@ CSS findings add a `selector` field naming the RTL-scoped selector. Control find
 
 ## VS Code extension
 
-![Bidi Lens diagnostics in the VS Code Problems panel](https://ha-ni12.github.io/bidi-lens/assets/vscode-problems-en.png)
+![Bidi Lens diagnostics in the VS Code Problems panel](https://ha-ni12.github.io/bidi-lens/assets/showcase/vscode-overview-en.png)
 
 ### Install
 
