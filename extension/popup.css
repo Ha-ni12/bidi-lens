@@ -552,6 +552,30 @@ html[lang="ar"] .finding-msg { font-size: 13px; line-height: 1.85; }
   color: var(--muted);
 }
 
+.finding-fix-btn {
+  margin-top: 8px;
+  height: 28px;
+  padding-inline: 10px;
+  border: 1px solid var(--fix-line);
+  border-radius: 8px;
+  background: var(--fix-bg);
+  color: var(--green-hi);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.finding-fix-btn:hover:not(:disabled) {
+  background: var(--fix-hover);
+  border-color: var(--fix-line);
+  color: var(--green-hi);
+}
+
+.finding-fix-btn:disabled { opacity: .42; cursor: default; }
+.finding-fix-btn:focus-visible { outline-offset: 2px; }
+
+
 html[lang="ar"] .finding-fix {
   font-family: var(--arabic);
   font-size: 12px;

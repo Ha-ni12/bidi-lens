@@ -24,10 +24,10 @@ Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whethe
 
 ## Install
 
-From a GitHub release, download `bidi-lens-0.2.0.vsix` and run:
+From a GitHub release, download `bidi-lens-0.3.0.vsix` and run:
 
 ```sh
-code --install-extension bidi-lens-0.2.0.vsix
+code --install-extension bidi-lens-0.3.0.vsix
 ```
 
 Or in VS Code: **Extensions → … → Install from VSIX…**.

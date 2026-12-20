@@ -1,10 +1,11 @@
 {
   "name": "bidi-lens",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Content-level bidi linter for RTL text: HTML, CSS, Markdown, JSX/TSX. CLI, browser extension, and VS Code extension.",
   "type": "module",
   "bin": {
-    "bidi-lens": "bin/bidi-lens.js"
+    "bidi-lens": "bin/bidi-lens.js",
+    "bidi-lens-lsp": "bin/bidi-lens-lsp.js"
   },
   "files": [
     "bin",

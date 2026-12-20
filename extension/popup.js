@@ -179,7 +179,6 @@ function render(findings) {
     item.dataset.id = finding.id;
     item.title = t("clickToScroll");
     item.tabIndex = 0;
-    item.setAttribute("role", "button");
 
     const top = document.createElement("div");
     top.className = "finding-top";
@@ -212,6 +211,21 @@ function render(findings) {
       fix.className = "finding-fix";
       setIsolatedText(fix, t("fixPrefix") + loc.suggestion);
       item.append(fix);
+    }
+
+    if (finding.fixable) {
+      const fixBtn = document.createElement("button");
+      fixBtn.type = "button";
+      fixBtn.className = "finding-fix-btn";
+      fixBtn.textContent = t("fixOne");
+      fixBtn.setAttribute("aria-label", t("fixOneLabel") + ": " + loc.message);
+      fixBtn.disabled = !!(lastFix && lastFix.view === "before");
+      fixBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        runFixFinding(finding.id);
+      });
+      fixBtn.addEventListener("keydown", (event) => event.stopPropagation());
+      item.append(fixBtn);
     }
 
     item.addEventListener("click", () => {
@@ -659,6 +673,35 @@ async function runFix() {
     renderPhase();
   } catch (err) {
     renderPhase();
+    setHint(t("fixFailed"), "error");
+  }
+}
+
+async function runFixFinding(id) {
+  if (!activeTab || phase !== "done" || !id) return;
+  if (lastFix && lastFix.view === "before") return;
+
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: activeTab.id },
+      func: (findingId) => globalThis.BidiLens.dom.fixFinding(findingId),
+      args: [id]
+    });
+    const value = result && result.result;
+    if (!value || typeof value.applied !== "number") throw new Error("fix failed");
+
+    lastFindings = Array.isArray(value.findings) ? value.findings : [];
+    if (value.applied > 0) {
+      const prev = lastFix && lastFix.view === "after" ? lastFix : null;
+      lastFix = {
+        applied: (prev ? prev.applied : 0) + value.applied,
+        remaining: lastFindings.length,
+        view: "after"
+      };
+    }
+    buildReport();
+    renderPhase();
+  } catch (err) {
     setHint(t("fixFailed"), "error");
   }
 }

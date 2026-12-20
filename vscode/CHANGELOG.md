@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Version alignment with the shared 0.3.0 core (faster fix engine, LSP server available separately as `bidi-lens-lsp`). No VS Code UI changes.
+
 ## 0.2.0
 
 - Workspace scan command for closed HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files.

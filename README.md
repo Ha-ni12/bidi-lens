@@ -8,11 +8,12 @@ A content-level bidirectional text linter for Arabic, Persian, Urdu and other RT
 
 Most RTL tooling checks whether your **layout** mirrors. Bidi Lens checks whether your **text still reads correctly** after it does: emails and URLs whose punctuation gets stolen by the paragraph, phone numbers that lose their leading `+` or digit-group order, unbalanced bidi controls, RTL blocks left inheriting LTR direction, and digit ranges whose direction depends on the dash (see the note under the rules table).
 
-It ships as three front ends over one shared rule engine:
+It ships as four interfaces over one shared rule engine:
 
 - **CLI**: scans HTML and CSS files, **fixes what it finds** with `--fix` (or previews with `--fix-dry-run`), prints code frames, emits JSON, sets CI exit codes.
 - **Browser extension (Manifest V3)**: scans the live rendered DOM of the tab you are on, highlights findings in place, **fixes the page for that tab** with one click (even on sites you don't own), can **auto-fix chosen sites** on every visit, copies a JSON report.
 - **VS Code extension**: reports findings in the Problems panel for open HTML and CSS files, offers a Quick Fix for every safe fix, and can **fix all safe issues in a file** from the command palette or on save.
+- **Language server (`bidi-lens-lsp`)**: speaks LSP over stdio so Neovim, Helix, Zed, Emacs, JetBrains and other clients get the same diagnostics, quick fixes and fix-all source action.
 
 No runtime dependencies. No build step. Node 20+ for the CLI; Chromium 105+ for the browser extension; VS Code 1.85+ for the VS Code extension.
 
@@ -191,6 +192,20 @@ Baseline fingerprints use file, rule, token/control/property and normalized line
 
 A composite GitHub Action (`action.yml`) and a pre-commit hook (`.pre-commit-hooks.yaml`) run the same CLI.
 
+### Language server (LSP)
+
+`bidi-lens-lsp` (installed with the npm package) is a zero-dependency LSP server over stdio for any editor client. It supports full document sync, publishes diagnostics for HTML, CSS, Markdown/MDX, Vue, Svelte and JSX/TSX, and offers Quick Fixes, the explicit non-preferred range convention fix, and the `source.fixAll.bidiLens` source action. It reads `bidi-lens.config.json` from the initialized workspace root.
+
+Example for Neovim (`init.lua`):
+
+```lua
+vim.lsp.start({
+  name = "bidi-lens",
+  cmd = { "bidi-lens-lsp" },
+  root_dir = vim.fs.dirname(vim.fs.find({ "bidi-lens.config.json", ".git" }, { upward = true })[1]),
+})
+```
+
 ### Configuration
 
 `bidi-lens.config.json`:
@@ -224,7 +239,7 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
 ```json
 {
   "tool": "bidi-lens",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6, "fixed": 0 },
   "results": [
     {
@@ -252,10 +267,10 @@ CSS findings add a `selector` field naming the RTL-scoped selector. Control find
 
 ### Install
 
-Download `bidi-lens-0.2.0.vsix` from the [v0.2.0 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.2.0) and install it:
+Download `bidi-lens-0.3.0.vsix` from the [v0.3.0 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.3.0) and install it:
 
 ```sh
-code --install-extension bidi-lens-0.2.0.vsix
+code --install-extension bidi-lens-0.3.0.vsix
 ```
 
 Or run **Extensions → … → Install from VSIX…** in VS Code. From a checkout, `npm run pack:vscode` builds `release/bidi-lens-<version>.vsix`. Marketplace publishing is a manual step for now.
@@ -301,7 +316,7 @@ Scope: HTML, CSS, Markdown/MDX, Vue, Svelte and JSX/TSX text. No computed styles
 
 - Injects the shared core files with `chrome.scripting` into the active tab, then runs the DOM scanner.
 - Lists findings in the popup with severity, rule, message and fix. Clicking a finding scrolls the page to it.
-- **Fix page** repairs the page in the current tab, for sites you don't own: tokens (emails, URLs, phones, digit groups) get U+2066 / U+2069 (LRI / PDI) around them in text and attributes, RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get inline `text-align: start`, unclosed controls are closed and stray ones removed. Neutral-dash ranges are reported but left as written. The popup then re-scans and lists whatever needs a human (for example overrides). Nothing is persisted: reloading the tab restores the original page.
+- **Fix page** repairs the page in the current tab, for sites you don't own: tokens (emails, URLs, phones, digit groups) get U+2066 / U+2069 (LRI / PDI) around them in text and attributes, RTL blocks and pages get `dir="rtl"`, left-aligned RTL blocks get inline `text-align: start`, unclosed controls are closed and stray ones removed. Neutral-dash ranges are reported but left as written. Each fixable finding also has its own **Fix** button in the popup, which repairs just that finding and records it in the same Before / After history. The popup then re-scans and lists whatever needs a human (for example overrides). Nothing is persisted: reloading the tab restores the original page.
 - **Before / After** switch: once Fix page has recorded changes, a segmented control appears in the counts row. **Before** restores the original text, attributes and inline styles in place (no reload) and lists the original findings again; **After** re-applies the same fixes. The history lives in the tab's content-script world, so it survives closing and reopening the popup until the page reloads or auto-fix takes over. Auto-fix passes are not recorded, since the observer would immediately re-fix a reverted page.
 - **Site mode** (per site): a segmented control in the popup sets what Bidi Lens does on the current origin — **Off**, **Auto-fix**, or **Force RTL**. Choosing Auto-fix or Force RTL asks Chrome for access to that site only (optional host permission), stores `{ mode }` in `chrome.storage.sync` and registers a small content script for that origin:
   - **Auto-fix** fixes the open page immediately. On later visits the page is fixed as it loads, and a mutation observer keeps fixing added nodes and in-place text changes (SPAs, infinite scroll) with a 250 ms debounce, scanning only the changed subtrees. Its pass is not recorded in the Before / After history because the observer would immediately re-fix a reverted page.
@@ -369,6 +384,8 @@ Zero runtime dependencies; `node:test` is the only test framework.
 
 ```text
 bin/bidi-lens.js        CLI entry point
+bin/bidi-lens-lsp.js    LSP server entry point
+src/lsp.js              zero-dependency LSP server (stdio, diagnostics, code actions)
 src/cli.js              argument parsing, discovery, config, exit codes
 src/core/browser.js     loads the shared classic scripts for Node
 src/core/html.js        tolerant HTML tokenizer/tree, direction resolution, raw offsets, HTML fixes

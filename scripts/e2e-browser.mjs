@@ -759,6 +759,29 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
           return !s.disabled && s.findings === 4 ? s : null;
         }, 8000);
         assert.ok(rescanned, "rescan after reload should find the 4 issues again");
+
+        // Per-finding Fix button: repairs exactly one finding and records it.
+        const singleReady = await poll(async () => {
+          const s = await popup3.cdp.eval(`(() => ({
+            findings: document.querySelectorAll("#findings .finding").length,
+            buttons: document.querySelectorAll("#findings .finding-fix-btn").length
+          }))()`);
+          return s.findings === 4 && s.buttons === 4 ? s : null;
+        }, 5000);
+        assert.ok(singleReady, "each fixable finding has a Fix button");
+        const beforeOne = await page.cdp.eval(`document.body.innerHTML`);
+        await popup3.cdp.eval(`document.querySelector("#findings .finding-fix-btn").click()`);
+        const oneFixed = await poll(async () => {
+          const s = await popup3.cdp.eval(`(() => ({
+            findings: document.querySelectorAll("#findings .finding").length,
+            hint: document.getElementById("hint").textContent,
+            compareHidden: document.getElementById("compare").hidden
+          }))()`);
+          return s.findings === 3 && /Fixed 1 issue/.test(s.hint) && s.compareHidden === false ? s : null;
+        }, 8000);
+        assert.ok(oneFixed, "per-finding Fix repairs exactly one finding");
+        const afterOne = await page.cdp.eval(`document.body.innerHTML`);
+        assert.notEqual(afterOne, beforeOne, "per-finding Fix changes the page");
       } finally {
         popup3.cdp.close();
         await closeTarget(browser, popup3.target.id);

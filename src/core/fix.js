@@ -61,18 +61,26 @@ export function applyEdits(source, edits) {
       (b.edit.end - a.edit.end) ||
       (a.order - b.order));
 
-  let out = source;
+  const appliedDesc = [];
   let limit = Infinity;
-  const applied = [];
-
   for (const { edit } of ordered) {
     if (edit.end > limit) continue;
-    out = out.slice(0, edit.start) + edit.replacement + out.slice(edit.end);
     limit = edit.start;
-    applied.push(edit);
+    appliedDesc.push(edit);
   }
 
-  return { text: out, applied: applied.reverse() };
+  // appliedDesc is in descending offset order; walk it backwards and build
+  // the result in one pass (linear in source + replacement size) instead of
+  // slicing the whole string once per edit, which is quadratic on large files.
+  const applied = appliedDesc.slice().reverse();
+  let out = "";
+  let cursor = 0;
+  for (const edit of applied) {
+    out += source.slice(cursor, edit.start) + edit.replacement;
+    cursor = Math.max(cursor, edit.end);
+  }
+  out += source.slice(cursor);
+  return { text: out, applied: applied };
 }
 
 export function fixSource(source, ext, ruleConfig = {}, options = {}) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- **Language server (`bidi-lens-lsp`)**: zero-dependency LSP over stdio for any editor client. Full-sync diagnostics for HTML, CSS, Markdown/MDX, Vue, Svelte and JSX/TSX; Quick Fixes; explicit non-preferred range convention fix; `source.fixAll.bidiLens` source action; reads `bidi-lens.config.json` from the workspace root.
+- **Browser extension per-finding Fix**: each fixable finding has its own **Fix** button; the single repair is recorded in the same Before / After history as Fix page.
+- **Fix engine performance**: `applyEdits` now builds output in one pass instead of slicing the source per edit. The ~1 MB / 41k-finding benchmark dropped from ~16.6 s to ~1.0 s for `fixSource`.
+- Tests: added LSP integration test and browser e2e coverage for the per-finding Fix button.
+
 ## 0.2.0
 
 ### CLI and core

@@ -507,7 +507,7 @@
     return out;
   }
 
-  function applyFixPass(log) {
+  function applyFixPass(log, onlyId) {
     var textEdits = new Map();
     var attrEdits = new Map();
     var applied = 0;
@@ -526,6 +526,7 @@
     }
 
     state.findings.forEach(function (finding) {
+      if (onlyId && finding.id !== onlyId) return;
       var target = state.targets.get(finding.id);
       if (!target) return;
 
@@ -739,6 +740,42 @@
     return result;
   }
 
+  // Applies the safe fix for a single finding (the popup's per-finding Fix
+  // button). The mutation is recorded in the same Before / After history as
+  // a full Fix page pass.
+  function fixFinding(id, options) {
+    var record = !options || options.record !== false;
+    var log = record ? [] : null;
+
+    collectFindings([document.body || document.documentElement], true, false);
+    var targetFinding = null;
+    for (var i = 0; i < state.findings.length; i++) {
+      if (state.findings[i].id === id) {
+        targetFinding = state.findings[i];
+        break;
+      }
+    }
+    if (!targetFinding || !state.targets.has(id)) {
+      return { applied: 0, findings: publicFindings(), fix: getFixState() };
+    }
+
+    var count = applyFixPass(log, id);
+    collectFindings([document.body || document.documentElement], true, false);
+
+    if (record && log && log.length) {
+      if (history.view === "after" && history.entries.length) {
+        history.entries = history.entries.concat(log);
+        history.applied += count;
+      } else {
+        history.entries = log;
+        history.applied = count;
+      }
+      history.view = "after";
+      history.remaining = state.findings.length;
+    }
+    return { applied: count, findings: publicFindings(), fix: getFixState() };
+  }
+
   function getFixState() {
     if (!history.view || !history.entries.length) return null;
     return {
@@ -821,6 +858,7 @@
   NS.dom = {
     scanPage: scanPage,
     fixPage: fixPage,
+    fixFinding: fixFinding,
     fixNodes: fixNodes,
     getFixState: getFixState,
     setFixView: setFixView,

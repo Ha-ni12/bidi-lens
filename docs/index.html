@@ -49,7 +49,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v0.2.0 · MIT · zero runtime dependencies</p>
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v0.3.0 · MIT · zero runtime dependencies</p>
           <h1>Find and fix bidi bugs <span class="grad">before your users see them.</span></h1>
           <p class="lead">
             Bidi Lens is a linter and safe autofixer for bidirectional text on Arabic, Persian,
@@ -225,7 +225,7 @@
             <p>Fix page wraps tokens with U+2066/U+2069, adds <code>dir="rtl"</code> where it is missing,
               sets inline <code>text-align: start</code>, closes unclosed controls and removes stray
               closers. Neutral-dash ranges, overrides and an explicit <code>dir="ltr"</code> on
-              <code>&lt;html&gt;</code> stay for a human. Passes repeat until stable.</p>
+              <code>&lt;html&gt;</code> stay for a human. Each fixable finding also has its own <strong>Fix</strong> button in the popup. Passes repeat until stable.</p>
           </article>
           <article class="step">
             <span class="step-num" aria-hidden="true">04</span>
@@ -500,7 +500,7 @@
           <p class="kicker">Get started</p>
           <h2>Install for VS Code or the browser, or run the CLI in CI.</h2>
           <p class="section-lead">
-            Version 0.2.0 is available from the GitHub repository and its release assets. Nothing is
+            Version 0.3.0 is available from the GitHub repository and its release assets. Nothing is
             published to the Chrome Web Store, the VS Code Marketplace or npm yet.
           </p>
         </div>
@@ -513,12 +513,12 @@
             </h3>
             <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install.</p>
             <ol>
-              <li>Download <code>bidi-lens-extension-0.2.0.zip</code> and unzip it.</li>
+              <li>Download <code>bidi-lens-extension-0.3.0.zip</code> and unzip it.</li>
               <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and pick the folder that directly contains <code>manifest.json</code>.</li>
               <li>Pin <strong>Bidi Lens</strong>, open any page, and click its icon. Choose a site mode — Chrome asks for access only when a mode needs it.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.2.0/bidi-lens-extension-0.2.0.zip">Download .zip</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.3.0/bidi-lens-extension-0.3.0.zip">Download .zip</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
             </div>
           </article>
@@ -530,12 +530,12 @@
             </h3>
             <p>VS Code 1.85+. Problems-panel diagnostics and Quick Fixes for HTML, CSS, Markdown, Vue, Svelte and JSX/TSX, Fix all, fix on save, workspace scan, and an explicit range-convention Quick Fix.</p>
             <ol>
-              <li>Download <code>bidi-lens-0.2.0.vsix</code> from the release.</li>
-              <li>Run <code>code --install-extension bidi-lens-0.2.0.vsix</code>, or in VS Code choose <strong>Extensions → … → Install from VSIX…</strong>.</li>
+              <li>Download <code>bidi-lens-0.3.0.vsix</code> from the release.</li>
+              <li>Run <code>code --install-extension bidi-lens-0.3.0.vsix</code>, or in VS Code choose <strong>Extensions → … → Install from VSIX…</strong>.</li>
               <li>Open an HTML or CSS file. Use the lightbulb for Quick Fixes, or run <strong>Bidi Lens: Fix all safe issues in this file</strong>. For fix on save, set <code>editor.codeActionsOnSave</code> to <code>source.fixAll.bidiLens</code>.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.2.0/bidi-lens-0.2.0.vsix">Download .vsix</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.3.0/bidi-lens-0.3.0.vsix">Download .vsix</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
             </div>
           </article>
@@ -545,7 +545,7 @@
               <span aria-hidden="true" style="font-family: var(--mono); color: var(--accent-hi);">&gt;_</span>
               Command line
             </h3>
-            <p>Node 20+, zero runtime dependencies. Scans HTML, CSS, Markdown, Vue, Svelte and JSX/TSX; preview or rewrite fixes, emit JSON/SARIF, and gate pull requests with baselines and <code>--changed-only</code>.</p>
+            <p>Node 20+, zero runtime dependencies. Scans HTML, CSS, Markdown, Vue, Svelte and JSX/TSX; preview or rewrite fixes, emit JSON/SARIF, and gate pull requests with baselines and <code>--changed-only</code>. Also ships <code>bidi-lens-lsp</code> for any LSP editor.</p>
             <div class="code-block">
               <pre><code>git clone https://github.com/Ha-ni12/bidi-lens.git
 cd bidi-lens
@@ -555,7 +555,7 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
               <button class="copy-btn" type="button" data-copied="Copied" data-failed="Copy failed">Copy</button>
             </div>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.2.0/bidi-lens-0.2.0.tgz">Download tarball</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.3.0/bidi-lens-0.3.0.tgz">Download tarball</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens">Clone on GitHub</a>
             </div>
           </article>
@@ -603,8 +603,8 @@ bidi-lens path/to/site --fix --lang ar</code></pre>
             <p>Only your own settings: the popup language in <code>localStorage</code>, and the per-site modes plus the Auto-fix by default flag in <code>chrome.storage.sync</code>. No page content, no URLs, no findings. The only thing that leaves the browser is what you explicitly copy with Copy JSON.</p>
           </details>
           <details>
-            <summary>What changed in 0.2.0?</summary>
-            <p>More file types (Markdown/MDX, Vue, Svelte, JSX/TSX), inline <code>&lt;style&gt;</code> and <code>style=""</code> CSS checks, inline suppression comments, baselines and <code>--changed-only</code>, SARIF output, an opt-in <code>--trojan-source</code> scan, and opt-in range isolation. The VS Code extension adds a workspace scan, a status bar count, the new file types, and an explicit range-convention Quick Fix. The browser extension gains an <bdi dir="ltr">Alt+Shift+B</bdi> shortcut.</p>
+            <summary>What changed in 0.3.0?</summary>
+            <p>A Language Server Protocol server (<code>bidi-lens-lsp</code>) for any LSP editor, a per-finding <strong>Fix</strong> button in the browser popup, and a linear-time fix applier (a ~1 MB file with 41k findings now fixes in about 1 s instead of ~17 s). See the changelog for the 0.2.0 file-type, suppression, baseline, SARIF and Trojan Source additions.</p>
           </details>
           <details>
             <summary>Is there a VS Code extension?</summary>
