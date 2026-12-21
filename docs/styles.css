@@ -619,32 +619,18 @@ h1 {
   flex: none;
 }
 
-/* The hero visual is a paper waybill: dark brand band, barcode, screenshots,
- * and a small green sticker in the corner. */
+/* The hero visual is a paper sheet: dark brand band, the English and Arabic
+ * popup captures side by side, and a small green sticker in the corner. */
 .hero-visual {
   position: relative;
   display: flex;
+  align-items: flex-start;
   justify-content: center;
-  align-items: center;
-  min-height: 540px;
-  padding: 98px 24px 54px;
+  gap: 14px;
+  padding: 74px 20px 42px;
   border: 1px solid var(--card-border);
   border-radius: 14px;
-  background-color: var(--paper);
-  background-image: repeating-linear-gradient(
-    90deg,
-    var(--ink-paper) 0 2px,
-    transparent 2px 5px,
-    var(--ink-paper) 5px 7px,
-    transparent 7px 10px,
-    var(--ink-paper) 10px 12px,
-    transparent 12px 16px,
-    var(--ink-paper) 16px 20px,
-    transparent 20px 23px
-  );
-  background-repeat: no-repeat;
-  background-size: 220px 20px;
-  background-position: 24px 64px;
+  background: var(--paper);
   box-shadow: var(--shadow-lift);
 }
 
@@ -669,10 +655,10 @@ h1 {
 .hero-visual::after {
   content: "dir=\"ltr\"";
   position: absolute;
-  bottom: 18px;
+  bottom: 9px;
   inset-inline-end: 16px;
   z-index: 4;
-  padding: 7px 10px;
+  padding: 6px 9px;
   border: 1.5px solid rgba(4, 32, 10, .55);
   border-radius: 7px;
   background: var(--go);
@@ -682,31 +668,43 @@ h1 {
   unicode-bidi: isolate;
   font: 800 10.5px/1 var(--mono);
   letter-spacing: .03em;
-  transform: rotate(3deg);
+  transform: rotate(2deg);
   pointer-events: none;
 }
 
-.hero-shot-main {
-  position: relative;
-  z-index: 2;
-  width: min(304px, 80%);
+.hero-shot {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hero-shot img {
+  width: 100%;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: #121218;
-  box-shadow: 0 22px 38px -20px rgba(3, 14, 44, .68);
+  box-shadow: 0 18px 30px -20px rgba(3, 14, 44, .6);
 }
 
-.hero-shot-ar {
-  position: absolute;
-  z-index: 3;
-  width: 132px;
-  inset-inline-start: 16px;
-  bottom: 16px;
-  transform: rotate(-5deg);
-  border: 1px solid var(--line-strong);
-  border-radius: 9px;
-  background: #121218;
-  box-shadow: 0 18px 30px -18px rgba(3, 14, 44, .7);
+.hero-shot figcaption {
+  color: var(--subtle);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.hero-shot figcaption[lang="ar"] {
+  font-family: var(--arabic);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* ----------------------------------------------------------- spec strip */
@@ -1690,13 +1688,13 @@ html[lang="ar"] .btn { font-size: 14.5px; }
 html[lang="ar"] .btn-sm { font-size: 13.5px; }
 html[lang="ar"] .copy-btn { font-family: var(--arabic); font-size: 12px; }
 html[lang="ar"] .shot figcaption { font-size: 13.5px; line-height: 1.8; }
-html[lang="ar"] .hero-visual { background-position: right 24px top 64px; }
+
 
 /* ------------------------------------------------------------- responsive */
 
 @media (max-width: 1040px) {
   .hero-grid { grid-template-columns: 1fr; gap: 40px; }
-  .hero-visual { min-height: 0; }
+
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps, .gallery, .compare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .install-grid { grid-template-columns: 1fr; }
@@ -1715,12 +1713,9 @@ html[lang="ar"] .hero-visual { background-position: right 24px top 64px; }
   .hero { padding-block: 38px 8px; }
   .hero-grid { gap: 32px; }
   .hero-actions .btn { flex: 1 1 auto; }
-  .hero-visual { padding: 86px 16px 46px; }
+  .hero-visual { padding: 68px 14px 38px; gap: 10px; }
   .hero-visual::before { padding-inline: 16px; font-size: 11px; }
-  .hero-visual { background-position: 16px 62px; background-size: 190px 16px; }
-  html[lang="ar"] .hero-visual { background-position: right 16px top 62px; }
-  .hero-shot-main { width: min(280px, 84%); }
-  .hero-shot-ar { width: 118px; inset-inline-start: 8px; bottom: 10px; }
+  .hero-shot figcaption { font-size: 9.5px; }
   .strip { padding-block: 16px 4px; }
   .strip-list {
     justify-content: flex-start;
