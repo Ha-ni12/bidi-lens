@@ -4,18 +4,36 @@
 <meta charset="utf-8">
 <title>Bidi Lens layout guard e2e</title>
 <style>
-  .slider { width: 300px; overflow: hidden; }
-  .stage { width: 1200px; display: flex; }
-  .slide { width: 300px; flex: none; }
+  .hero { position: relative; width: 300px; height: 160px; }
+  .carousel { position: relative; z-index: 100; }
+  .slider { width: 300px; height: 160px; overflow: hidden; }
+  .stage { width: 1200px; height: 160px; display: flex; }
+  .slide { width: 300px; height: 160px; flex: none; }
+  .photo { display: block; width: 160px; height: 160px; pointer-events: auto; background: #234; }
+  /* The carousel only takes pointer events on the photo, like the real site. */
+  .carousel, .slider, .stage { pointer-events: none; }
+  .pagination { position: absolute; left: 0; right: 0; bottom: 4px; z-index: 15; display: flex; justify-content: flex-end; padding: 0 8px; }
+  .pagination ul { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .pagination li { width: 20px; height: 20px; border-radius: 50%; background: #fff; cursor: pointer; }
 </style>
 </head>
 <body>
-  <div class="slider" id="slider">
-    <div class="stage" id="stage" style="transform: translateX(-300px)">
-      <div class="slide">شريحة أولى</div>
-      <div class="slide" id="active">شريحة ثانية</div>
-      <div class="slide">شريحة ثالثة</div>
-      <div class="slide">شريحة رابعة</div>
+  <div class="hero">
+    <div class="carousel">
+      <div class="slider" id="slider">
+        <div class="stage" id="stage" style="transform: translateX(-300px)">
+          <div class="slide"><a class="photo" href="#one">شريحة أولى</a></div>
+          <div class="slide" id="active"><a class="photo" href="#two">شريحة ثانية</a></div>
+          <div class="slide"><a class="photo" href="#three">شريحة ثالثة</a></div>
+          <div class="slide"><a class="photo" href="#four">شريحة رابعة</a></div>
+        </div>
+      </div>
+    </div>
+    <div class="pagination" id="pagination">
+      <ul>
+        <li role="button" tabindex="0" id="dot1" aria-label="1"></li>
+        <li role="button" tabindex="0" id="dot2" aria-label="2"></li>
+      </ul>
     </div>
   </div>
   <p>نص عربي عادي في الصفحة.</p>

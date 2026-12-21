@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4
+
+- **Browser extension: Fix page is text-first.** `Fix page` and Auto-fix no longer flip `<html>` to RTL by default. They repair text in place: tokens and digit groups are isolated, bidi controls are balanced, and RTL text blocks get `dir="rtl"` (leaf text blocks only — headings, paragraphs, buttons — never layout containers), so the site's layout direction, navbar, carousels and pagination stay exactly as designed. On an LTR-built Arabic site the only finding left after Fix page is the page-direction finding itself.
+- **Page-direction flip is explicit and guarded.** The `page-direction` finding keeps its own **Fix** button (and `fixPage({ flipPageDirection: true })` is available programmatically). The layout guard now also snapshots visible clickable controls before the flip; if one ends up covered or off-screen (for example slider pagination dots landing under a slide photo), its ancestor is pinned back to `direction: ltr` + `dir="ltr"`, logged so Before / After round-trips it.
+- Version alignment across the CLI, browser extension and VS Code extension.
+
 ## 0.5.3
 
 - **Page-direction layout guard (browser extension).** When Fix page or Auto-fix adds `dir="rtl"` to an LTR-built page, sliders that position a wide stage with LTR pixel offsets inside an overflow-clipped viewport (for example Owl Carousel, Slick or Swiper) are no longer pushed out of view. The fixer records visible transformed stages before the flip, and if one becomes fully clipped it pins the clipping ancestor to `direction: ltr` and marks it `dir="ltr"` so later block-direction fixes leave the widget's internal layout alone. The pin is recorded in the Before / After history and is removed when you switch back to Before. Text-level fixes (isolated tokens, phones, ranges) still apply inside the widget.

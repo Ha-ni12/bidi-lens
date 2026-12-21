@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bidi Lens",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "Find and fix bidi bugs: unisolated emails and phones, unbalanced controls, range direction. Scan, fix, or force RTL per site.",
   "minimum_chrome_version": "105",
   "icons": {

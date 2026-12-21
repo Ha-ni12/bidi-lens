@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4
+
+- Shared 0.5.4 version alignment. The browser-only text-first Fix page and layout guard do not change VS Code behaviour.
+
 ## 0.5.3
 
 - Shared 0.5.3 core: page-direction layout guard for LTR-positioned sliders in Fix page / Auto-fix, and standalone number groups in RTL blocks are now reported. No VS Code UI changes.

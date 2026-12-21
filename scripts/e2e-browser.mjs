@@ -472,80 +472,116 @@ async function phaseDomFixer(port, server, browser) {
     await closeTarget(browser, target.id);
   }
 
-  // Standalone digit groups in a page without dir are uncovered after the
-  // page-direction fix, then isolated in the same pass.
+  // Text-first default: Fix page leaves <html> direction alone on a page with
+  // only a page-direction finding, because there is no RTL text block to
+  // repair. The explicit flip still uncovers and isolates the lone digit
+  // groups (the original 0.5.2 behaviour).
   {
     const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/fix-lone-dom.html`);
     try {
       const before = await pageFindings(cdp);
       assert.deepEqual(summarize(before), ["page-direction:error:html"]);
-      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
+      const textOnly = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
+      assert.equal(textOnly.applied, 0);
+      assert.equal(await cdp.eval("document.documentElement.getAttribute('dir')"), null, "default Fix page keeps the page layout direction");
+      assert.deepEqual(textOnly.findings.map((f) => f.rule), ["page-direction"]);
+
+      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ flipPageDirection: true }))"));
       assert.equal(fixed.applied, 3);
       assert.deepEqual(fixed.findings, []);
       const after = JSON.parse(await cdp.eval(`JSON.stringify({
+        dir: document.documentElement.getAttribute("dir"),
         tel: document.querySelector("#tel a").textContent,
         lone: document.getElementById("lone").textContent,
         email: document.getElementById("email").textContent,
         safe: document.getElementById("safe").textContent
       })`));
+      assert.equal(after.dir, "rtl");
       assert.equal(after.tel, "\u2066444 22 28\u2069");
       assert.equal(after.lone, "\u2066+90 555 123 4567\u2069");
       assert.equal(after.email, "user@example.com");
       assert.equal(after.safe, "444 22 28");
-      console.log("  ok  DOM fixer on fix-lone-dom.html: page dir + two lone number groups fixed");
+      console.log("  ok  DOM fixer on fix-lone-dom.html: default stays text-only; explicit flip fixes page dir + two lone number groups");
     } finally {
       cdp.close();
       await closeTarget(browser, target.id);
     }
   }
 
-  // Page-direction layout guard: a slider whose stage is positioned with LTR
-  // pixel offsets would be pushed out of its overflow-hidden viewport by the
-  // dir flip. The fixer pins the clipping ancestor to direction: ltr so the
-  // active slide stays visible, and Before / After still round-trips the pin.
+  // Text-first default and explicit page-direction flip:
+  // - default fixPage() leaves <html> LTR, adds dir="rtl" only to leaf text
+  //   blocks, and keeps the slider and its dots exactly where they were;
+  // - explicit fixPage({ flipPageDirection: true }) flips the root; the layout
+  //   guard pins the slider viewport and the pagination (whose dots would
+  //   otherwise land under the slide photo) back to LTR, and Before / After
+  //   round-trips the pins.
   {
     const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/layout-guard.html`);
     try {
       const measure = `JSON.stringify((() => {
         const slider = document.getElementById("slider");
         const active = document.getElementById("active");
-        const s = slider.getBoundingClientRect(), a = active.getBoundingClientRect();
+        const dot = document.getElementById("dot1");
+        const pag = document.getElementById("pagination");
+        const s = slider.getBoundingClientRect(), a = active.getBoundingClientRect(), d = dot.getBoundingClientRect();
         const w = Math.min(a.right, s.right) - Math.max(a.left, s.left);
+        const top = document.elementFromPoint(d.left + d.width / 2, d.top + d.height / 2);
         return {
           htmlDir: document.documentElement.getAttribute("dir"),
           sliderDir: getComputedStyle(slider).direction,
           sliderInline: slider.style.getPropertyValue("direction"),
+          pagInline: pag.style.getPropertyValue("direction"),
+          dotHit: !!top && (top === dot || dot.contains(top)),
+          dotRight: Math.round(d.left - s.left),
           overlap: Math.round(w),
-          stageLeft: Math.round(document.getElementById("stage").getBoundingClientRect().left - s.left)
+          stageLeft: Math.round(document.getElementById("stage").getBoundingClientRect().left - s.left),
+          photoDir: document.querySelector(".photo").getAttribute("dir")
         };
       })())`;
       const before = JSON.parse(await cdp.eval(measure));
       assert.equal(before.htmlDir, null);
       assert.ok(before.overlap > 0, "active slide visible before the fix");
+      assert.equal(before.dotHit, true, "dots clickable before the fix");
       const findingsBefore = await pageFindings(cdp);
       assert.deepEqual(summarize(findingsBefore), ["page-direction:error:html"]);
 
-      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
+      // Default Fix page: text-only.
+      const textOnly = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
+      assert.ok(textOnly.applied >= 5, "leaf text blocks fixed");
+      assert.deepEqual(textOnly.findings.map((f) => f.rule), ["page-direction"]);
+      const afterText = JSON.parse(await cdp.eval(measure));
+      assert.equal(afterText.htmlDir, null, "default Fix page does not flip <html>");
+      assert.equal(afterText.photoDir, "rtl", "leaf text block gets dir=rtl");
+      assert.equal(afterText.stageLeft, before.stageLeft, "layout untouched");
+      assert.equal(afterText.dotRight, before.dotRight, "dots stay in place");
+      assert.equal(afterText.dotHit, true, "dots stay clickable");
+
+      // Explicit flip: root flips, layout guard pins slider and pagination.
+      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ flipPageDirection: true }))"));
       assert.deepEqual(fixed.findings, []);
       const after = JSON.parse(await cdp.eval(measure));
       assert.equal(after.htmlDir, "rtl");
       assert.equal(after.sliderDir, "ltr", "clipping ancestor pinned to ltr");
       assert.equal(after.sliderInline, "ltr");
+      assert.equal(after.pagInline, "ltr", "pagination pinned to ltr so the dots stay clickable");
       assert.ok(after.overlap > 0, "active slide stays visible after the flip");
       assert.equal(after.stageLeft, before.stageLeft, "stage keeps its LTR position");
+      assert.equal(after.dotHit, true, "dots stay clickable after the flip");
 
       const beforeView = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.setFixView('before'))"));
       assert.equal(beforeView.view, "before");
       const reverted = JSON.parse(await cdp.eval(measure));
       assert.equal(reverted.htmlDir, null);
       assert.equal(reverted.sliderInline, "");
+      assert.equal(reverted.pagInline, "");
       assert.equal(reverted.stageLeft, before.stageLeft);
 
       await cdp.eval("globalThis.BidiLens.dom.setFixView('after')");
       const restored = JSON.parse(await cdp.eval(measure));
       assert.equal(restored.sliderInline, "ltr");
-      assert.ok(restored.overlap > 0, "After re-applies the layout pin");
-      console.log("  ok  DOM fixer on layout-guard.html: dir flip keeps an LTR-positioned slider visible");
+      assert.equal(restored.pagInline, "ltr");
+      assert.ok(restored.overlap > 0, "After re-applies the layout pins");
+      console.log("  ok  DOM fixer on layout-guard.html: text-only default keeps layout; explicit flip guards slider + pagination dots");
     } finally {
       cdp.close();
       await closeTarget(browser, target.id);

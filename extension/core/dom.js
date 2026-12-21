@@ -335,7 +335,17 @@
     return collect(el);
   }
 
-  function scanBlocks(elements, list, cache, skipBlockDirection) {
+  // A leaf text block: a block-level element whose element children are all
+  // inline. The text-only page fix uses this so dir="rtl" lands on headings,
+  // paragraphs and buttons, never on layout containers (flex/grid sections).
+  function isTextBlock(el, cache) {
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
+      if (BLOCK_DISPLAY[styleOf(c, cache).display]) return false;
+    }
+    return true;
+  }
+
+  function scanBlocks(elements, list, cache, skipBlockDirection, leafOnly) {
     eachMatching(elements, "*", function (el) {
       // <body>/<html> are the page container, not a content block: flagging
       // them would turn a single Arabic paragraph on an English page into a
@@ -343,6 +353,7 @@
       if (el === document.body || el === document.documentElement) return;
       if (isSkipped(el) || !isVisible(el, cache)) return;
       if (isCodeLike(el)) return;
+      if (leafOnly && !isTextBlock(el, cache)) return;
 
       var display = styleOf(el, cache).display;
       if (!BLOCK_DISPLAY[display]) return;
@@ -398,7 +409,7 @@
     if (dirOf(html, cache) === "rtl") return false;
     pushFinding(list, "page-direction", html,
       "The page language is \"" + lang + "\", but the page renders left-to-right.",
-      "Set dir=\"rtl\" on <html>.",
+      "Set dir=\"rtl\" on <html> (this flips the page layout).",
       {
         selector: "html",
         lang: lang,
@@ -579,11 +590,12 @@
     return out;
   }
 
-  function applyFixPass(log, onlyId) {
+  function applyFixPass(log, onlyId, opts) {
     var textEdits = new Map();
     var attrEdits = new Map();
     var applied = 0;
     var order = 0;
+    var skipPageDirection = !!(opts && opts.skipPageDirection);
 
     function queueText(node, start, end, replacement) {
       if (!textEdits.has(node)) textEdits.set(node, []);
@@ -599,6 +611,7 @@
 
     state.findings.forEach(function (finding) {
       if (onlyId && finding.id !== onlyId) return;
+      if (skipPageDirection && finding.rule === "page-direction") return;
       var target = state.targets.get(finding.id);
       if (!target) return;
 
@@ -714,7 +727,8 @@
   // Scans the given roots (document body for a full page, or added/changed
   // nodes for incremental auto-fixing). Returns the internal finding list and
   // fills state. `silent` skips highlight painting.
-  function collectFindings(roots, includePage, silent) {
+  function collectFindings(roots, includePage, silent, opts) {
+    var textOnlyBlocks = !!(opts && opts.textOnlyBlocks);
     state.elements.clear();
     state.ranges.clear();
     state.targets.clear();
@@ -760,7 +774,7 @@
 
     scanAttributes(elements, list, cache);
     scanDirections(elements, list);
-    scanBlocks(elements, list, cache, pageError);
+    scanBlocks(elements, list, cache, pageError && !textOnlyBlocks, textOnlyBlocks);
 
     state.findings = list;
     if (!silent) applyHighlights();
@@ -798,27 +812,79 @@
     return w > 1 && h > 1 ? w * h : 0;
   }
 
+  function layoutHitTest(el) {
+    var r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    var x = r.left + r.width / 2;
+    var y = r.top + r.height / 2;
+    var view = viewOf(el);
+    if (x < 0 || y < 0 || x > view.innerWidth || y > view.innerHeight) return false;
+    var top = (el.ownerDocument || document).elementFromPoint(x, y);
+    return !!top && (top === el || el.contains(top));
+  }
+
   function captureLayoutGuard() {
     if (!document.body) return null;
+    var stages = [];
     var candidates = document.body.querySelectorAll('[style*="transform"], [style*="translate"]');
-    var items = [];
-    for (var i = 0; i < candidates.length && items.length < 40; i++) {
+    for (var i = 0; i < candidates.length && stages.length < 40; i++) {
       var el = candidates[i];
       if (el.namespaceURI && el.namespaceURI !== "http://www.w3.org/1999/xhtml") continue;
       var clip = layoutClipAncestor(el);
       if (!clip) continue;
-      if (layoutOverlap(el, clip) > 0) items.push({ el: el, clip: clip });
+      if (layoutOverlap(el, clip) > 0) stages.push({ el: el, clip: clip });
     }
-    return items.length ? items : null;
+    // Interactive controls that are visible and clickable before the flip.
+    // If the flip leaves one covered (for example slider dots landing under a
+    // slide photo), pin its ancestor back to LTR when that restores it.
+    var controls = [];
+    var interactive = document.body.querySelectorAll('a[href], button, summary, input, select, textarea, [role="button"], [onclick], [tabindex]');
+    for (var c = 0; c < interactive.length && controls.length < 120; c++) {
+      var ctl = interactive[c];
+      if (ctl === document.body || ctl === document.documentElement) continue;
+      if (layoutHitTest(ctl)) controls.push(ctl);
+    }
+    return (stages.length || controls.length) ? { stages: stages, controls: controls } : null;
   }
 
-  function applyLayoutGuard(items, log) {
-    if (!items) return 0;
+  function pinAncestorForControl(ctl, log) {
+    var node = ctl.parentElement;
+    for (var depth = 0; node && node !== document.body && node !== document.documentElement && depth < 6; depth++, node = node.parentElement) {
+      var beforeValue = node.style.getPropertyValue("direction");
+      var beforePriority = node.style.getPropertyPriority("direction");
+      node.style.setProperty("direction", "ltr");
+      if (layoutHitTest(ctl)) {
+        if (log) {
+          log.push({
+            kind: "style",
+            el: node,
+            prop: "direction",
+            beforeValue: beforeValue,
+            beforePriority: beforePriority,
+            afterValue: "ltr",
+            afterPriority: ""
+          });
+        }
+        if (!node.hasAttribute("dir")) {
+          node.setAttribute("dir", "ltr");
+          if (log) log.push({ kind: "attr", el: node, attr: "dir", before: null, after: "ltr" });
+        }
+        return true;
+      }
+      if (beforeValue) node.style.setProperty("direction", beforeValue, beforePriority);
+      else node.style.removeProperty("direction");
+    }
+    return false;
+  }
+
+  function applyLayoutGuard(guard, log) {
+    if (!guard) return 0;
     var changed = 0;
     var seen = new Set();
-    for (var i = 0; i < items.length; i++) {
-      var el = items[i].el;
-      var clip = items[i].clip;
+    var stages = guard.stages || [];
+    for (var i = 0; i < stages.length; i++) {
+      var el = stages[i].el;
+      var clip = stages[i].clip;
       if (!el.isConnected || !clip.isConnected || seen.has(clip)) continue;
       if (layoutOverlap(el, clip) > 0) continue;
       seen.add(clip);
@@ -850,22 +916,34 @@
         clip.style.removeProperty("direction");
       }
     }
+    var controls = guard.controls || [];
+    for (var j = 0; j < controls.length; j++) {
+      var ctl = controls[j];
+      if (!ctl.isConnected) continue;
+      if (layoutHitTest(ctl)) continue;
+      if (pinAncestorForControl(ctl, log)) changed++;
+    }
     return changed;
   }
 
   // Applies every safe fix within the given roots, re-scanning between passes
   // because one fix can uncover the next (adding dir="rtl" to a page reveals
-  // tokens inside it).
-  function fixRoots(roots, includePage, silent, log) {
+  // tokens inside it). With opts.textOnly the root direction is left alone and
+  // dir="rtl" is added to leaf text blocks instead, so the page's layout stays
+  // as designed; the root flip is an explicit action (fixFinding on the
+  // page-direction finding, or fixPage({ flipPageDirection: true })).
+  function fixRoots(roots, includePage, silent, log, opts) {
     var applied = 0;
     var fresh = false;
     var layoutGuard = null;
+    var textOnly = !!(opts && opts.textOnly);
+    var collectOpts = textOnly ? { textOnlyBlocks: true } : null;
 
     for (var pass = 0; pass < 5; pass++) {
-      collectFindings(roots, includePage, silent);
+      collectFindings(roots, includePage, silent, collectOpts);
       fresh = true;
       if (!state.findings.length) break;
-      if (pass === 0 && includePage && !layoutGuard) {
+      if (pass === 0 && includePage && !textOnly && !layoutGuard) {
         for (var fi = 0; fi < state.findings.length; fi++) {
           if (state.findings[fi].rule === "page-direction" && state.targets.has(state.findings[fi].id)) {
             layoutGuard = captureLayoutGuard();
@@ -873,7 +951,7 @@
           }
         }
       }
-      var count = applyFixPass(log);
+      var count = applyFixPass(log, null, textOnly ? { skipPageDirection: true } : null);
       if (!count) break;
       applied += count;
       fresh = false;
@@ -883,18 +961,21 @@
       }
     }
 
-    if (!fresh) collectFindings(roots, includePage, silent);
+    if (!fresh) collectFindings(roots, includePage, silent, collectOpts);
     return { applied: applied, findings: publicFindings() };
   }
 
   // Applies manual fixes and records each mutation so setFixView() can flip
   // the page between the original and fixed states. Auto-fix passes
   // { record: false } so it never creates or touches the compare history.
+  // The root direction flip is opt-in (flipPageDirection) so the default pass
+  // repairs text without changing the site's layout direction.
   function fixPage(options) {
     var record = !options || options.record !== false;
+    var flip = !!(options && options.flipPageDirection);
     var log = record ? [] : null;
 
-    var result = fixRoots([document.body || document.documentElement], true, false, log);
+    var result = fixRoots([document.body || document.documentElement], true, false, log, { textOnly: !flip });
 
     if (record && log && log.length) {
       if (history.view === "after" && history.entries.length) {

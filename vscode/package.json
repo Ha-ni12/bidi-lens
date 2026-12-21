@@ -2,7 +2,7 @@
   "name": "bidi-lens",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "publisher": "ha-ni12",
   "license": "MIT",
   "icon": "icon.png",
