@@ -1,5 +1,7 @@
 # Bidi Lens
 
+**English** | [العربية](README.ar.md)
+
 <p align="center">
   <img src="https://ha-ni12.github.io/bidi-lens/assets/icon128.png" width="96" height="96" alt="Bidi Lens logo">
 </p>
