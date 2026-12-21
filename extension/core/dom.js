@@ -812,6 +812,46 @@
     return w > 1 && h > 1 ? w * h : 0;
   }
 
+  // Asymmetric horizontal corner radii: rounded on one side only (a pill half
+  // such as `999px 0 0 999px`). Returns { side, parts } or null.
+  function layoutRadius(el) {
+    var raw = viewOf(el).getComputedStyle(el).borderRadius;
+    if (!raw || raw.indexOf("/") >= 0) return null;
+    var parts = raw.trim().split(/\s+/);
+    if (parts.length === 1) parts = [parts[0], parts[0], parts[0], parts[0]];
+    else if (parts.length === 2) parts = [parts[0], parts[1], parts[0], parts[1]];
+    else if (parts.length === 3) parts = [parts[0], parts[1], parts[2], parts[1]];
+    if (parts.length !== 4) return null;
+    var n = parts.map(function (v) { var x = parseFloat(v); return isNaN(x) ? 0 : x; });
+    var left = n[0] > 0 && n[3] > 0;
+    var right = n[1] > 0 && n[2] > 0;
+    if (left === right) return null;
+    return { side: left ? "left" : "right", parts: parts };
+  }
+
+  // Nearest flex/grid ancestor with more than one child (the row or pill a
+  // half belongs to), looking through plain wrappers such as <details>.
+  function layoutFlexParent(el) {
+    for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      var s = viewOf(p).getComputedStyle(p);
+      if (/(flex|grid)/.test(s.display) && p.children.length >= 2) return p;
+    }
+    return null;
+  }
+
+  // True when the element touches the given outer edge of its flex/grid row.
+  function layoutOuterSide(el, side) {
+    var parent = layoutFlexParent(el);
+    if (!parent) return false;
+    var pcs = viewOf(parent).getComputedStyle(parent);
+    var r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    var pr = parent.getBoundingClientRect();
+    var start = pr.left + (parseFloat(pcs.borderLeftWidth) || 0) + (parseFloat(pcs.paddingLeft) || 0);
+    var end = pr.right - (parseFloat(pcs.borderRightWidth) || 0) - (parseFloat(pcs.paddingRight) || 0);
+    return side === "left" ? Math.abs(r.left - start) <= 2 : Math.abs(r.right - end) <= 2;
+  }
+
   function layoutHitTest(el) {
     var r = el.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) return false;
@@ -844,7 +884,21 @@
       if (ctl === document.body || ctl === document.documentElement) continue;
       if (layoutHitTest(ctl)) controls.push(ctl);
     }
-    return (stages.length || controls.length) ? { stages: stages, controls: controls } : null;
+    // Pill halves with hard-coded physical outer corners: if the flip moves a
+    // half away from the edge its rounded corners were drawn for, the outer
+    // corners turn square and the seam turns round. Record the ones that
+    // currently sit rounded-side-out so applyLayoutGuard can mirror them.
+    var corners = [];
+    var all = document.body.querySelectorAll("*");
+    for (var k = 0; k < all.length && corners.length < 80; k++) {
+      var ce = all[k];
+      if (ce.namespaceURI && ce.namespaceURI !== "http://www.w3.org/1999/xhtml") continue;
+      if (!layoutFlexParent(ce)) continue;
+      var rad = layoutRadius(ce);
+      if (!rad) continue;
+      if (layoutOuterSide(ce, rad.side)) corners.push(ce);
+    }
+    return (stages.length || controls.length || corners.length) ? { stages: stages, controls: controls, corners: corners } : null;
   }
 
   function pinAncestorForControl(ctl, log) {
@@ -922,6 +976,36 @@
       if (!ctl.isConnected) continue;
       if (layoutHitTest(ctl)) continue;
       if (pinAncestorForControl(ctl, log)) changed++;
+    }
+    var corners = guard.corners || [];
+    for (var q = 0; q < corners.length; q++) {
+      var ce = corners[q];
+      if (!ce.isConnected) continue;
+      var rad = layoutRadius(ce);
+      if (!rad) continue;
+      if (layoutOuterSide(ce, rad.side)) continue; // still rounded-side-out
+      var beforeValue = ce.style.getPropertyValue("border-radius");
+      var beforePriority = ce.style.getPropertyPriority("border-radius");
+      var mirror = [rad.parts[1], rad.parts[0], rad.parts[3], rad.parts[2]].join(" ");
+      ce.style.setProperty("border-radius", mirror, "important");
+      var after = layoutRadius(ce);
+      if (after && layoutOuterSide(ce, after.side)) {
+        if (log) {
+          log.push({
+            kind: "style",
+            el: ce,
+            prop: "border-radius",
+            beforeValue: beforeValue,
+            beforePriority: beforePriority,
+            afterValue: mirror,
+            afterPriority: "important"
+          });
+        }
+        changed++;
+      } else {
+        if (beforeValue) ce.style.setProperty("border-radius", beforeValue, beforePriority);
+        else ce.style.removeProperty("border-radius");
+      }
     }
     return changed;
   }

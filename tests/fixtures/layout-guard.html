@@ -15,6 +15,11 @@
   .pagination { position: absolute; left: 0; right: 0; bottom: 4px; z-index: 15; display: flex; justify-content: flex-end; padding: 0 8px; }
   .pagination ul { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
   .pagination li { width: 20px; height: 20px; border-radius: 50%; background: #fff; cursor: pointer; }
+  /* A split pill whose halves hard-code physical outer corner radii. */
+  .pill { display: inline-flex; width: 200px; }
+  .half { flex: 1; height: 30px; background: #1d4dc2; }
+  .half-a { border-radius: 999px 0 0 999px; }
+  .half-b { border-radius: 0 999px 999px 0; }
 </style>
 </head>
 <body>
@@ -35,6 +40,10 @@
         <li role="button" tabindex="0" id="dot2" aria-label="2"></li>
       </ul>
     </div>
+  </div>
+  <div class="pill" id="pill">
+    <div class="half half-a" id="halfA">المعاملات</div>
+    <div class="half half-b" id="halfB">AR</div>
   </div>
   <p>نص عربي عادي في الصفحة.</p>
 </body>

@@ -3,7 +3,7 @@
 ## 0.5.4
 
 - **Browser extension: Fix page is text-first.** `Fix page` and Auto-fix no longer flip `<html>` to RTL by default. They repair text in place: tokens and digit groups are isolated, bidi controls are balanced, and RTL text blocks get `dir="rtl"` (leaf text blocks only — headings, paragraphs, buttons — never layout containers), so the site's layout direction, navbar, carousels and pagination stay exactly as designed. On an LTR-built Arabic site the only finding left after Fix page is the page-direction finding itself.
-- **Page-direction flip is explicit and guarded.** The `page-direction` finding keeps its own **Fix** button (and `fixPage({ flipPageDirection: true })` is available programmatically). The layout guard now also snapshots visible clickable controls before the flip; if one ends up covered or off-screen (for example slider pagination dots landing under a slide photo), its ancestor is pinned back to `direction: ltr` + `dir="ltr"`, logged so Before / After round-trips it.
+- **Page-direction flip is explicit and guarded.** The `page-direction` finding keeps its own **Fix** button (and `fixPage({ flipPageDirection: true })` is available programmatically). The layout guard now also snapshots visible clickable controls before the flip; if one ends up covered or off-screen (for example slider pagination dots landing under a slide photo), its ancestor is pinned back to `direction: ltr` + `dir="ltr"`; split pills whose halves hard-code physical corner radii get those radii mirrored onto the new outer ends. Both are logged so Before / After round-trips them.
 - Version alignment across the CLI, browser extension and VS Code extension.
 
 ## 0.5.3

@@ -526,6 +526,8 @@ async function phaseDomFixer(port, server, browser) {
         const s = slider.getBoundingClientRect(), a = active.getBoundingClientRect(), d = dot.getBoundingClientRect();
         const w = Math.min(a.right, s.right) - Math.max(a.left, s.left);
         const top = document.elementFromPoint(d.left + d.width / 2, d.top + d.height / 2);
+        const pill = document.getElementById("pill"), ha = document.getElementById("halfA"), hb = document.getElementById("halfB");
+        const pr = pill.getBoundingClientRect(), ar = ha.getBoundingClientRect(), br = hb.getBoundingClientRect();
         return {
           htmlDir: document.documentElement.getAttribute("dir"),
           sliderDir: getComputedStyle(slider).direction,
@@ -535,13 +537,21 @@ async function phaseDomFixer(port, server, browser) {
           dotRight: Math.round(d.left - s.left),
           overlap: Math.round(w),
           stageLeft: Math.round(document.getElementById("stage").getBoundingClientRect().left - s.left),
-          photoDir: document.querySelector(".photo").getAttribute("dir")
+          photoDir: document.querySelector(".photo").getAttribute("dir"),
+          halfARadius: getComputedStyle(ha).borderRadius,
+          halfBRadius: getComputedStyle(hb).borderRadius,
+          halfAAtRight: Math.abs(ar.right - pr.right) <= 2,
+          halfBAtLeft: Math.abs(br.left - pr.left) <= 2,
+          halfAInline: ha.style.getPropertyValue("border-radius"),
+          halfBInline: hb.style.getPropertyValue("border-radius")
         };
       })())`;
       const before = JSON.parse(await cdp.eval(measure));
       assert.equal(before.htmlDir, null);
       assert.ok(before.overlap > 0, "active slide visible before the fix");
       assert.equal(before.dotHit, true, "dots clickable before the fix");
+      assert.equal(before.halfARadius, "999px 0px 0px 999px", "pill starts with its rounded ends on the outside");
+      assert.equal(before.halfBRadius, "0px 999px 999px 0px");
       const findingsBefore = await pageFindings(cdp);
       assert.deepEqual(summarize(findingsBefore), ["page-direction:error:html"]);
 
@@ -555,8 +565,10 @@ async function phaseDomFixer(port, server, browser) {
       assert.equal(afterText.stageLeft, before.stageLeft, "layout untouched");
       assert.equal(afterText.dotRight, before.dotRight, "dots stay in place");
       assert.equal(afterText.dotHit, true, "dots stay clickable");
+      assert.equal(afterText.halfARadius, before.halfARadius, "pill corners untouched by the text-only default");
 
-      // Explicit flip: root flips, layout guard pins slider and pagination.
+      // Explicit flip: root flips, layout guard pins slider and pagination and
+      // mirrors the pill halves' physical corner radii onto the outer ends.
       const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ flipPageDirection: true }))"));
       assert.deepEqual(fixed.findings, []);
       const after = JSON.parse(await cdp.eval(measure));
@@ -567,6 +579,11 @@ async function phaseDomFixer(port, server, browser) {
       assert.ok(after.overlap > 0, "active slide stays visible after the flip");
       assert.equal(after.stageLeft, before.stageLeft, "stage keeps its LTR position");
       assert.equal(after.dotHit, true, "dots stay clickable after the flip");
+      assert.equal(after.halfAAtRight, true, "halves swapped sides in RTL");
+      assert.equal(after.halfBAtLeft, true);
+      assert.equal(after.halfARadius, "0px 999px 999px 0px", "right half keeps its rounded outer end");
+      assert.equal(after.halfBRadius, "999px 0px 0px 999px", "left half keeps its rounded outer end");
+      assert.notEqual(after.halfAInline, "");
 
       const beforeView = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.setFixView('before'))"));
       assert.equal(beforeView.view, "before");
@@ -574,14 +591,17 @@ async function phaseDomFixer(port, server, browser) {
       assert.equal(reverted.htmlDir, null);
       assert.equal(reverted.sliderInline, "");
       assert.equal(reverted.pagInline, "");
+      assert.equal(reverted.halfAInline, "", "Before removes the mirrored radii");
+      assert.equal(reverted.halfARadius, before.halfARadius);
       assert.equal(reverted.stageLeft, before.stageLeft);
 
       await cdp.eval("globalThis.BidiLens.dom.setFixView('after')");
       const restored = JSON.parse(await cdp.eval(measure));
       assert.equal(restored.sliderInline, "ltr");
       assert.equal(restored.pagInline, "ltr");
+      assert.equal(restored.halfARadius, "0px 999px 999px 0px");
       assert.ok(restored.overlap > 0, "After re-applies the layout pins");
-      console.log("  ok  DOM fixer on layout-guard.html: text-only default keeps layout; explicit flip guards slider + pagination dots");
+      console.log("  ok  DOM fixer on layout-guard.html: text-only default keeps layout; explicit flip guards slider + dots + pill corners");
     } finally {
       cdp.close();
       await closeTarget(browser, target.id);
