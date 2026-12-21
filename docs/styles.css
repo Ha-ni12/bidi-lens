@@ -620,18 +620,39 @@ h1 {
 }
 
 /* The hero visual is a paper sheet: dark brand band, the English and Arabic
- * popup captures side by side, and a small green sticker in the corner. */
+ * popup captures hung like prints from a wire with clothespins, and a small
+ * green sticker in the corner. */
 .hero-visual {
   position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  gap: 14px;
-  padding: 74px 20px 42px;
+  padding: 70px 18px 46px;
   border: 1px solid var(--card-border);
   border-radius: 14px;
   background: var(--paper);
   box-shadow: var(--shadow-lift);
+}
+
+.hero-prints {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  width: 100%;
+  padding-top: 26px;
+}
+
+/* The wire the prints hang from. */
+.hero-prints::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  inset-inline: -4px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .35);
 }
 
 .hero-visual::before {
@@ -673,20 +694,48 @@ h1 {
 }
 
 .hero-shot {
+  position: relative;
+  z-index: 1;
   flex: 1 1 0;
   min-width: 0;
   margin: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 9px 9px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--paper-2);
+  box-shadow: 0 20px 28px -20px rgba(3, 14, 44, .6);
+  transform-origin: 50% 0%;
+}
+
+.hero-shot-a { transform: rotate(-1.6deg); }
+.hero-shot-b { transform: rotate(1.6deg); }
+
+/* Clothespin gripping the wire and the top edge of each print. */
+.hero-shot::before {
+  content: "";
+  position: absolute;
+  top: -21px;
+  inset-inline-start: 50%;
+  z-index: 3;
+  width: 16px;
+  height: 36px;
+  margin-inline-start: -8px;
+  border: 1.5px solid rgba(4, 20, 10, .65);
+  border-radius: 4px 4px 5px 5px;
+  background:
+    linear-gradient(to bottom, transparent 0 42%, rgba(4, 20, 10, .55) 42% 50%, transparent 50% 100%),
+    linear-gradient(to bottom, #f3d48b 0 50%, #d9ad55 50% 100%);
+  box-shadow: 0 5px 7px -4px rgba(0, 0, 0, .45);
 }
 
 .hero-shot img {
   width: 100%;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
   background: #121218;
-  box-shadow: 0 18px 30px -20px rgba(3, 14, 44, .6);
 }
 
 .hero-shot figcaption {
@@ -1713,8 +1762,11 @@ html[lang="ar"] .shot figcaption { font-size: 13.5px; line-height: 1.8; }
   .hero { padding-block: 38px 8px; }
   .hero-grid { gap: 32px; }
   .hero-actions .btn { flex: 1 1 auto; }
-  .hero-visual { padding: 68px 14px 38px; gap: 10px; }
+  .hero-visual { padding: 64px 14px 42px; }
   .hero-visual::before { padding-inline: 16px; font-size: 11px; }
+  .hero-prints { gap: 18px; padding-top: 24px; }
+  .hero-shot { padding: 7px 7px 8px; }
+  .hero-shot::before { width: 13px; height: 31px; margin-inline-start: -6.5px; top: -18px; }
   .hero-shot figcaption { font-size: 9.5px; }
   .strip { padding-block: 16px 4px; }
   .strip-list {
