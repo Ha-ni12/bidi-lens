@@ -49,53 +49,52 @@
   <main id="main">
     <!-- ============================================================ hero -->
     <section class="hero">
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> <bdi dir="ltr">v0.5.3</bdi> · <bdi dir="ltr">MIT</bdi> · بلا اعتماديات وقت التشغيل</p>
-          <h1>اكتشف أخطاء اتجاه النص <span class="grad">قبل أن يراها مستخدموك.</span></h1>
-          <p class="lead">
+      <div class="wrap parcel-inner">
+        <figure class="parcel-window">
+          <img src="../assets/showcase/vscode-overview-en.png" width="1280" height="800"
+               alt="إضافة Bidi Lens في VS Code: تشخيصات في لوحة Problems لرموز غير معزولة وأرقام هواتف ونطاقات في ملف HTML عربي، مع إصلاحات سريعة">
+          <figcaption>الإضافة الحقيقية في <bdi dir="ltr">VS Code</bdi> · كل لقطة على هذا الموقع غير معدّلة.</figcaption>
+        </figure>
+
+        <div class="waybill">
+          <div class="wb-band">
+            <img src="../assets/icon64.png" width="40" height="40" alt="">
+            <span class="wb-from"><b><bdi dir="ltr">Bidi Lens</bdi></b><small>حر ومفتوح المصدر · <bdi dir="ltr">MIT</bdi></small></span>
+          </div>
+          <h1 class="wb-head">اكتشف أخطاء اتجاه النص <span class="grad">قبل أن يراها مستخدموك.</span></h1>
+          <p class="wb-sub">
             ‏<bdi dir="ltr">Bidi Lens</bdi> مدقق ومصلح آمن للنص ثنائي الاتجاه في الصفحات العربية
             والفارسية والأردية وغيرها من صفحات <bdi dir="ltr">RTL</bdi>. يكشف الأخطاء التي لا يكفي معها قلب
             التخطيط: بريد وروابط تنزاح، وأرقام هواتف تفقد شكلها، ومحارف تحكم غير مرئية، وكتل ترث الاتجاه
             الخاطئ — ثم يصلحها في الصفحة الحية أو في ملفات المصدر.
           </p>
-          <div class="hero-actions">
+          <div class="wb-act">
             <a class="btn btn-primary" href="#install">ثبّت الإضافة</a>
-            <a class="btn" href="#install">جرّب سطر الأوامر</a>
-            <a class="btn btn-ghost" href="https://github.com/Ha-ni12/bidi-lens">اعرض الكود المصدري</a>
           </div>
-          <ul class="hero-points">
-            <li>10 قواعد في <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">DOM</bdi> الحي</li>
-            <li>إصلاحات آمنة مع «قبل / بعد»</li>
-            <li>واجهة إنجليزية وعربية</li>
-            <li>لا وصول للمواقع عند التثبيت</li>
-          </ul>
+          <p class="wb-fine">
+            <a href="#install">جرّب سطر الأوامر</a> · <a href="https://github.com/Ha-ni12/bidi-lens">اعرض الكود المصدري</a><br>
+            إصلاحات آمنة مع «قبل / بعد» · لا وصول للمواقع عند التثبيت.
+          </p>
+          <div class="wb-specs">
+            <div><span>القواعد</span><b>10 قواعد</b></div>
+            <div><span>الواجهة</span><b>الإنجليزية + العربية</b></div>
+          </div>
         </div>
-        <div class="hero-visual">
-          <div class="hero-prints">
-            <figure class="hero-shot hero-shot-a">
-              <img src="../assets/popup-findings-ar.png" width="475" height="683"
-                   alt="نافذة Bidi Lens بالعربية تعرض أربع ملاحظات على صفحة اختبار، مع محدد وضع الموقع وخيار الإصلاح التلقائي افتراضياً">
-              <figcaption lang="ar" dir="rtl">العربية</figcaption>
-            </figure>
-            <figure class="hero-shot hero-shot-b">
-              <img src="../assets/popup-findings-en.png" width="475" height="674"
-                   alt="النافذة نفسها بالإنجليزية بتخطيط من اليسار إلى اليمين">
-              <figcaption lang="en" dir="ltr">English</figcaption>
-            </figure>
-          </div>
+
+        <div class="parcel-meta">
+          <p class="parcel-runs-label">يعمل في</p>
+          <ul class="parcel-runs">
+            <li><bdi dir="ltr">VS Code 1.85+</bdi></li>
+            <li><bdi dir="ltr">Chrome</bdi></li>
+            <li><bdi dir="ltr">Edge</bdi></li>
+            <li><bdi dir="ltr">Brave</bdi></li>
+            <li><bdi dir="ltr">Firefox 142+</bdi></li>
+            <li><bdi dir="ltr">Node 20+</bdi></li>
+            <li>أي محرر <bdi dir="ltr">LSP</bdi></li>
+          </ul>
         </div>
       </div>
     </section>
-
-    <div class="strip">
-      <ul class="wrap strip-list">
-        <li><bdi dir="ltr">10</bdi> قواعد</li>
-        <li>بلا اعتماديات وقت التشغيل</li>
-        <li>واجهة إنجليزية وعربية</li>
-        <li>رخصة <bdi dir="ltr">MIT</bdi></li>
-      </ul>
-    </div>
 
     <!-- ========================================================= problem -->
     <section class="section" id="problem">

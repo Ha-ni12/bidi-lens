@@ -259,8 +259,7 @@ button { font: inherit; }
 .credit-note,
 .privacy-strip,
 details,
-.hero-visual,
-.strip-list {
+.waybill {
   --bg: var(--paper);
   --bg-2: var(--paper-2);
   --surface: var(--paper);
@@ -504,60 +503,205 @@ details .btn:not(.btn-primary):hover {
 
 /* ------------------------------------------------------------------ hero */
 
-.hero { position: relative; padding-block: 66px 20px; }
+/* The hero is a parcel: the real VS Code window on the cobalt board with a
+ * paper waybill (the copy) stuck across its lower start corner, tilted, and
+ * the caption plus a "runs in" row under the window. */
+.hero { padding-block: clamp(24px, 4vw, 46px) 0; }
 
-.hero-grid {
+.parcel-inner {
   display: grid;
-  grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr);
-  gap: clamp(36px, 5vw, 64px);
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
 }
 
-.hero-copy { min-width: 0; }
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 0 22px;
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, .3);
-  border-radius: 8px;
-  background: rgba(8, 18, 38, .2);
-  color: #ffffff;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: .075em;
-  text-transform: uppercase;
-  line-height: 1.45;
+.parcel-window {
+  grid-area: 1 / 1;
+  width: min(84%, 1080px);
+  margin: 0;
+  margin-left: auto;
 }
 
-.eyebrow .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--go);
-  box-shadow: 0 0 0 3px rgba(87, 204, 90, .18);
+.parcel-window img {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lift);
+}
+
+.parcel-window figcaption {
+  margin-top: 14px;
+  color: rgba(255, 255, 255, .84);
+  font-size: 13.5px;
+  line-height: 1.6;
+  text-align: right;
+}
+
+.waybill {
+  grid-area: 1 / 1 / 3 / 2;
+  position: relative;
+  z-index: 2;
+  align-self: start;
+  justify-self: start;
+  width: max(340px, calc(38.5% + 2px));
+  margin-top: clamp(96px, 12vw, 164px);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-lift);
+  transform: rotate(-2deg);
+  transform-origin: 50% 30%;
+}
+
+/* Right to left the waybill still sits over the window's sidebar side (the
+ * screenshot is an LTR app), with the Arabic copy read right to left. */
+html[lang="ar"] .waybill { justify-self: end; }
+
+.wb-band {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-radius: 12px 12px 0 0;
+  background: var(--band);
+  color: var(--band-ink);
+}
+
+.wb-band img {
   flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
 }
 
-h1 {
-  margin: 0 0 18px;
-  font-size: clamp(38px, 4.6vw, 58px);
+.wb-from { min-width: 0; }
+.wb-from b {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.01em;
+}
+.wb-from small {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.4;
+  opacity: .78;
+}
+
+.wb-head {
+  margin: 0;
+  padding: 20px 20px 0;
+  max-width: none;
+  color: var(--ink);
+  font-size: clamp(29px, 2.9vw, 39px);
   font-weight: 900;
   line-height: 1.02;
-  letter-spacing: -.04em;
-  color: var(--ink);
+  letter-spacing: -.03em;
   text-wrap: balance;
 }
 
-.hero h1 {
-  max-width: 14ch;
-  margin-bottom: 22px;
-  font-size: clamp(44px, 5.9vw, 78px);
-  line-height: .99;
-  letter-spacing: -.045em;
+.wb-sub {
+  margin: 0;
+  padding: 12px 20px 18px;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+
+.wb-act {
+  display: flex;
+  padding: 0 20px 12px;
+}
+
+.wb-act .btn {
+  flex: 1 1 auto;
+  height: 48px;
+  font-size: 15.5px;
+}
+
+.wb-fine {
+  margin: 0;
+  padding: 0 20px 16px;
+  color: var(--subtle);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.wb-fine a {
+  color: var(--accent-hi);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.wb-specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 2px;
+  border-top: 1.5px solid var(--ink);
+}
+
+.wb-specs > div { padding: 10px 20px 12px; }
+.wb-specs > div + div { border-inline-start: 1.5px solid var(--ink); }
+
+.wb-specs span {
+  display: block;
+  color: var(--subtle);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.wb-specs b {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.parcel-meta {
+  grid-area: 2 / 1;
+  margin-left: calc(max(340px, 38.5% + 2px) + clamp(28px, 4vw, 56px));
+  padding-top: 20px;
+}
+
+.parcel-runs-label {
+  margin: 0 0 8px;
+  color: rgba(255, 255, 255, .72);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  line-height: 1.4;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.parcel-runs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parcel-runs li {
+  padding: 4px 9px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 6px;
+  background: rgba(8, 18, 38, .18);
+  color: #eef4ff;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  line-height: 1.45;
+  text-transform: uppercase;
 }
 
 /* Signature accent: a green press-rule under the payoff phrase. Underlines
@@ -570,14 +714,6 @@ h1 {
   text-decoration-skip-ink: none;
 }
 
-.lead {
-  margin: 0 0 28px;
-  max-width: 57ch;
-  font-size: 18px;
-  line-height: 1.62;
-  color: var(--muted);
-}
-
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
@@ -586,212 +722,6 @@ h1 {
 }
 
 .section .hero-actions { margin-top: 26px; margin-bottom: 0; }
-
-.hero-points {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hero-points li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 10px;
-  border: 1px solid rgba(255, 255, 255, .2);
-  border-radius: 6px;
-  background: rgba(8, 18, 38, .18);
-  color: #eef4ff;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.hero-points li::before {
-  content: "✓";
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--go);
-  flex: none;
-}
-
-/* The hero visual is a paper sheet: dark brand band, the English and Arabic
- * popup captures hung like prints from a wire with clothespins, and a small
- * green sticker in the corner. */
-.hero-visual {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 70px 18px 46px;
-  border: 1px solid var(--card-border);
-  border-radius: 14px;
-  background: var(--paper);
-  box-shadow: var(--shadow-lift);
-}
-
-.hero-prints {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 28px;
-  width: 100%;
-  padding-top: 26px;
-}
-
-/* The wire the prints hang from. */
-.hero-prints::before {
-  content: "";
-  position: absolute;
-  top: 12px;
-  inset-inline: -4px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--line-strong);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .35);
-}
-
-.hero-visual::before {
-  content: "U+2066 … U+2069";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  padding-inline: 22px;
-  border-radius: 13px 13px 0 0;
-  background: var(--band);
-  color: var(--band-ink);
-  direction: ltr;
-  unicode-bidi: isolate;
-  font: 800 12px/1 var(--mono);
-  letter-spacing: .08em;
-  white-space: nowrap;
-}
-
-.hero-visual::after {
-  content: "dir=\"ltr\"";
-  position: absolute;
-  bottom: 9px;
-  inset-inline-end: 16px;
-  z-index: 4;
-  padding: 6px 9px;
-  border: 1.5px solid rgba(4, 32, 10, .55);
-  border-radius: 7px;
-  background: var(--go);
-  color: var(--go-ink);
-  box-shadow: 0 10px 18px -12px rgba(0, 0, 0, .55), inset 0 -2px 0 rgba(0, 0, 0, .16);
-  direction: ltr;
-  unicode-bidi: isolate;
-  font: 800 10.5px/1 var(--mono);
-  letter-spacing: .03em;
-  transform: rotate(2deg);
-  pointer-events: none;
-}
-
-.hero-shot {
-  position: relative;
-  z-index: 1;
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 9px 9px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 7px;
-  background: var(--paper-2);
-  box-shadow: 0 20px 28px -20px rgba(3, 14, 44, .6);
-  transform-origin: 50% 0%;
-}
-
-.hero-shot-a { transform: rotate(-1.6deg); }
-.hero-shot-b { transform: rotate(1.6deg); }
-
-/* Clothespin gripping the wire and the top edge of each print. */
-.hero-shot::before {
-  content: "";
-  position: absolute;
-  top: -21px;
-  inset-inline-start: 50%;
-  z-index: 3;
-  width: 16px;
-  height: 36px;
-  margin-inline-start: -8px;
-  border: 1.5px solid rgba(4, 20, 10, .65);
-  border-radius: 4px 4px 5px 5px;
-  background:
-    linear-gradient(to bottom, transparent 0 42%, rgba(4, 20, 10, .55) 42% 50%, transparent 50% 100%),
-    linear-gradient(to bottom, #f3d48b 0 50%, #d9ad55 50% 100%);
-  box-shadow: 0 5px 7px -4px rgba(0, 0, 0, .45);
-}
-
-.hero-shot img {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: #121218;
-}
-
-.hero-shot figcaption {
-  color: var(--subtle);
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  text-align: center;
-  line-height: 1.4;
-}
-
-.hero-shot figcaption[lang="ar"] {
-  font-family: var(--arabic);
-  font-size: 12px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-/* ----------------------------------------------------------- spec strip */
-
-.strip { padding-block: 22px 8px; }
-
-.strip-list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 28px;
-  margin-block: 0;
-  padding: 13px 22px;
-  list-style: none;
-  border: 1px solid var(--card-border);
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--ink-paper);
-  box-shadow: var(--shadow-sheet);
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .085em;
-  text-transform: uppercase;
-  line-height: 1.5;
-}
-
-.strip-list li { display: inline-flex; align-items: center; gap: 9px; }
-
-.strip-list li::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--go);
-  flex: none;
-}
 
 /* ------------------------------------------------------------- sections */
 
@@ -1672,17 +1602,19 @@ html[lang="ar"] h1 {
   font-size: clamp(36px, 4.8vw, 58px);
   line-height: 1.3;
 }
-html[lang="ar"] .hero h1 {
-  max-width: 16ch;
-  font-size: clamp(34px, 4.8vw, 62px);
-  line-height: 1.32;
+html[lang="ar"] .wb-head {
+  font-size: clamp(26px, 2.7vw, 34px);
+  line-height: 1.42;
+  letter-spacing: 0;
 }
 html[lang="ar"] h2 {
   font-size: clamp(29px, 3.9vw, 49px);
   line-height: 1.36;
 }
 
-html[lang="ar"] .lead { font-size: 18px; line-height: 1.86; }
+html[lang="ar"] .wb-sub { font-size: 15.5px; line-height: 1.85; }
+html[lang="ar"] .wb-fine { line-height: 1.85; }
+html[lang="ar"] .wb-specs b { font-size: 15.5px; }
 html[lang="ar"] .section-lead { font-size: 17.5px; line-height: 1.86; }
 html[lang="ar"] p,
 html[lang="ar"] li { line-height: 1.85; }
@@ -1694,22 +1626,28 @@ html[lang="ar"] .install-card > p,
 html[lang="ar"] details p,
 html[lang="ar"] .credit-note { line-height: 1.86; }
 
-html[lang="ar"] .eyebrow,
+html[lang="ar"] .wb-specs span,
+html[lang="ar"] .parcel-runs-label,
 html[lang="ar"] .tag,
 html[lang="ar"] th,
 html[lang="ar"] .sev,
 html[lang="ar"] .footer-col h3,
 html[lang="ar"] .step-num,
 html[lang="ar"] .demo-panel::before,
-html[lang="ar"] .kicker,
-html[lang="ar"] .strip-list {
+html[lang="ar"] .kicker {
   font-family: var(--arabic);
   text-transform: none;
 }
 
-html[lang="ar"] .eyebrow { font-size: 12.5px; line-height: 1.6; }
+html[lang="ar"] .wb-specs span,
+html[lang="ar"] .parcel-runs-label { font-size: 11.5px; }
 html[lang="ar"] .kicker { font-size: 12.5px; }
-html[lang="ar"] .strip-list { font-size: 12.5px; }
+html[lang="ar"] .parcel-runs li {
+  font-family: var(--arabic);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
 html[lang="ar"] .tag { font-size: 11px; }
 html[lang="ar"] th { font-size: 11.5px; }
 html[lang="ar"] .sev { font-size: 11.5px; }
@@ -1730,7 +1668,6 @@ html[lang="ar"] summary { font-size: 17px; line-height: 1.6; }
 
 html[lang="ar"] .demo-panel { font-size: 19px; line-height: 2.05; }
 html[lang="ar"] .demo-panel::before { font-size: 12px; }
-html[lang="ar"] .lead { font-size: 18px; }
 html[lang="ar"] .brand { font-size: 18px; }
 html[lang="ar"] .nav-links a { font-size: 14.5px; }
 html[lang="ar"] .btn { font-size: 14.5px; }
@@ -1742,8 +1679,6 @@ html[lang="ar"] .shot figcaption { font-size: 13.5px; line-height: 1.8; }
 /* ------------------------------------------------------------- responsive */
 
 @media (max-width: 1040px) {
-  .hero-grid { grid-template-columns: 1fr; gap: 40px; }
-
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps, .gallery, .compare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .install-grid { grid-template-columns: 1fr; }
@@ -1755,26 +1690,35 @@ html[lang="ar"] .shot figcaption { font-size: 13.5px; line-height: 1.8; }
 @media (max-width: 860px) {
   .nav-links { display: none; }
   .nav { justify-content: space-between; }
+
+  /* Stack the parcel: window, then the waybill overlapping its foot. */
+  .parcel-inner { display: flex; flex-direction: column; }
+  .parcel-window { display: contents; }
+  .parcel-window img { order: 1; width: 100%; border-radius: 8px; }
+  .parcel-window figcaption { order: 3; margin-top: 16px; text-align: start; }
+  .waybill {
+    order: 2;
+    width: min(100%, 520px);
+    margin: -44px auto 0;
+    transform: rotate(-1.2deg);
+  }
+  html[lang="ar"] .waybill { transform: rotate(1.2deg); }
+  .parcel-meta { order: 4; margin-left: 0; padding-top: 22px; }
+  .parcel-runs-label { text-align: start; }
+  .parcel-runs { justify-content: flex-start; }
 }
 
 @media (max-width: 720px) {
   .wrap { width: calc(100% - 28px); }
-  .hero { padding-block: 38px 8px; }
-  .hero-grid { gap: 32px; }
+  .hero { padding-block: 22px 0; }
   .hero-actions .btn { flex: 1 1 auto; }
-  .hero-visual { padding: 64px 14px 42px; }
-  .hero-visual::before { padding-inline: 16px; font-size: 11px; }
-  .hero-prints { gap: 18px; padding-top: 24px; }
-  .hero-shot { padding: 7px 7px 8px; }
-  .hero-shot::before { width: 13px; height: 31px; margin-inline-start: -6.5px; top: -18px; }
-  .hero-shot figcaption { font-size: 9.5px; }
-  .strip { padding-block: 16px 4px; }
-  .strip-list {
-    justify-content: flex-start;
-    gap: 8px 18px;
-    border-radius: 8px;
-    padding: 12px 16px;
-  }
+  .wb-band { padding: 10px 14px; }
+  .wb-head { padding: 16px 16px 0; }
+  .wb-sub { padding: 10px 16px 14px; }
+  .wb-act { padding: 0 16px 10px; }
+  .wb-fine { padding: 0 16px 12px; }
+  .wb-specs > div { padding: 9px 14px 11px; }
+  .waybill { margin-top: -36px; }
   main .section > .wrap { padding-top: 42px; }
   main .section-head { margin-bottom: 28px; }
   .grid-2, .grid-3, .grid-4, .steps, .install-grid, .gallery, .compare-grid, .precision {

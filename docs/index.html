@@ -48,53 +48,52 @@
   <main id="main">
     <!-- ============================================================ hero -->
     <section class="hero">
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> v0.5.3 · MIT · zero runtime dependencies</p>
-          <h1>Find and fix bidi bugs <span class="grad">before your users see them.</span></h1>
-          <p class="lead">
+      <div class="wrap parcel-inner">
+        <figure class="parcel-window">
+          <img src="assets/showcase/vscode-overview-en.png" width="1280" height="800"
+               alt="Bidi Lens in VS Code: Problems-panel diagnostics for unisolated tokens, flipped numbers and ranges in an Arabic HTML file, with Quick Fixes">
+          <figcaption>The real extension in VS Code · every screenshot on this site is unretouched.</figcaption>
+        </figure>
+
+        <div class="waybill">
+          <div class="wb-band">
+            <img src="assets/icon64.png" width="40" height="40" alt="">
+            <span class="wb-from"><b>Bidi Lens</b><small>Free and open source · MIT</small></span>
+          </div>
+          <h1 class="wb-head">Find and fix bidi bugs <span class="grad">before your users see them.</span></h1>
+          <p class="wb-sub">
             Bidi Lens is a linter and safe autofixer for bidirectional text on Arabic, Persian,
             Urdu and other RTL pages. It catches the bugs a mirrored layout does not: emails and URLs
             that drift, phone numbers that lose their shape, invisible control characters, and blocks
             that inherit the wrong direction — then fixes them in the live page or in your source files.
           </p>
-          <div class="hero-actions">
+          <div class="wb-act">
             <a class="btn btn-primary" href="#install">Install Bidi Lens</a>
-            <a class="btn" href="#install">Try the CLI</a>
-            <a class="btn btn-ghost" href="https://github.com/Ha-ni12/bidi-lens">View source</a>
           </div>
-          <ul class="hero-points">
-            <li>10 rules across CLI + live DOM</li>
-            <li>Safe fixes with Before / After</li>
-            <li>English + Arabic interface</li>
-            <li>No host access at install</li>
-          </ul>
+          <p class="wb-fine">
+            <a href="#install">Try the CLI</a> · <a href="https://github.com/Ha-ni12/bidi-lens">View source on GitHub</a><br>
+            Safe fixes with Before / After · no host access at install.
+          </p>
+          <div class="wb-specs">
+            <div><span>Rules</span><b>10 rules</b></div>
+            <div><span>Interface</span><b>English + Arabic</b></div>
+          </div>
         </div>
-        <div class="hero-visual">
-          <div class="hero-prints">
-            <figure class="hero-shot hero-shot-a">
-              <img src="assets/popup-findings-en.png" width="475" height="674"
-                   alt="Bidi Lens popup listing four bidi warnings on a test page, with a site mode selector and Auto-fix by default option">
-              <figcaption lang="en" dir="ltr">English</figcaption>
-            </figure>
-            <figure class="hero-shot hero-shot-b">
-              <img src="assets/popup-findings-ar.png" width="475" height="683"
-                   alt="The same popup in Arabic with a right-to-left layout">
-              <figcaption lang="ar" dir="rtl">العربية</figcaption>
-            </figure>
-          </div>
+
+        <div class="parcel-meta">
+          <p class="parcel-runs-label">Runs in</p>
+          <ul class="parcel-runs">
+            <li>VS Code 1.85+</li>
+            <li>Chrome</li>
+            <li>Edge</li>
+            <li>Brave</li>
+            <li>Firefox 142+</li>
+            <li>Node 20+</li>
+            <li>Any LSP editor</li>
+          </ul>
         </div>
       </div>
     </section>
-
-    <div class="strip">
-      <ul class="wrap strip-list">
-        <li>10 rules</li>
-        <li>Zero runtime dependencies</li>
-        <li>EN + AR interface</li>
-        <li>MIT licensed</li>
-      </ul>
-    </div>
 
     <!-- ========================================================= problem -->
     <section class="section" id="problem">
