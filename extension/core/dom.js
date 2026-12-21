@@ -772,21 +772,115 @@
     return publicFindings();
   }
 
+  // Page-direction layout guard. When the page-direction fix flips <html> from
+  // LTR to RTL, widgets that position a wide stage with LTR pixel offsets
+  // (Owl Carousel, Slick, Swiper, ...) can be pushed completely outside their
+  // overflow-clipped viewport. Record visible transformed stages before the
+  // flip; afterwards, if one is now fully clipped, pin its clipping ancestor
+  // to direction: ltr when that restores the visible area. The pin is logged
+  // like any other style fix, so Before / After round-trips it.
+  function layoutClipAncestor(el) {
+    for (var p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      var style = viewOf(p).getComputedStyle(p);
+      if (/(hidden|clip|auto|scroll)/.test(style.overflowX) || /(hidden|clip|auto|scroll)/.test(style.overflowY)) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  function layoutOverlap(el, clip) {
+    var a = el.getBoundingClientRect();
+    if (a.width <= 0 || a.height <= 0) return 0;
+    var b = clip.getBoundingClientRect();
+    var w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    var h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return w > 1 && h > 1 ? w * h : 0;
+  }
+
+  function captureLayoutGuard() {
+    if (!document.body) return null;
+    var candidates = document.body.querySelectorAll('[style*="transform"], [style*="translate"]');
+    var items = [];
+    for (var i = 0; i < candidates.length && items.length < 40; i++) {
+      var el = candidates[i];
+      if (el.namespaceURI && el.namespaceURI !== "http://www.w3.org/1999/xhtml") continue;
+      var clip = layoutClipAncestor(el);
+      if (!clip) continue;
+      if (layoutOverlap(el, clip) > 0) items.push({ el: el, clip: clip });
+    }
+    return items.length ? items : null;
+  }
+
+  function applyLayoutGuard(items, log) {
+    if (!items) return 0;
+    var changed = 0;
+    var seen = new Set();
+    for (var i = 0; i < items.length; i++) {
+      var el = items[i].el;
+      var clip = items[i].clip;
+      if (!el.isConnected || !clip.isConnected || seen.has(clip)) continue;
+      if (layoutOverlap(el, clip) > 0) continue;
+      seen.add(clip);
+      var beforeValue = clip.style.getPropertyValue("direction");
+      var beforePriority = clip.style.getPropertyPriority("direction");
+      clip.style.setProperty("direction", "ltr");
+      if (layoutOverlap(el, clip) > 0) {
+        if (log) {
+          log.push({
+            kind: "style",
+            el: clip,
+            prop: "direction",
+            beforeValue: beforeValue,
+            beforePriority: beforePriority,
+            afterValue: "ltr",
+            afterPriority: ""
+          });
+        }
+        // Mark the widget as explicitly LTR too, so later block-direction
+        // fixes leave its internal layout (flex order, floats) untouched.
+        if (!clip.hasAttribute("dir")) {
+          clip.setAttribute("dir", "ltr");
+          if (log) log.push({ kind: "attr", el: clip, attr: "dir", before: null, after: "ltr" });
+        }
+        changed++;
+      } else if (beforeValue) {
+        clip.style.setProperty("direction", beforeValue, beforePriority);
+      } else {
+        clip.style.removeProperty("direction");
+      }
+    }
+    return changed;
+  }
+
   // Applies every safe fix within the given roots, re-scanning between passes
   // because one fix can uncover the next (adding dir="rtl" to a page reveals
   // tokens inside it).
   function fixRoots(roots, includePage, silent, log) {
     var applied = 0;
     var fresh = false;
+    var layoutGuard = null;
 
     for (var pass = 0; pass < 5; pass++) {
       collectFindings(roots, includePage, silent);
       fresh = true;
       if (!state.findings.length) break;
+      if (pass === 0 && includePage && !layoutGuard) {
+        for (var fi = 0; fi < state.findings.length; fi++) {
+          if (state.findings[fi].rule === "page-direction" && state.targets.has(state.findings[fi].id)) {
+            layoutGuard = captureLayoutGuard();
+            break;
+          }
+        }
+      }
       var count = applyFixPass(log);
       if (!count) break;
       applied += count;
       fresh = false;
+      if (layoutGuard) {
+        applied += applyLayoutGuard(layoutGuard, log);
+        layoutGuard = null;
+      }
     }
 
     if (!fresh) collectFindings(roots, includePage, silent);
@@ -837,7 +931,9 @@
       return { applied: 0, findings: publicFindings(), fix: getFixState() };
     }
 
+    var layoutGuard = targetFinding.rule === "page-direction" ? captureLayoutGuard() : null;
     var count = applyFixPass(log, id);
+    if (layoutGuard) count += applyLayoutGuard(layoutGuard, log);
     collectFindings([document.body || document.documentElement], true, false);
 
     if (record && log && log.length) {

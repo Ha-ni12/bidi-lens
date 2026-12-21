@@ -498,6 +498,59 @@ async function phaseDomFixer(port, server, browser) {
       await closeTarget(browser, target.id);
     }
   }
+
+  // Page-direction layout guard: a slider whose stage is positioned with LTR
+  // pixel offsets would be pushed out of its overflow-hidden viewport by the
+  // dir flip. The fixer pins the clipping ancestor to direction: ltr so the
+  // active slide stays visible, and Before / After still round-trips the pin.
+  {
+    const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/layout-guard.html`);
+    try {
+      const measure = `JSON.stringify((() => {
+        const slider = document.getElementById("slider");
+        const active = document.getElementById("active");
+        const s = slider.getBoundingClientRect(), a = active.getBoundingClientRect();
+        const w = Math.min(a.right, s.right) - Math.max(a.left, s.left);
+        return {
+          htmlDir: document.documentElement.getAttribute("dir"),
+          sliderDir: getComputedStyle(slider).direction,
+          sliderInline: slider.style.getPropertyValue("direction"),
+          overlap: Math.round(w),
+          stageLeft: Math.round(document.getElementById("stage").getBoundingClientRect().left - s.left)
+        };
+      })())`;
+      const before = JSON.parse(await cdp.eval(measure));
+      assert.equal(before.htmlDir, null);
+      assert.ok(before.overlap > 0, "active slide visible before the fix");
+      const findingsBefore = await pageFindings(cdp);
+      assert.deepEqual(summarize(findingsBefore), ["page-direction:error:html"]);
+
+      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
+      assert.deepEqual(fixed.findings, []);
+      const after = JSON.parse(await cdp.eval(measure));
+      assert.equal(after.htmlDir, "rtl");
+      assert.equal(after.sliderDir, "ltr", "clipping ancestor pinned to ltr");
+      assert.equal(after.sliderInline, "ltr");
+      assert.ok(after.overlap > 0, "active slide stays visible after the flip");
+      assert.equal(after.stageLeft, before.stageLeft, "stage keeps its LTR position");
+
+      const beforeView = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.setFixView('before'))"));
+      assert.equal(beforeView.view, "before");
+      const reverted = JSON.parse(await cdp.eval(measure));
+      assert.equal(reverted.htmlDir, null);
+      assert.equal(reverted.sliderInline, "");
+      assert.equal(reverted.stageLeft, before.stageLeft);
+
+      await cdp.eval("globalThis.BidiLens.dom.setFixView('after')");
+      const restored = JSON.parse(await cdp.eval(measure));
+      assert.equal(restored.sliderInline, "ltr");
+      assert.ok(restored.overlap > 0, "After re-applies the layout pin");
+      console.log("  ok  DOM fixer on layout-guard.html: dir flip keeps an LTR-positioned slider visible");
+    } finally {
+      cdp.close();
+      await closeTarget(browser, target.id);
+    }
+  }
 }
 
 /* ---------------------------------------------------------------- Phase B */

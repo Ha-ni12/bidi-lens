@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>Bidi Lens layout guard e2e</title>
+<style>
+  .slider { width: 300px; overflow: hidden; }
+  .stage { width: 1200px; display: flex; }
+  .slide { width: 300px; flex: none; }
+</style>
+</head>
+<body>
+  <div class="slider" id="slider">
+    <div class="stage" id="stage" style="transform: translateX(-300px)">
+      <div class="slide">شريحة أولى</div>
+      <div class="slide" id="active">شريحة ثانية</div>
+      <div class="slide">شريحة ثالثة</div>
+      <div class="slide">شريحة رابعة</div>
+    </div>
+  </div>
+  <p>نص عربي عادي في الصفحة.</p>
+</body>
+</html>
