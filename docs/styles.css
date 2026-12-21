@@ -560,15 +560,14 @@ h1 {
   letter-spacing: -.045em;
 }
 
-/* Signature highlight: a cut paper label behind the payoff phrase. */
+/* Signature accent: a green press-rule under the payoff phrase. Underlines
+ * wrap per line without slabs, so descenders and tight leading stay clean. */
 .grad {
-  padding: .02em .14em .07em;
-  margin-inline: -.02em;
-  border-radius: .12em;
-  background: var(--highlight);
-  color: var(--highlight-ink);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  text-decoration: underline;
+  text-decoration-color: var(--go);
+  text-decoration-thickness: .075em;
+  text-underline-offset: .09em;
+  text-decoration-skip-ink: none;
 }
 
 .lead {
