@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3
+
+- **Page-direction layout guard (browser extension).** When Fix page or Auto-fix adds `dir="rtl"` to an LTR-built page, sliders that position a wide stage with LTR pixel offsets inside an overflow-clipped viewport (for example Owl Carousel, Slick or Swiper) are no longer pushed out of view. The fixer records visible transformed stages before the flip, and if one becomes fully clipped it pins the clipping ancestor to `direction: ltr` and marks it `dir="ltr"` so later block-direction fixes leave the widget's internal layout alone. The pin is recorded in the Before / After history and is removed when you switch back to Before. Text-level fixes (isolated tokens, phones, ranges) still apply inside the widget.
+- **Rules: standalone number groups in RTL blocks.** Space-separated digit groups, phones with a leading `+` and neutral-dash ranges are now reported and fixed (ranges stay report-only) in RTL surfaces even when the block contains no RTL characters, such as a phone-only paragraph on an Arabic page. Lone emails, URLs and domains still require RTL context; `flipped-range` remains report-only and an explicit `dir="ltr"` is never changed.
+- **Docs and README.** Rebuilt the static documentation site, added an Arabic README (`README.ar.md`) with a language switcher, and fixed its GitHub rendering (LTR code blocks, RTL lists and isolated inline ranges).
+- Version alignment across the CLI, browser extension and VS Code extension.
+
 ## 0.5.2
 
 - **Browser extension Help link.** The popup footer now has a small **Help** link (Arabic: **مساعدة**) that opens the usage guide and documentation in the popup's current language in a new tab. It is RTL-aware, keyboard focusable, and gives first-time users a direct path to the rules and setup notes.

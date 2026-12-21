@@ -267,7 +267,7 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
 ```json
 {
   "tool": "bidi-lens",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6, "fixed": 0 },
   "results": [
     {
@@ -303,10 +303,10 @@ Install **Bidi Lens** from the [Visual Studio Marketplace](https://marketplace.v
 code --install-extension ha-ni12.bidi-lens
 ```
 
-Offline or from a release, download `bidi-lens-0.5.2.vsix` from the [v0.5.2 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.2) and install it:
+Offline or from a release, download `bidi-lens-0.5.3.vsix` from the [v0.5.3 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.3) and install it:
 
 ```sh
-code --install-extension bidi-lens-0.5.2.vsix
+code --install-extension bidi-lens-0.5.3.vsix
 ```
 
 Or run **Extensions → … → Install from VSIX…** in VS Code. From a checkout, `npm run pack:vscode` builds `release/bidi-lens-<version>.vsix`.

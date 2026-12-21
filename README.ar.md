@@ -311,7 +311,7 @@ vim.lsp.start({
 ```json
 {
   "tool": "bidi-lens",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6, "fixed": 0 },
   "results": [
     {
@@ -353,12 +353,12 @@ code --install-extension ha-ni12.bidi-lens
 
 </div>
 
-أو دون اتصال أو من أحد الإصدارات، نزّل `bidi-lens-0.5.2.vsix` من [إصدار v0.5.2](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.2) وثبّته:
+أو دون اتصال أو من أحد الإصدارات، نزّل `bidi-lens-0.5.3.vsix` من [إصدار v0.5.3](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.3) وثبّته:
 
 <div dir="ltr" align="left">
 
 ```sh
-code --install-extension bidi-lens-0.5.2.vsix
+code --install-extension bidi-lens-0.5.3.vsix
 ```
 
 </div>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+
+- Shared 0.5.3 core: page-direction layout guard for LTR-positioned sliders in Fix page / Auto-fix, and standalone number groups in RTL blocks are now reported. No VS Code UI changes.
+
 ## 0.5.2
 
 - Version alignment with the shared 0.5.2 core (browser popup Help link). No VS Code UI changes.
