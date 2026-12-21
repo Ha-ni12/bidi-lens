@@ -12,18 +12,20 @@
 
 [![CI](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/Ha-ni12/bidi-lens/actions/workflows/ci.yml) [![الإصدار](https://img.shields.io/github/v/release/Ha-ni12/bidi-lens)](https://github.com/Ha-ni12/bidi-lens/releases) [![npm](https://img.shields.io/npm/v/bidi-lens)](https://www.npmjs.com/package/bidi-lens) [![الترخيص: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**الموقع:** [ha-ni12.github.io/bidi-lens](https://ha-ni12.github.io/bidi-lens/) و [العربية](https://ha-ni12.github.io/bidi-lens/ar/): المشكلة، وكيف يعمل، والقواعد، وكيف يقارن بغيره، وخطوات التثبيت.
+**الموقع:** [موقع Bidi Lens](https://ha-ni12.github.io/bidi-lens/) و[النسخة العربية](https://ha-ni12.github.io/bidi-lens/ar/): المشكلة، وكيف يعمل، والقواعد، وكيف يقارن بغيره، وخطوات التثبيت.
 
 تتحقق معظم أدوات RTL من انعكاس **التخطيط** عندك. أما Bidi Lens فيتحقق من أن **النص ما زال يُقرأ بشكل صحيح** بعد الانعكاس: رسائل البريد الإلكتروني والروابط التي تسرق الفقرة علامات ترقيمها، وأرقام الهواتف التي تفقد `+` البادئة أو ترتيب مجموعات أرقامها، وأدوات التحكم ثنائية الاتجاه غير المتوازنة، وكتل RTL التي تبقى مورِّثة لاتجاه LTR، ونطاقات الأرقام التي يعتمد اتجاهها على الشرطة (انظر الملاحظة أسفل جدول القواعد).
 
 يأتي بأربع واجهات مبنية على محرك قواعد واحد مشترك:
 
-- **CLI**: يفحص ملفات HTML وCSS، و**يصلح ما يجده** باستخدام `--fix` (أو يعاين النتائج باستخدام `--fix-dry-run`)، ويطبع إطارات الشيفرة، ويُخرج JSON، ويضبط رموز خروج CI.
+- <span dir="ltr">**CLI**</span>: يفحص ملفات HTML وCSS، و**يصلح ما يجده** باستخدام `--fix` (أو يعاين النتائج باستخدام `--fix-dry-run`)، ويطبع إطارات الشيفرة، ويُخرج JSON، ويضبط رموز خروج CI.
 - **إضافة المتصفح (Manifest V3)**: تفحص DOM المُصيَّر الحيّ للتبويب الذي أنت عليه، بما في ذلك الإطارات iframe التي يمكن الوصول إليها وجذور الظل المفتوحة، وتُبرز النتائج في مكانها، و**تصلح الصفحة لهذا التبويب** بنقرة واحدة (حتى على مواقع لا تملكها)، ويمكنها **الإصلاح التلقائي للمواقع المختارة** في كل زيارة، وتنسخ تقرير JSON.
 - **إضافة VS Code**: تُبلّغ عن النتائج في لوحة Problems للملفات المفتوحة من نوع HTML وCSS وMarkdown وVue وSvelte وJSX/TSX (بما في ذلك السلاسل الحرفية لسمات `placeholder`/`title`/`alt`)، وتقدّم إصلاحاً سريعاً (Quick Fix) لكل إصلاح آمن، ويمكنها فحص مساحة العمل، و**إصلاح كل المشكلات الآمنة في ملف** من لوحة الأوامر أو عند الحفظ.
 - **خادم اللغة (`bidi-lens-lsp`)**: يتحدث LSP عبر stdio، فتحصل Neovim وHelix وZed وEmacs وJetBrains وغيرها من العملاء على التشخيصات نفسها والإصلاحات السريعة وإجراء المصدر الخاص بإصلاح الكل.
 
 بلا اعتماديات وقت التشغيل. بلا خطوة بناء. Node 20+ لواجهة CLI؛ وChromium 105+ لإضافة المتصفح؛ وVS Code 1.85+ لإضافة VS Code.
+
+<div dir="ltr" align="left">
 
 ```text
 tests/fixtures/rtl-tokens.html  6 findings
@@ -36,6 +38,8 @@ tests/fixtures/rtl-tokens.html  6 findings
 
 ✖ 6 warnings in 1 file (scanned 1)
 ```
+
+</div>
 
 ## معرض اللقطات
 
@@ -65,27 +69,27 @@ tests/fixtures/rtl-tokens.html  6 findings
 |---|---|---|---|---|---|
 | `page-direction` | error | CLI + DOM | `<html lang="ar">` (أو `fa` أو `ur` أو غيرها) دون `dir="rtl"` أو `dir="auto"` | `dir="rtl"` على `<html>` | كلاهما، عندما يكون `dir` غائباً (يُترك `dir="ltr"` الصريح كما هو) |
 | `rtl-block-ltr` | warning | CLI + DOM | كتلة نص عادي معظمها RTL لكنها ترث LTR | `dir="rtl"`، أو `dir="auto"` لمحتوى المستخدم | كلاهما، يضيف `dir="rtl"` |
-| `unisolated-token` | warning | CLI + DOM | بريد إلكتروني أو رابط أو نطاق مجرد داخل نص RTL بلا عزل | `<bdi dir="ltr">` أو LRI/PDI | كلاهما |
-| `flipped-range` | warning | CLI + DOM | `1–9`، `10 — 20`، `3 - 5`، `1…9`: أرقام تفصلها شرطة محايدة، فيتبع النطاق اتجاه الفقرة | `<bdi dir="ltr">1–9</bdi>` أو LRI/PDI لتثبيته على LTR | لا، إبلاغ فقط؛ اعزل يدوياً إن كان المقصود LTR (انظر الملاحظة أدناه) |
-| `flipped-number` | warning | CLI + DOM | `+90 555 123 4567` (بـ `+` بادئة)، ومجموعات أرقام يفصلها فراغ | `<bdi dir="ltr">` أو LRI/PDI | كلاهما |
+| `unisolated-token` | warning | CLI + DOM | بريد إلكتروني أو رابط أو نطاق مجرد داخل نص RTL بلا عزل | <span dir="ltr">`<bdi dir="ltr">`</span> أو LRI/PDI | كلاهما |
+| `flipped-range` | warning | CLI + DOM | <span dir="ltr">`1–9`</span>، <span dir="ltr">`10 — 20`</span>، <span dir="ltr">`3 - 5`</span>، <span dir="ltr">`1…9`</span>: أرقام تفصلها شرطة محايدة، فيتبع النطاق اتجاه الفقرة | <span dir="ltr">`<bdi dir="ltr">1–9</bdi>`</span> أو LRI/PDI لتثبيته على LTR | لا، إبلاغ فقط؛ اعزل يدوياً إن كان المقصود LTR (انظر الملاحظة أدناه) |
+| `flipped-number` | warning | CLI + DOM | <span dir="ltr">`+90 555 123 4567`</span> (بـ <span dir="ltr">`+`</span> بادئة)، ومجموعات أرقام يفصلها فراغ | <span dir="ltr">`<bdi dir="ltr">`</span> أو LRI/PDI | كلاهما |
 | `bidi-controls` | error | CLI + DOM | LRI/RLI/FSI/LRE/RLE/LRO/RLO غير مغلق، أو PDI/PDF شارد | أغلق أداة التحكم أو أزلها | كلاهما (يغلق أدوات التحكم غير المغلقة في نهاية النص، ويزيل أدوات الإغلاق الشاردة) |
-| `bidi-override` | warning | CLI + DOM | LRO/RLO في النص (فئة Trojan Source من إعادة الترتيب البصري) | أزلها؛ استخدم `<bdi>` أو `dir` | لا، مراجعة يدوية |
+| `bidi-override` | warning | CLI + DOM | LRO/RLO في النص (فئة Trojan Source من إعادة الترتيب البصري) | أزلها؛ استخدم <span dir="ltr">`<bdi>`</span> أو <span dir="ltr">`dir`</span> | لا، مراجعة يدوية |
 | `invalid-dir` | warning | CLI + DOM | `dir="sideways"`، `dir=""` | `ltr` أو `rtl` أو `auto` | كلاهما، يزيل السمة (المتصفحات تتجاهلها على أي حال) |
 | `physical-css` | warning | CLI + VS Code | خصائص `left`/`right` الفيزيائية داخل نطاق RTL صريح (`[dir="rtl"]`، `:dir(rtl)`، `[lang="ar"]`، ...) | مكافئات منطقية، مثل `margin-inline-end` | `--fix` في CLI وVS Code (إضافة المتصفح تفحص DOM لا ملفات CSS) |
 | `rtl-text-align` | warning | إضافة المتصفح | `text-align: left` المحسوب على كتلة معظمها RTL | `text-align: start` | "إصلاح الصفحة" في المتصفح (`text-align: start` مضمّن)؛ الفاحصات الساكنة لا تراه |
 
 تحتاج `rtl-text-align` إلى النمط المحسوب، لذا توجد في إضافة المتصفح فقط. أما كل ما عداها فمشترك بين جميع الواجهات (إضافة VS Code تستخدم قواعد CLI الساكنة على ملفات HTML وCSS). وفي عمود الإصلاح التلقائي، تعني "كلاهما" كلاً من CLI وإضافة المتصفح؛ وإضافة VS Code تطبّق الإصلاحات الآمنة نفسها من النواة المشتركة.
 
-**ملاحظة حول النطاقات.** مع شرطة محايدة، يتبع `1–9` اتجاه الفقرة، لذا يُقرأ في النص العربي RTL من اليمين إلى اليسار: يبدأ من اليمين، بما يطابق `من 1 إلى 9`. وكثير من القراء العرب يتوقعون ذلك تماماً، وهكذا تعرض ويكيبيديا العربية نطاقات التواريخ والسنوات. أما عزل النطاق فيثبته على LTR (يظهر `1–9` من اليسار إلى اليمين)، بما يطابق طريقة عرض `1-9` بشرطة ASCII. لذلك تشير `flipped-range` إلى خيار اصطلاحي لا إلى خطأ غير مشروط: اترك النطاق كما هو ليسير مع اتجاه RTL، أو استخدم العزل عندما يكون اصطلاح LTR هو المقصود. ولا يلفّ أي مصلّح النطاقات تلقائياً؛ أوقف القاعدة في الإعدادات إن كنت تريد اتجاه RTL دائماً.
+**ملاحظة حول النطاقات.** مع شرطة محايدة، يتبع <span dir="ltr">`1–9`</span> اتجاه الفقرة، لذا يُقرأ في النص العربي RTL من اليمين إلى اليسار: يبدأ من اليمين، بما يطابق `من 1 إلى 9`. وكثير من القراء العرب يتوقعون ذلك تماماً، وهكذا تعرض ويكيبيديا العربية نطاقات التواريخ والسنوات. أما عزل النطاق فيثبته على LTR (يظهر <span dir="ltr">`1–9`</span> من اليسار إلى اليمين)، بما يطابق طريقة عرض <span dir="ltr">`1-9`</span> بشرطة ASCII. لذلك تشير `flipped-range` إلى خيار اصطلاحي لا إلى خطأ غير مشروط: اترك النطاق كما هو ليسير مع اتجاه RTL، أو استخدم العزل عندما يكون اصطلاح LTR هو المقصود. ولا يلفّ أي مصلّح النطاقات تلقائياً؛ أوقف القاعدة في الإعدادات إن كنت تريد اتجاه RTL دائماً.
 
 ## ما يُعدّ خطأً (وما لا يُعدّ)
 
 القواعد ضيقة عن قصد كي يكون للتقرير النظيف معنى:
 
-- **`1-9` بشرطة ASCII آمن** ولا يُبلَّغ عنه. الشرطة من الصنف ES، وتضم الأرقام في تسلسل رقمي واحد، ولا تقلب الاتجاه. أما `1–9` (شرطة en) و`1 — 9` (شرطة em) و`3 - 5` (شرطة بمسافات) و`1…9` و`1...9` فمحايدة بين رقمين، لذا تترتب التسلسلات من اليمين إلى اليسار. وفي القراءة العربية يكون اتجاه RTL هذا هو المقصود غالباً؛ والقاعدة تشير إليه ليختار الكاتب بين اتجاه RTL وعزل LTR (انظر الملاحظة أسفل جدول القواعد).
-- **البريد الإلكتروني أو الرابط أو النطاق المنفرد لا يُبلَّغ عنه.** `user@example.com` في سطر مستقل داخل كتلة RTL هو تسلسل LTR واحد لا شيء يعيد ترتيبه مقابله؛ ويُبلَّغ عنه بمجرد أن يحتوي السطح (أو كتلته، عبر عقد نصية شقيقة) على نص RTL. ووضع DOM يطبّق القاعدة نفسها، لذا لا يُعلَّم رابط مجرّد نطاق. أما مجموعات الأرقام والهواتف والنطاقات ذات الشرطة المحايدة فمختلفة: اتجاه الفقرة RTL وحده يعيد ترتيبها، لذا يُبلَّغ عن `444 22 28` داخل `<p>` أو `<a>` مخصّص للهاتف في صفحة RTL بوصفه `flipped-number` ويُعزل حتى إن لم يكن بجانبه أي حرف RTL.
-- **الأرقام التي تسبقها نصوص لاتينية في التسلسل نفسه تُترك كما هي.** وفق القاعدة W7 من خوارزمية Unicode ثنائية الاتجاه، تنضم الأرقام التي تلي حروفاً لاتينية إلى تسلسل LTR ذاك: في فقرة RTL، يُعرض `Tel. +90 555 123 4567` و`Bateson, 2003, pp. 96–103` من اليسار إلى اليمين أصلاً ولا يُعلَّم عليهما. أما النسخ المسبوقة بعربية (`اتصل +90 555 123 4567`، `صفحات 96–103 هنا`) فتُعلَّم. والنطاق الذي لا يسبقه حرف قوي يأخذ اتجاه الفقرة ويُعلَّم.
-- **المسافة داخل تاريخ أو وقت ليست مجموعة أرقام.** لا يُنتج `05/03/2011 02:03GMT` مجموعة زائفة `2011 02`؛ ومجموعات الأرقام الملامسة لـ `/` أو `:` أو `-` تُتجاهل.
+- **`1-9` بشرطة ASCII آمن** ولا يُبلَّغ عنه. الشرطة من الصنف ES، وتضم الأرقام في تسلسل رقمي واحد، ولا تقلب الاتجاه. أما <span dir="ltr">`1–9`</span> (شرطة en) و<span dir="ltr">`1 — 9`</span> (شرطة em) و<span dir="ltr">`3 - 5`</span> (شرطة بمسافات) و<span dir="ltr">`1…9`</span> و<span dir="ltr">`1...9`</span> فمحايدة بين رقمين، لذا تترتب التسلسلات من اليمين إلى اليسار. وفي القراءة العربية يكون اتجاه RTL هذا هو المقصود غالباً؛ والقاعدة تشير إليه ليختار الكاتب بين اتجاه RTL وعزل LTR (انظر الملاحظة أسفل جدول القواعد).
+- **البريد الإلكتروني أو الرابط أو النطاق المنفرد لا يُبلَّغ عنه.** <span dir="ltr">`user@example.com`</span> في سطر مستقل داخل كتلة RTL هو تسلسل LTR واحد لا شيء يعيد ترتيبه مقابله؛ ويُبلَّغ عنه بمجرد أن يحتوي السطح (أو كتلته، عبر عقد نصية شقيقة) على نص RTL. ووضع DOM يطبّق القاعدة نفسها، لذا لا يُعلَّم رابط مجرّد نطاق. أما مجموعات الأرقام والهواتف والنطاقات ذات الشرطة المحايدة فمختلفة: اتجاه الفقرة RTL وحده يعيد ترتيبها، لذا يُبلَّغ عن <span dir="ltr">`444 22 28`</span> داخل `<p>` أو `<a>` مخصّص للهاتف في صفحة RTL بوصفه `flipped-number` ويُعزل حتى إن لم يكن بجانبه أي حرف RTL.
+- **الأرقام التي تسبقها نصوص لاتينية في التسلسل نفسه تُترك كما هي.** وفق القاعدة W7 من خوارزمية Unicode ثنائية الاتجاه، تنضم الأرقام التي تلي حروفاً لاتينية إلى تسلسل LTR ذاك: في فقرة RTL، يُعرض <span dir="ltr">`Tel. +90 555 123 4567`</span> و<span dir="ltr">`Bateson, 2003, pp. 96–103`</span> من اليسار إلى اليمين أصلاً ولا يُعلَّم عليهما. أما النسخ المسبوقة بعربية (<span dir="ltr">`اتصل +90 555 123 4567`</span>، <span dir="ltr">`صفحات 96–103 هنا`</span>) فتُعلَّم. والنطاق الذي لا يسبقه حرف قوي يأخذ اتجاه الفقرة ويُعلَّم.
+- **المسافة داخل تاريخ أو وقت ليست مجموعة أرقام.** لا يُنتج <span dir="ltr">`05/03/2011 02:03GMT`</span> مجموعة زائفة <span dir="ltr">`2011 02`</span>؛ ومجموعات الأرقام الملامسة لـ `/` أو `:` أو `-` تُتجاهل.
 - **التسمية المنفردة ليست نصاً عادياً.** تشترط قاعدة الكتلة كلمتين RTL على الأقل (أو 12 حرف RTL فأكثر). ومبدّل لغة من كلمة واحدة لا يُنبَّه عليه كفقرة.
 - **العزل محترم.** تُترك كما هي الرموز داخل أزواج LRI/PDI أو LRE/PDF، وكل ما داخل `<bdi dir="ltr">`، أو عناصر `span` ذات `dir="ltr"`، أو كتل الشيفرة (`pre`، `code`، `kbd`، `samp`)، أو `contenteditable`، أو كتلة لها `dir` صريح (بما في ذلك طرفية بـ `dir="ltr"`).
 - **العناصر التابعة التي لها `dir` خاص بها لا تلوّث حاويتها.** صف من الأزرار يكون فيه الزر العربي `dir="rtl"` يُحكم بنصه الخاص، ويُحكم على ذلك الزر منفصلاً.
@@ -98,23 +102,31 @@ tests/fixtures/rtl-tokens.html  6 findings
 
 ثبّته من npm أو شغّله دون تثبيت:
 
+<div dir="ltr" align="left">
+
 ```sh
 npm install -g bidi-lens     # global CLI
 npx bidi-lens .              # or run without installing
 ```
 
+</div>
+
 من نسخة مستنسخة من المستودع، شغّل `node bin/bidi-lens.js [paths...] [options]` (أو `npm link` للحصول على ملف `bidi-lens` التنفيذي).
+
+<div dir="ltr" align="left">
 
 ```sh
 node bin/bidi-lens.js [paths...] [options]
 ```
 
+</div>
+
 يمكن أن تكون المسارات ملفات أو مجلدات. تُمرّ المجلدات تكراريًا بحثاً عن `.html` و`.htm` و`.xhtml` و`.css` و`.md` و`.mdx` و`.vue` و`.svelte` و`.jsx` و`.tsx`، مع تخطي المجلدات المخفية ومجلدات البناء والاعتماديات الشائعة (`node_modules`، `.git`، `dist`، `build`، `.next`، `out`، `coverage`، `vendor`، ...).
 
-- **Markdown/MDX**: تُفحص أسطر النص العادي؛ وتُتخطى كتل الشيفرة المسوّرة والشيفرة المضمّنة ووجهات الروابط ووسوم HTML/JSX. وتلفّ الإصلاحات الرموز بـ `<bdi dir="ltr">…</bdi>`.
-- **Vue/Svelte**: يُحلَّل القالب كـ HTML (بما في ذلك كتل `<style>`)؛ ويُتخطى محتوى `<script>`.
-- **JSX/TSX**: تُحجب سلاسل JS والقوالب الحرفية والتعليقات؛ ويُفحص نص JSX بـ RTL، وتُدرج الإصلاحات `<bdi dir="ltr">…</bdi>` وهو صالح في JSX. وتُفحص أيضاً القيم الحرفية لسمات `placeholder` و`title` و`alt` (`attr="…"`، `attr='…'`، `attr={"…"}`)، مع فك ترميز الكيانات وإعادة ربط الإزاحات بالمصدر؛ وتُتخطى التعبيرات الديناميكية والقوالب الحرفية. ولأن قيمة السمة لا تحتمل وسوماً، تستخدم إصلاحاتها U+2066 / U+2069 داخل القيمة بدل `<bdi>`.
-- **HTML**: تُفحص كتل `<style>` وسمات `style="…"` على عناصر RTL بحثاً عن CSS الفيزيائي؛ وتبقى نصوص `script` و`style` و`noscript` و`template` والعقد المخفية والسمات غير المرئية مستبعدة من فحوص النص العادي.
+- <span dir="ltr">**Markdown/MDX**</span>: تُفحص أسطر النص العادي؛ وتُتخطى كتل الشيفرة المسوّرة والشيفرة المضمّنة ووجهات الروابط ووسوم HTML/JSX. وتلفّ الإصلاحات الرموز بـ `<bdi dir="ltr">…</bdi>`.
+- <span dir="ltr">**Vue/Svelte**</span>: يُحلَّل القالب كـ HTML (بما في ذلك كتل `<style>`)؛ ويُتخطى محتوى `<script>`.
+- <span dir="ltr">**JSX/TSX**</span>: تُحجب سلاسل JS والقوالب الحرفية والتعليقات؛ ويُفحص نص JSX بـ RTL، وتُدرج الإصلاحات `<bdi dir="ltr">…</bdi>` وهو صالح في JSX. وتُفحص أيضاً القيم الحرفية لسمات `placeholder` و`title` و`alt` (`attr="…"`، `attr='…'`، `attr={"…"}`)، مع فك ترميز الكيانات وإعادة ربط الإزاحات بالمصدر؛ وتُتخطى التعبيرات الديناميكية والقوالب الحرفية. ولأن قيمة السمة لا تحتمل وسوماً، تستخدم إصلاحاتها U+2066 / U+2069 داخل القيمة بدل `<bdi>`.
+- <span dir="ltr">**HTML**</span>: تُفحص كتل `<style>` وسمات `style="…"` على عناصر RTL بحثاً عن CSS الفيزيائي؛ وتبقى نصوص `script` و`style` و`noscript` و`template` والعقد المخفية والسمات غير المرئية مستبعدة من فحوص النص العادي.
 
 | الخيار | الأثر |
 |---|---|
@@ -142,11 +154,15 @@ node bin/bidi-lens.js [paths...] [options]
 
 يُصلح `--fix` المصدر بدل أن يكتفي بوصف المشكلة:
 
+<div dir="ltr" align="left">
+
 ```sh
 bidi-lens ar/ --fix              # rewrite files
 bidi-lens ar/ --fix-dry-run      # preview: "would fix ..."
 bidi-lens ar/ --fix --max-warnings 0   # fix, then fail if warnings remain
 ```
+
+</div>
 
 ما يفعله كل إصلاح:
 
@@ -160,6 +176,8 @@ bidi-lens ar/ --fix --max-warnings 0   # fix, then fail if warnings remain
 - **`physical-css`** تستبدل الخاصية أو القيمة بمكافئها المنطقي (`margin-left` → `margin-inline-end`، `text-align: left` → `text-align: end`، `float: right` → `float: inline-start`، `left` → `inset-inline-end`، ...).
 
 تُنفَّذ الإصلاحات على مراحل حتى لا يبقى شيء قابل للإصلاح (خمس مراحل على الأكثر)، لأن إصلاحاً واحداً قد يكشف التالي: إضافة `dir="rtl"` إلى كتلة تكشف الرموز غير المعزولة داخلها، وإزالة `dir` غير صالح قد تحوّل `div` إلى كتلة RTL تحتاج اتجاهاً. ولا تُكتب الملفات إلا عندما يتغير محتواها فعلاً، وإصلاح ملف مُصلح سابقاً عملية لا أثر لها.
+
+<div dir="ltr" align="left">
 
 ```text
 tests/fixtures/rtl-tokens.html  4 fixes applied, 2 findings
@@ -175,7 +193,11 @@ tests/fixtures/rtl-tokens.html  4 fixes applied, 2 findings
 ✖ 2 warnings in 1 file (scanned 1, 4 fixed)
 ```
 
+</div>
+
 قبل وبعد لسطر واحد (الفقرة ترث `dir="rtl"` من صفحة عربية؛ وفي صفحة LTR يضيف المصلّح أولاً `dir="rtl"` إلى `<p>`):
+
+<div dir="ltr" align="left">
 
 ```html
 <!-- page is <html lang="ar" dir="rtl"> -->
@@ -186,13 +208,17 @@ tests/fixtures/rtl-tokens.html  4 fixes applied, 2 findings
 <p>راسلنا على <bdi dir="ltr">user@example.com</bdi> أو <bdi dir="ltr">+90 555 123 4567</bdi>.</p>
 ```
 
-`<bdi dir="ltr">` يعزل الرمز عن الفقرة المحيطة بـ RTL، بخلاف `<span dir="ltr">` العادي، و`dir="ltr"` يتجاوز القيمة الافتراضية `auto` لـ `bdi` لأن هذه الرموز لا تملك حرفاً قوياً خاصاً بها. ولفّ البريد الإلكتروني إجراء احترازي: فـ `user@example.com` يُعرض أصلاً من اليسار إلى اليمين في هذه الجملة، لكن العناوين التي تبدأ بأرقام أو تنتهي بها (أو تجاور علامات ترقيم وفواصل أسطر) قد يعيد ترتيبها دون عزل، لذا يلفّ المصلّح الصنف كله باتساق. أما النطاقات فتُترك كما كُتبت؛ فاتجاهها خيار اصطلاحي.
+</div>
+
+<span dir="ltr">`<bdi dir="ltr">`</span> يعزل الرمز عن الفقرة المحيطة بـ RTL، بخلاف `<span dir="ltr">` العادي، و`dir="ltr"` يتجاوز القيمة الافتراضية `auto` لـ `bdi` لأن هذه الرموز لا تملك حرفاً قوياً خاصاً بها. ولفّ البريد الإلكتروني إجراء احترازي: فـ `user@example.com` يُعرض أصلاً من اليسار إلى اليمين في هذه الجملة، لكن العناوين التي تبدأ بأرقام أو تنتهي بها (أو تجاور علامات ترقيم وفواصل أسطر) قد يعيد ترتيبها دون عزل، لذا يلفّ المصلّح الصنف كله باتساق. أما النطاقات فتُترك كما كُتبت؛ فاتجاهها خيار اصطلاحي.
 
 القواعد المعطّلة في الإعدادات (`"off"`) لا تُطبّق، والقواعد التي لها تجاوز خطورة تحتفظ بتلك الخطورة في التقرير المتبقي. ويطبع `--fix-dry-run` القائمة نفسها بصيغة `would fix` ولا يكتب أبداً. راجع الفرق (diff) كأي codemod آخر قبل الإيداع.
 
 ### التعطيل المضمّن
 
 اكتم نتائج محددة دون تعطيل قاعدة للمشروع كله:
+
+<div dir="ltr" align="left">
 
 ```html
 <!-- bidi-lens-disable-next-line unisolated-token -->
@@ -202,9 +228,13 @@ tests/fixtures/rtl-tokens.html  4 fixes applied, 2 findings
 <!-- bidi-lens-enable -->
 ```
 
-`bidi-lens-disable-line` يكتم سطر التعليق نفسه. احذف أسماء القواعد لكتم كل القواعد. وتعليقات CSS (`/* bidi-lens-disable-next-line physical-css */`) وتعليقات JSX (`{/* bidi-lens-disable-next-line */}` أو `// bidi-lens-...`) تدعم التوجيهات نفسها. والنتائج المكتومة لا تُصلح تلقائياً.
+</div>
+
+<span dir="ltr">`bidi-lens-disable-line`</span> يكتم سطر التعليق نفسه. احذف أسماء القواعد لكتم كل القواعد. وتعليقات CSS (`/* bidi-lens-disable-next-line physical-css */`) وتعليقات JSX (`{/* bidi-lens-disable-next-line */}` أو `// bidi-lens-...`) تدعم التوجيهات نفسها. والنتائج المكتومة لا تُصلح تلقائياً.
 
 ### خطوط الأساس، والتغييرات فقط، وSARIF، وTrojan Source
+
+<div dir="ltr" align="left">
 
 ```sh
 # Record existing findings once, then fail CI only on new ones
@@ -218,15 +248,19 @@ bidi-lens . --changed-only --since origin/main --sarif > bidi-lens.sarif
 bidi-lens src --trojan-source
 ```
 
+</div>
+
 تستخدم بصمات ملف الأساس الملف والقاعدة والرمز/أداة التحكم/الخاصية ونص السطر المطبَّع (لا أرقام الأسطر)، مع أعداد للتكرارات. ويبلّغ `--trojan-source` عن LRM/RLM/ALM والتضمينات والتجاوزات والعوازل وPDF/PDI كأخطاء؛ وهو للقراءة فقط ولا يمكن جمعه مع `--fix`.
 
 يشغّل إجراء GitHub المركّب (`action.yml`) وخطاف ما قبل الإيداع (`.pre-commit-hooks.yaml`) واجهة CLI نفسها.
 
 ### خادم اللغة (LSP)
 
-`bidi-lens-lsp` (يُثبَّت مع حزمة npm) خادم LSP بلا اعتماديات يعمل عبر stdio لأي عميل محرر. يدعم مزامنة المستند الكاملة، وينشر التشخيصات لـ HTML وCSS وMarkdown/MDX وVue وSvelte وJSX/TSX، ويقدّم الإصلاحات السريعة، وإصلاح اصطلاح النطاق الصريح غير المفضّل، وإجراء المصدر `source.fixAll.bidiLens`. ويقرأ `bidi-lens.config.json` من جذر مساحة العمل المهيّأة.
+<span dir="ltr">`bidi-lens-lsp`</span> (يُثبَّت مع حزمة npm) خادم LSP بلا اعتماديات يعمل عبر stdio لأي عميل محرر. يدعم مزامنة المستند الكاملة، وينشر التشخيصات لـ HTML وCSS وMarkdown/MDX وVue وSvelte وJSX/TSX، ويقدّم الإصلاحات السريعة، وإصلاح اصطلاح النطاق الصريح غير المفضّل، وإجراء المصدر `source.fixAll.bidiLens`. ويقرأ `bidi-lens.config.json` من جذر مساحة العمل المهيّأة.
 
 مثال لـ Neovim (`init.lua`):
+
+<div dir="ltr" align="left">
 
 ```lua
 vim.lsp.start({
@@ -236,9 +270,13 @@ vim.lsp.start({
 })
 ```
 
+</div>
+
 ### الإعدادات
 
-`bidi-lens.config.json`:
+ملف `bidi-lens.config.json`:
+
+<div dir="ltr" align="left">
 
 ```json
 {
@@ -252,19 +290,23 @@ vim.lsp.start({
 }
 ```
 
+</div>
+
 قيم القواعد: `"off"`، `"warning"`، `"error"` (وكذلك `"warn"` والأرقام `0`/`1`/`2` بأسلوب ESLint). تُبلَّغ أسماء القواعد غير المعروفة والخطورات غير المعروفة كأخطاء استخدام كي لا تمر الأخطاء المطبعية بصمت دون أثر. و`language` هي `"en"` أو `"ar"`. وأعلام CLI تتجاوز قيم الإعدادات.
 
 ### اللغات (الإنجليزية / العربية)
 
 التقرير وأوصاف الإصلاحات ورسائل JSON ونافذة إضافة المتصفح وتشخيصات VS Code متاحة بالإنجليزية والعربية.
 
-- **CLI**: `bidi-lens ar/ --lang ar`، أو اضبط `"language": "ar"` في الإعدادات. الافتراضي هو الإنجليزية. و`--lang` يتجاوز الإعدادات. وتبقى أسماء القواعد والخطورات ومفاتيح JSON وأسماء الخيارات بالإنجليزية كي تظل المخرجات القابلة للقراءة آلياً وسكربتات CI مستقرة؛ ولا يُترجم إلا `message` و`suggestion` و`description` الخاصة بالإصلاح، وهي ما يقرأه الإنسان.
+- <span dir="ltr">**CLI**</span>: <span dir="ltr">`bidi-lens ar/ --lang ar`</span>، أو اضبط `"language": "ar"` في الإعدادات. الافتراضي هو الإنجليزية. و`--lang` يتجاوز الإعدادات. وتبقى أسماء القواعد والخطورات ومفاتيح JSON وأسماء الخيارات بالإنجليزية كي تظل المخرجات القابلة للقراءة آلياً وسكربتات CI مستقرة؛ ولا يُترجم إلا `message` و`suggestion` و`description` الخاصة بالإصلاح، وهي ما يقرأه الإنسان.
 - **إضافة المتصفح**: في النافذة المنبثقة زر لغة (`ع` / `EN`) في الرأس. وعند أول تشغيل تتبع لغة المتصفح (فالمتصفحات العربية تحصل على العربية)، ثم تتذكر اختيارك في `localStorage`. والتحويل إلى العربية يقلب النافذة المنبثقة إلى RTL ويترجم الواجهة والنتائج واقتراحات الإصلاح وJSON المنسوخ.
-- **VS Code**: `bidiLens.language` (`auto`، `en`، `ar`) يعرّب رسائل التشخيص وعناوين الإصلاح السريع. و`auto` يتبع لغة عرض VS Code، ثم `language` في `bidi-lens.config.json`، ثم الإنجليزية.
+- <span dir="ltr">**VS Code**</span>: `bidiLens.language` (`auto`، `en`، `ar`) يعرّب رسائل التشخيص وعناوين الإصلاح السريع. و`auto` يتبع لغة عرض VS Code، ثم `language` في `bidi-lens.config.json`، ثم الإنجليزية.
 
 تتبع الأعداد العربية قواعد الجمع العربية (`خطأ واحد`، `خطآن`، `3 أخطاء`، `11 خطأً`)، لا صيغة عامة `n + s`.
 
 ### مخرجات JSON
+
+<div dir="ltr" align="left">
 
 ```json
 {
@@ -291,6 +333,8 @@ vim.lsp.start({
 }
 ```
 
+</div>
+
 تضيف نتائج CSS حقلاً `selector` يسمّي المحدد المحصور بـ RTL. وتضيف نتائج أدوات التحكم `control` و`controlKind` (`unclosed`، `unmatched-close`، `override`). ومع `--fix` أو `--fix-dry-run`، يحصي `summary.fixed` الإصلاحات المطبَّقة (أو المتاحة)، ولكل نتيجة مصفوفة `fixes` من `{ rule, description }`؛ ثم تحمل `findings` ما تبقى. ومع `--lang ar`، لا تكون بالعربية إلا `message` و`suggestion` و`description` الخاصة بالإصلاح؛ أما أسماء القواعد والخطورات ومفاتيح JSON وقيم `token` فتبقى ثابتة.
 
 ## إضافة VS Code
@@ -301,31 +345,45 @@ vim.lsp.start({
 
 ثبّت **Bidi Lens** من [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=ha-ni12.bidi-lens): افتح **Extensions** في VS Code (`Ctrl+Shift+X`)، وابحث عن **Bidi Lens**، وانقر **Install**، أو شغّل:
 
+<div dir="ltr" align="left">
+
 ```sh
 code --install-extension ha-ni12.bidi-lens
 ```
 
+</div>
+
 أو دون اتصال أو من أحد الإصدارات، نزّل `bidi-lens-0.5.2.vsix` من [إصدار v0.5.2](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.2) وثبّته:
+
+<div dir="ltr" align="left">
 
 ```sh
 code --install-extension bidi-lens-0.5.2.vsix
 ```
+
+</div>
 
 أو شغّل **Extensions → … → Install from VSIX…** في VS Code. ومن نسخة مستنسخة، يبني `npm run pack:vscode` الملف `release/bidi-lens-<version>.vsix`.
 
 ### ما تفعله
 
 - **التشخيصات** في لوحة Problems للمستندات المفتوحة `.html` و`.htm` و`.xhtml` و`.css` و`.md` و`.mdx` و`.vue` و`.svelte` و`.jsx` و`.tsx` (بما في ذلك المخازن المؤقتة غير المحفوظة)، باستخدام القواعد الساكنة نفسها التي تستخدمها CLI. ويرتبط كل تشخيص بصفحة قاعدته على الموقع. وتُضمّن السلاسل الحرفية لسمات `placeholder` و`title` و`alt` في JSX/TSX.
-- **Quick Fix** (مصباح الإصلاح) لكل إصلاح آمن: لف الرموز بـ `<bdi dir="ltr">` (أو U+2066/U+2069 في `placeholder`/`title`/`alt`، في HTML وفي سلاسل سمات JSX/TSX الحرفية)، وإغلاق أدوات تحكم bidi أو إزالتها، وإضافة `dir="rtl"` إلى صفحات RTL وكتلها، وإزالة `dir` غير الصالح، وإعادة كتابة CSS الفيزيائي في نطاقات RTL.
-- **Bidi Lens: Fix all safe issues in this file** في لوحة الأوامر وفي قائمة سياق المحرر، أو كإجراء شيفرة `source.fixAll.bidiLens`. وتُبلَّغ `flipped-range` وتجاوزات bidi لكنها لا تتغير تلقائياً أبداً إلا إذا فُعّل `bidiLens.fixRanges`.
+- <span dir="ltr">**Quick Fix**</span> (مصباح الإصلاح) لكل إصلاح آمن: لف الرموز بـ `<bdi dir="ltr">` (أو U+2066/U+2069 في `placeholder`/`title`/`alt`، في HTML وفي سلاسل سمات JSX/TSX الحرفية)، وإغلاق أدوات تحكم bidi أو إزالتها، وإضافة `dir="rtl"` إلى صفحات RTL وكتلها، وإزالة `dir` غير الصالح، وإعادة كتابة CSS الفيزيائي في نطاقات RTL.
+- <span dir="ltr">**Bidi Lens: Fix all safe issues in this file**</span> في لوحة الأوامر وفي قائمة سياق المحرر، أو كإجراء شيفرة `source.fixAll.bidiLens`. وتُبلَّغ `flipped-range` وتجاوزات bidi لكنها لا تتغير تلقائياً أبداً إلا إذا فُعّل `bidiLens.fixRanges`.
 - **إصلاح سريع صريح للنطاقات**: إجراء غير مفضّل `wrap … in <bdi dir="ltr">` على تشخيصات `flipped-range` يتيح لك تطبيق اصطلاح LTR عن قصد دون تفعيله لكل إصلاح.
-- **Bidi Lens: Scan workspace** يفحص ملفات HTML/CSS/Markdown/Vue/Svelte/JSX/TSX المغلقة في لوحة Problems مع مؤشر تقدم وعدد إجمالي.
+- <span dir="ltr">**Bidi Lens: Scan workspace**</span> يفحص ملفات HTML/CSS/Markdown/Vue/Svelte/JSX/TSX المغلقة في لوحة Problems مع مؤشر تقدم وعدد إجمالي.
 - **شريط الحالة** يعرض عدد نتائج الملف النشط (النقر يفتح Problems)، وبجانبه زر **Docs** صغير يفتح دليل الاستخدام بالإنجليزية أو العربية (متاح أيضاً كـ **Bidi Lens: Open documentation**).
-- **الإصلاح عند الحفظ** عبر إعداد إجراءات الشيفرة القياسي في VS Code:
+- **الإصلاح عند الحفظ** عبر إعداد إجراءات الشيفرة القياسي في VS Code.
 
-  ```json
-  { "editor.codeActionsOnSave": { "source.fixAll.bidiLens": "explicit" } }
-  ```
+لتفعيل الإصلاح عند الحفظ، أضف هذا إلى إعدادات VS Code:
+
+<div dir="ltr" align="left">
+
+```json
+{ "editor.codeActionsOnSave": { "source.fixAll.bidiLens": "explicit" } }
+```
+
+</div>
 
 ### الإعدادات
 
@@ -372,8 +430,8 @@ code --install-extension bidi-lens-0.5.2.vsix
 
 ### الأذونات والخصوصية
 
-- `activeTab` و`scripting`: حقن النواة عند فتح النافذة المنبثقة والنقر على Scan أو Fix page، وتطبيق وضع موقع على التبويب المفتوح.
-- `storage`: تذكّر أوضاع المواقع وإعداد "الإصلاح التلقائي افتراضياً" (ولا شيء غير ذلك).
+- <span dir="ltr">`activeTab`</span> و<span dir="ltr">`scripting`</span>: حقن النواة عند فتح النافذة المنبثقة والنقر على Scan أو Fix page، وتطبيق وضع موقع على التبويب المفتوح.
+- <span dir="ltr">`storage`</span>: تذكّر أوضاع المواقع وإعداد "الإصلاح التلقائي افتراضياً" (ولا شيء غير ذلك).
 - **أذونات المضيف الاختيارية** (`http://*/*`، `https://*/*`): لا يُمنح شيء عند التثبيت. ويُطلب منشأ ضيق لكل موقع فقط عند اختيار الإصلاح التلقائي أو فرض RTL لذلك الموقع، ويُزال عند اختيار إيقاف. وتُطلب مناشئ http(s) الواسعة فقط عند تحديد "الإصلاح التلقائي افتراضياً"، وتُزال عند إلغاء تحديده (وتحتفظ المواقع الصريحة بمناشئها الضيقة حيث يحتفظ بها Chrome). ولا يوجد سكربت محتوى `<all_urls>` في المانيفست.
 - بلا عامل خلفية، وبلا طلبات شبكة. كل شيء يحدث محلياً في التبويب؛ والمخرج الوحيد هو ما تنسخه إلى الحافظة.
 
@@ -387,7 +445,7 @@ code --install-extension bidi-lens-0.5.2.vsix
 
 ## القيود
 
-- **`dir` يُقرأ من الترميز فقط.** اتجاه CSS `direction` / `unicode-bidi` الذي يغيّر اتجاه كتلة دون سمة `dir` لا تراه إلا إضافة المتصفح.
+- **<span dir="ltr">`dir`</span> يُقرأ من الترميز فقط.** اتجاه CSS `direction` / `unicode-bidi` الذي يغيّر اتجاه كتلة دون سمة `dir` لا تراه إلا إضافة المتصفح.
 - **محلل HTML متسامح لا مكتمل المواصفة.** يتعامل مع التعليقات وعناصر النص الخام (`script`، `style`، `textarea`، ...) والعناصر الفراغية والإغلاق الضمني لـ `p`/`li`/خلايا الجدول والكيانات المسمّاة والرقمية. وقد يزيح التداخل المشوّه سطراً مُبلَّغاً عنه أو يفوّت بنية. ووضع DOM هو الوضع الدقيق.
 - **الإصلاح التلقائي آلي ومحدود النطاق.** يصلح `--fix` القواعد المدرجة في الجدول ولا شيء غيرها. أما التجاوزات والنطاقات ذات الشرطة المحايدة و`dir="ltr"` الصريح على `<html>` و`text-align` المحسوب وأي شيء يولّده JavaScript فتُترك لإنسان. راجع الفرق كأي codemod قبل الإيداع.
 - **"إصلاح الصفحة" لكل تبويب ومؤقت.** يغيّر DOM الحيّ للتبويب الحالي فقط؛ فالزوار الآخرون ومصدر الموقع لا يتأثران، وإعادة التحميل تعيد الصفحة الأصلية، وقد يلغي إطار عمل يعيد عرض النص أثره (انقر إصلاح الصفحة مجدداً، أو فعّل الإصلاح التلقائي للموقع). ويعيد مبدّل قبل / بعد تشغيل جلسة الإصلاح المسجلة؛ ولا يتراجع عن تعديلات أجرتها الصفحة نفسها بعد الإصلاح. ولا يمكنه تغيير ملفات CSS الخارجية؛ بل يصلح المحاذاة بضبط `text-align: start` مضمّن.
@@ -401,12 +459,16 @@ code --install-extension bidi-lens-0.5.2.vsix
 
 ## التحزيم والإصدار
 
+<div dir="ltr" align="left">
+
 ```sh
 npm run pack:extension   # validate extension/ and build release/bidi-lens-extension-<version>.zip
 npm run pack:vscode      # stage the shared core and build release/bidi-lens-<version>.vsix
 npm run pack:firefox     # build release/bidi-lens-firefox-<version>.zip (Firefox MV3)
 npm run release          # Chrome zip + Firefox zip + VS Code VSIX + npm tarball
 ```
+
+</div>
 
 - حزمة zip لإضافة المتصفح هي ملف الرفع إلى Chrome Web Store (أو فك الضغط / Load unpacked لتثبيت محلي). وتحتوي ملفات التشغيل فقط؛ وتُستبعد مصادر أيقونات SVG.
 - تجمع حزمة VSIX الخاصة بـ VS Code النواة المشتركة تحت `vscode/vendor/` (مولّدة ومتجاهلة في git) وتُرفق بإصدار GitHub.
@@ -417,6 +479,8 @@ npm run release          # Chrome zip + Firefox zip + VS Code VSIX + npm tarball
 
 ## التطوير
 
+<div dir="ltr" align="left">
+
 ```sh
 npm test             # unit + CLI tests (node:test, no dependencies)
 npm run self         # dogfood: lint the extension's own HTML
@@ -425,9 +489,13 @@ npm run test:vscode  # real VS Code extension-host check (temp profile; needs `c
 npm run bench        # ~1 MB HTML lint/fix timing (informational)
 ```
 
+</div>
+
 بلا اعتماديات وقت تشغيل؛ و`node:test` هو إطار الاختبار الوحيد.
 
 ### البنية
+
+<div dir="ltr" align="left">
 
 ```text
 bin/bidi-lens.js        CLI entry point
@@ -476,6 +544,8 @@ docs/                   static project website (English + Arabic), served by Git
 release/                generated artifacts (git-ignored)
 ```
 
+</div>
+
 محرك القواعد سكربتات كلاسيكية عادية معلّقة على `globalThis.BidiLens`، لذا تحقن الإضافة الملفات نفسها في الصفحات ويستوردها Node دون أي مجمّع.
 
 ### فحص شامل من الطرف إلى الطرف
@@ -496,12 +566,12 @@ release/                generated artifacts (git-ignored)
 
 ## أعمال سابقة
 
-- [`BiDi`](https://chromewebstore.google.com/detail/bidi/maeehdhikmgcanijjfbfpmjboekddcdm) ([ekrako/bidi](https://github.com/ekrako/bidi), MIT): مبدّل اتجاه لكل موقع (`None` / `Auto` / `Full RTL`) يضبط الاتجاه على العناصر ذات الأغلبية RTL. ويغطي Bidi Lens وضعي الإصلاح التلقائي / فرض RTL المتداخلين لكل موقع، لكنه فاحص ومصلّح تلقائي محافظ أولاً: نتائج وتقارير، وإصلاحات bidi على مستوى الرمز (عوازل، وأدوات تحكم، وتجاوزات)، وإبلاغ عن اتجاه النطاقات، وفرق قبل / بعد، وواجهة عربية، وCLI وإضافة VS Code للمحررات وCI.
+- <span dir="ltr">[`BiDi`](https://chromewebstore.google.com/detail/bidi/maeehdhikmgcanijjfbfpmjboekddcdm) ([ekrako/bidi](https://github.com/ekrako/bidi), MIT)</span>: مبدّل اتجاه لكل موقع (`None` / `Auto` / `Full RTL`) يضبط الاتجاه على العناصر ذات الأغلبية RTL. ويغطي Bidi Lens وضعي الإصلاح التلقائي / فرض RTL المتداخلين لكل موقع، لكنه فاحص ومصلّح تلقائي محافظ أولاً: نتائج وتقارير، وإصلاحات bidi على مستوى الرمز (عوازل، وأدوات تحكم، وتجاوزات)، وإبلاغ عن اتجاه النطاقات، وفرق قبل / بعد، وواجهة عربية، وCLI وإضافة VS Code للمحررات وCI.
 - [`rtl-lint`](https://www.npmjs.com/package/rtl-lint): خصائص CSS/Tailwind الفيزيائية، و`dir`، والأيقونات.
 - [`bidi-guard`](https://www.npmjs.com/package/bidi-guard): قواعد CSS/البنية لـ React وNext وVue وSvelte وTailwind، مع إصلاح تلقائي.
 - `rtlcheck`: تدقيق تخطيط/تجاوز قائم على Playwright.
 
-Bidi Lens هو النظير على مستوى المحتوى: ترتيب القراءة، والنطاقات المفصولة بعلامات محايدة، والرموز غير المعزولة، وتوازن أدوات التحكم، والشريحة الضيقة من CSS حيث يجعل نطاق RTL الصريح الخاصية الفيزيائية خطأً.
+<span dir="ltr">Bidi Lens</span> هو النظير على مستوى المحتوى: ترتيب القراءة، والنطاقات المفصولة بعلامات محايدة، والرموز غير المعزولة، وتوازن أدوات التحكم، والشريحة الضيقة من CSS حيث يجعل نطاق RTL الصريح الخاصية الفيزيائية خطأً.
 
 ## الترخيص
 
