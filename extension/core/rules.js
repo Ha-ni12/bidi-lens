@@ -108,14 +108,22 @@
       }
     }
 
-    // Tokens only matter when they run against RTL text. A token alone in an
-    // RTL block has nothing to reorder against; a token in a block with Arabic
-    // siblings does, even when the token is its own text node.
-    if (surface.dir === "rtl" && (chars.hasRTL(text) || surface.blockHasRTL)) {
+    // Tokens only matter when they run against RTL text. A token in a block
+    // with Arabic siblings does, even when the token is its own text node.
+    // Number groups and neutral-dash ranges are ordered by the paragraph
+    // direction on their own, so a phone-only block inside an RTL page still
+    // flips ("444 22 28" -> "28 22 444") without any RTL character next to
+    // it. Lone email/URL/domain tokens are a single LTR run and stay skipped
+    // without RTL context.
+    var hasRtlContext = chars.hasRTL(text) || surface.blockHasRTL;
+    if (surface.dir === "rtl") {
       var isolated = tokens.findIsolatedRanges(text);
       var found = tokens.findTokens(text);
       for (var i = 0; i < found.length; i++) {
         var t = found[i];
+        if (!hasRtlContext && (t.type === "email" || t.type === "url" || t.type === "domain")) {
+          continue;
+        }
         if (tokens.isIsolated(t, isolated)) continue;
         if ((t.type === "range" || t.type === "number" || t.type === "phone") &&
             priorStrongIsLTR(text, t.start)) {

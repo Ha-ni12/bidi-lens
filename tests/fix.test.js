@@ -86,6 +86,34 @@ test("fixSource repairs a missing page dir, then the tokens it uncovers", () => 
   assert.deepEqual(fixed.applied.map((f) => f.rule), ["page-direction", "unisolated-token"]);
 });
 
+test("fixSource isolates lone numbers and adds the page dir first when both are missing", () => {
+  const fixed = fixSource(fixture("rtl-lone-numbers.html"), ".html");
+  assert.equal(fixed.applied.length, 4);
+  assert.deepEqual(fixed.remaining.map((f) => [f.rule, f.token]), [["flipped-range", "1–9"]]);
+  assert.match(fixed.source, /<p>اتصل <bdi dir="ltr">444 22 28<\/bdi><\/p>/);
+  assert.match(fixed.source, /<p><bdi dir="ltr">444 22 28<\/bdi><\/p>/);
+  assert.match(fixed.source, /<a href="tel:4442228"><bdi dir="ltr">444 22 28<\/bdi><\/a>/);
+  assert.match(fixed.source, /<p><bdi dir="ltr">\+90 555 123 4567<\/bdi><\/p>/);
+  // Existing isolates, explicit LTR blocks, the safe hyphen range and the lone
+  // domain are untouched; the neutral-dash range stays report-only.
+  assert.match(fixed.source, /<p><bdi dir="ltr">444 22 28<\/bdi><\/p>\n  <p dir="ltr">444 22 28<\/p>/);
+  assert.equal((fixed.source.match(/<bdi dir="ltr">444 22 28<\/bdi>/g) || []).length, 4);
+  assert.match(fixed.source, /<p>المدة 1–9<\/p>/);
+  assert.match(fixed.source, /<p>الفترة 2026-2027<\/p>/);
+  assert.equal(fixSource(fixed.source, ".html").applied.length, 0);
+
+  // The ankara-style flow: an RTL page without dir and a phone-only block.
+  // Fixing the page uncovers the digit group, which the same pass isolates.
+  const page = fixSource(
+    `<!doctype html>\n<html lang="ar">\n<body><p><a href="tel:4442228">444 22 28</a></p></body>\n</html>\n`,
+    ".html"
+  );
+  assert.deepEqual(page.applied.map((f) => f.rule), ["page-direction", "flipped-number"]);
+  assert.deepEqual(page.remaining, []);
+  assert.match(page.source, /<html lang="ar" dir="rtl">/);
+  assert.match(page.source, /<a href="tel:4442228"><bdi dir="ltr">444 22 28<\/bdi><\/a>/);
+});
+
 test("an explicit dir=ltr on <html> is reported but never auto-changed", () => {
   const source = `<!doctype html>\n<html lang="ar" dir="ltr">\n<body><p>مرحبا بالعالم</p></body>\n</html>\n`;
   const fixed = fixSource(source, ".html");

@@ -311,6 +311,14 @@ async function phaseDomScanner(port, server, browser) {
     "rtl-text-align:warning:div#align-bad.ltr-left"
   ]);
 
+  // Standalone number groups and ranges follow the paragraph direction even
+  // with no RTL text in their own block; a lone domain still does not.
+  await scan(`${origin}/bidi-lens/tests/fixtures/lone-dom.html`, [
+    "flipped-number:warning:444 22 28",
+    "flipped-number:warning:+90 555 123 4567",
+    "flipped-range:warning:1–9"
+  ]);
+
   await scan(`${origin}/bidi-lens/tests/fixtures/bad-page.html`, [
     "page-direction:error:html"
   ]);
@@ -462,6 +470,33 @@ async function phaseDomFixer(port, server, browser) {
   } finally {
     cdp.close();
     await closeTarget(browser, target.id);
+  }
+
+  // Standalone digit groups in a page without dir are uncovered after the
+  // page-direction fix, then isolated in the same pass.
+  {
+    const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/fix-lone-dom.html`);
+    try {
+      const before = await pageFindings(cdp);
+      assert.deepEqual(summarize(before), ["page-direction:error:html"]);
+      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage())"));
+      assert.equal(fixed.applied, 3);
+      assert.deepEqual(fixed.findings, []);
+      const after = JSON.parse(await cdp.eval(`JSON.stringify({
+        tel: document.querySelector("#tel a").textContent,
+        lone: document.getElementById("lone").textContent,
+        email: document.getElementById("email").textContent,
+        safe: document.getElementById("safe").textContent
+      })`));
+      assert.equal(after.tel, "\u2066444 22 28\u2069");
+      assert.equal(after.lone, "\u2066+90 555 123 4567\u2069");
+      assert.equal(after.email, "user@example.com");
+      assert.equal(after.safe, "444 22 28");
+      console.log("  ok  DOM fixer on fix-lone-dom.html: page dir + two lone number groups fixed");
+    } finally {
+      cdp.close();
+      await closeTarget(browser, target.id);
+    }
   }
 }
 

@@ -113,6 +113,29 @@ test("evaluateTextSurface finds tokens only against RTL text", () => {
   assert.deepEqual(rtl("راسلنا \u2066user@example.com\u2069 الآن"), []);
 });
 
+test("evaluateTextSurface checks numbers and ranges that flip from paragraph direction alone", () => {
+  const rulesOf = (text, extra = {}) =>
+    rules.evaluateTextSurface({ text, dir: "rtl", ...extra }).map((f) => f.rule);
+
+  // Measured in Chromium: with no RTL character in the text or its block,
+  // an RTL paragraph still reorders space-separated digit groups, phones
+  // with a leading + and neutral-dash ranges.
+  assert.deepEqual(rulesOf("444 22 28"), ["flipped-number"]);
+  assert.deepEqual(rulesOf("+90 555 123 4567"), ["flipped-number"]);
+  assert.deepEqual(rulesOf("1–9"), ["flipped-range"]);
+  assert.deepEqual(rulesOf("(2020–2024)", { blockHasRTL: false }), ["flipped-range"]);
+
+  // An ASCII hyphen joins the digits into one LTR run, so it stays clean.
+  assert.deepEqual(rulesOf("2026-2027"), []);
+  // Lone LTR-script tokens are a single LTR run and still need RTL context.
+  assert.deepEqual(rulesOf("user@example.com"), []);
+  assert.deepEqual(rulesOf("https://example.org/pricing"), []);
+  assert.deepEqual(rulesOf("user@example.com", { blockHasRTL: true }), ["unisolated-token"]);
+  // An explicit LTR surface, an isolate and an explicit dir="ltr" block never report.
+  assert.deepEqual(rules.evaluateTextSurface({ text: "444 22 28", dir: "ltr" }), []);
+  assert.deepEqual(rulesOf("\u2066444 22 28\u2069"), []);
+});
+
 test("evaluateTextSurface skips digit tokens that follow Latin text (W7)", () => {
   // Measured in Chromium inside an RTL paragraph: these render LTR already.
   const rtl = (text) =>
