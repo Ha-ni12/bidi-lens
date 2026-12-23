@@ -96,56 +96,155 @@
     return elements;
   }
 
+  function tagOf(el) {
+    return String(el.tagName || "").toUpperCase();
+  }
+
+  // Per-scan memo tables. The same elements are visited by the text, attribute
+  // and block passes, and by the incremental auto-fixer, so walking ancestors
+  // and computed styles once per element instead of once per check keeps large
+  // pages responsive.
+  function makeCache() {
+    return {
+      styles: new Map(),
+      skipped: new Map(),
+      codeLike: new Map(),
+      visible: new Map(),
+      block: new Map(),
+      explicitDir: new Map(),
+      textBlock: new Map(),
+      blockText: new Map(),
+      blockRTL: new Map()
+    };
+  }
+
   function styleOf(el, cache) {
-    var style = cache.get(el);
+    var style = cache.styles.get(el);
     if (!style) {
       style = viewOf(el).getComputedStyle(el);
-      cache.set(el, style);
+      cache.styles.set(el, style);
     }
     return style;
   }
 
+  // display:contents elements (including <slot>) have no box of their own, so
+  // checkVisibility() returns false for them even though their text renders.
+  // Walk the ancestor chain for the cases that actually hide a subtree.
+  function contentsVisible(el, cache) {
+    for (var n = el; n && n.nodeType === 1; n = parentElementOf(n)) {
+      var style = styleOf(n, cache);
+      if (style.display === "none") return false;
+      if (style.contentVisibility === "hidden") return false;
+    }
+    return styleOf(el, cache).visibility !== "hidden";
+  }
+
   function isVisible(el, cache) {
     if (!el || el.nodeType !== 1) return false;
+    var hit = cache.visible.get(el);
+    if (hit !== undefined) return hit;
     var style = styleOf(el, cache);
-    if (style.display === "none" || style.visibility === "hidden") return false;
-    if (typeof el.checkVisibility === "function") {
-      return el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
+    var visible;
+    if (style.display === "none" || style.visibility === "hidden") visible = false;
+    else if (style.display === "contents") visible = contentsVisible(el, cache);
+    else if (typeof el.checkVisibility === "function") {
+      visible = el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
+    } else {
+      visible = el.getClientRects().length > 0;
     }
-    return el.getClientRects().length > 0;
+    cache.visible.set(el, visible);
+    return visible;
   }
 
-  function isSkipped(el) {
-    for (var n = el; n && n.nodeType === 1; n = parentElementOf(n)) {
-      if (SKIP_TAGS[n.tagName]) return true;
-      if (n.hasAttribute("hidden")) return true;
-      if (n.getAttribute("aria-hidden") === "true") return true;
+  // Only non-rendered elements are skipped here. aria-hidden affects the
+  // accessibility tree, not what is visible; hidden="" is normally display:none
+  // and is caught by isVisible(), but author CSS may override it.
+  function isSkipped(el, cache) {
+    if (!el || el.nodeType !== 1) return false;
+    var chain = [];
+    var n = el;
+    var skipped = false;
+    while (n && n.nodeType === 1) {
+      var hit = cache.skipped.get(n);
+      if (hit !== undefined) {
+        skipped = hit;
+        break;
+      }
+      chain.push(n);
+      if (SKIP_TAGS[tagOf(n)]) {
+        skipped = true;
+        break;
+      }
+      n = parentElementOf(n);
     }
-    return false;
+    for (var i = 0; i < chain.length; i++) cache.skipped.set(chain[i], skipped);
+    return skipped;
   }
 
-  function isCodeLike(el) {
-    for (var n = el; n && n.nodeType === 1; n = parentElementOf(n)) {
-      if (CODE_TAGS[n.tagName]) return true;
-      if (n.isContentEditable) return true;
+  function isCodeLike(el, cache) {
+    if (!el || el.nodeType !== 1) return false;
+    var chain = [];
+    var n = el;
+    var code = false;
+    while (n && n.nodeType === 1) {
+      var hit = cache.codeLike.get(n);
+      if (hit !== undefined) {
+        code = hit;
+        break;
+      }
+      chain.push(n);
+      if (CODE_TAGS[tagOf(n)] || n.isContentEditable) {
+        code = true;
+        break;
+      }
+      n = parentElementOf(n);
     }
-    return false;
+    for (var i = 0; i < chain.length; i++) cache.codeLike.set(chain[i], code);
+    return code;
   }
 
   function nearestBlock(el, cache) {
-    for (var n = el; n && n.nodeType === 1; n = parentElementOf(n)) {
-      var display = styleOf(n, cache).display;
-      if (BLOCK_DISPLAY[display]) return n;
+    if (!el || el.nodeType !== 1) return null;
+    var chain = [];
+    var n = el;
+    var block = null;
+    while (n && n.nodeType === 1) {
+      if (cache.block.has(n)) {
+        block = cache.block.get(n);
+        break;
+      }
+      chain.push(n);
+      if (BLOCK_DISPLAY[styleOf(n, cache).display]) {
+        block = n;
+        break;
+      }
+      n = parentElementOf(n);
     }
-    return null;
+    for (var i = 0; i < chain.length; i++) cache.block.set(chain[i], block);
+    return block;
   }
 
-  function hasExplicitDir(el) {
+  function hasExplicitDir(el, cache) {
+    if (!el || el.nodeType !== 1) return false;
     var html = document.documentElement;
-    for (var n = el; n && n.nodeType === 1 && n !== html; n = parentElementOf(n)) {
-      if (n.hasAttribute("dir")) return true;
+    var chain = [];
+    var n = el;
+    var explicit = false;
+    while (n && n.nodeType === 1 && n !== html) {
+      var hit = cache.explicitDir.get(n);
+      if (hit !== undefined) {
+        explicit = hit;
+        break;
+      }
+      chain.push(n);
+      if (n.hasAttribute("dir")) {
+        explicit = true;
+        break;
+      }
+      n = parentElementOf(n);
     }
-    return false;
+    for (var i = 0; i < chain.length; i++) cache.explicitDir.set(chain[i], explicit);
+    return explicit;
   }
 
   function dirOf(el, cache) {
@@ -198,16 +297,36 @@
     return out;
   }
 
+  // Ranges are materialised lazily: fix passes scan and re-scan the whole page,
+  // and creating thousands of Range objects for tokens that are about to be
+  // replaced is wasted work. Only painting or focusing a finding needs one.
   function tokenRange(node, start, length) {
     if (!length) return null;
+    return { node: node, start: start, length: length, range: null };
+  }
+
+  function rangeOf(id) {
+    var spec = state.ranges.get(id);
+    if (!spec) return null;
+    if (spec.range) return spec.range;
     try {
-      var range = node.ownerDocument.createRange();
-      range.setStart(node, start);
-      range.setEnd(node, start + length);
+      var range = spec.node.ownerDocument.createRange();
+      range.setStart(spec.node, spec.start);
+      range.setEnd(spec.node, spec.start + spec.length);
+      spec.range = range;
       return range;
     } catch (err) {
       return null;
     }
+  }
+
+  function blockHasRTL(block, cache) {
+    if (!block) return false;
+    var hit = cache.blockRTL.get(block);
+    if (hit !== undefined) return hit;
+    var value = chars.hasRTL(block.textContent || "");
+    cache.blockRTL.set(block, value);
+    return value;
   }
 
   function scanTextNode(node, list, cache) {
@@ -217,11 +336,11 @@
     if (!text || !text.trim()) return;
 
     var block = nearestBlock(parent, cache);
-    var blockRTL = block ? chars.hasRTL(block.textContent || "") : false;
+    var blockRTL = blockHasRTL(block, cache);
     var result = rules.evaluateTextSurface({
       text: text,
       dir: dirOf(parent, cache),
-      kind: isCodeLike(parent) ? "code" : "inline",
+      kind: isCodeLike(parent, cache) ? "code" : "inline",
       blockHasRTL: blockRTL
     });
 
@@ -255,24 +374,20 @@
     }
   }
 
-  function eachMatching(elements, selector, fn) {
-    for (var i = 0; i < elements.length; i++) {
-      var el = elements[i];
-      var match = false;
-      try {
-        match = el.matches(selector);
-      } catch (err) {
-        match = false;
-      }
-      if (match) fn(el);
-    }
-  }
-
   function scanAttributes(elements, list, cache) {
-    eachMatching(elements, "[placeholder], [title], [alt]", function (el) {
-      if (isSkipped(el) || !isVisible(el, cache)) return;
+    for (var e = 0; e < elements.length; e++) {
+      var el = elements[e];
+      var hasTextAttr = false;
       for (var a = 0; a < TEXT_ATTRS.length; a++) {
-        var name = TEXT_ATTRS[a];
+        if (el.hasAttribute(TEXT_ATTRS[a])) {
+          hasTextAttr = true;
+          break;
+        }
+      }
+      if (!hasTextAttr) continue;
+      if (isSkipped(el, cache) || !isVisible(el, cache)) continue;
+      for (var ai = 0; ai < TEXT_ATTRS.length; ai++) {
+        var name = TEXT_ATTRS[ai];
         if (!el.hasAttribute(name)) continue;
         var text = el.getAttribute(name);
         if (!text) continue;
@@ -308,13 +423,16 @@
           });
         }
       }
-    });
+    }
   }
 
   // The block's own text, ignoring subtrees that set their own direction.
   // Counting those would judge a container (say, a row of buttons) by text
-  // that already renders under an explicit dir of its own.
-  function blockText(el) {
+  // that already renders under an explicit dir of its own. Results are
+  // memoised per scan because nested containers otherwise re-walk the same
+  // subtrees (quadratic on deep pages).
+  function blockText(el, cache) {
+    var memo = cache.blockText;
     function collectChildren(parent) {
       var out = "";
       for (var c = parent.firstChild; c; c = c.nextSibling) out += collect(c);
@@ -324,74 +442,120 @@
       if (node.nodeType === 3) return node.nodeValue || "";
       if (node.nodeType === 11) return collectChildren(node);
       if (node.nodeType !== 1) return "";
-      if (node !== el) {
-        if (node.hasAttribute("dir") || SKIP_TAGS[node.tagName]) return "";
-        if (node.hasAttribute("hidden")) return "";
+      var cached = memo.get(node);
+      if (cached !== undefined) return cached;
+      var tag = tagOf(node);
+      var out = "";
+      if (!node.hasAttribute("dir") && !SKIP_TAGS[tag] && !node.hasAttribute("hidden")) {
+        if (tag === "SLOT" && typeof node.assignedNodes === "function") {
+          // A slot renders its assigned light-DOM nodes, not its own children
+          // (unless there are no assignments, in which case fallback content).
+          var assigned = node.assignedNodes({ flatten: true });
+          if (assigned.length) {
+            for (var s = 0; s < assigned.length; s++) out += collect(assigned[s]);
+          } else {
+            out = collectChildren(node);
+          }
+        } else if (node.shadowRoot) {
+          out = collectChildren(node.shadowRoot);
+        } else {
+          out = collectChildren(node);
+        }
       }
-      var out = node.shadowRoot ? collectChildren(node.shadowRoot) : "";
-      out += collectChildren(node);
+      memo.set(node, out);
       return out;
     }
-    return collect(el);
+    // The block itself is the root even if it carries dir/hidden; only its
+    // descendants are gated. A shadow host renders its shadow tree (slots pull
+    // in assigned light-DOM content), not its unassigned light children.
+    if (el.shadowRoot) return collectChildren(el.shadowRoot);
+    return collectChildren(el);
   }
 
   // A leaf text block: a block-level element whose element children are all
   // inline. The text-only page fix uses this so dir="rtl" lands on headings,
   // paragraphs and buttons, never on layout containers (flex/grid sections).
   function isTextBlock(el, cache) {
+    var hit = cache.textBlock.get(el);
+    if (hit !== undefined) return hit;
+    var leaf = true;
     for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
-      if (BLOCK_DISPLAY[styleOf(c, cache).display]) return false;
+      var display = styleOf(c, cache).display;
+      if (BLOCK_DISPLAY[display] || (display === "contents" && !isTextBlock(c, cache))) {
+        leaf = false;
+        break;
+      }
     }
-    return true;
+    cache.textBlock.set(el, leaf);
+    return leaf;
   }
 
   function scanBlocks(elements, list, cache, skipBlockDirection, leafOnly) {
-    eachMatching(elements, "*", function (el) {
+    for (var e = 0; e < elements.length; e++) {
+      var el = elements[e];
       // <body>/<html> are the page container, not a content block: flagging
       // them would turn a single Arabic paragraph on an English page into a
       // page-level finding.
-      if (el === document.body || el === document.documentElement) return;
-      if (isSkipped(el) || !isVisible(el, cache)) return;
-      if (isCodeLike(el)) return;
-      if (leafOnly && !isTextBlock(el, cache)) return;
+      if (el === document.body || el === document.documentElement) continue;
+      if (isSkipped(el, cache) || !isVisible(el, cache)) continue;
+      if (isCodeLike(el, cache)) continue;
 
       var display = styleOf(el, cache).display;
-      if (!BLOCK_DISPLAY[display]) return;
+      if (!BLOCK_DISPLAY[display]) continue;
 
-      var text = blockText(el).trim();
-      if (text.length < 4) return;
-
+      // Leaf-only applies to adding dir="rtl" (which changes a container's
+      // layout); a left-alignment repair is safe on any block and must not be
+      // dropped just because the block has block-level children.
+      var leaf = !leafOnly || isTextBlock(el, cache);
       var dir = dirOf(el, cache);
+      var alignLeft = styleOf(el, cache).textAlign === "left";
+      var explicit = hasExplicitDir(el, cache);
+
+      // Only collect the block's whole subtree text when a rule can fire:
+      // inherited-LTR direction (LTR block, leaf, no explicit scope) or a
+      // left-aligned RTL block. Everything else would just re-count text.
+      var needBlock = dir === "ltr" && leaf && !skipBlockDirection && !explicit;
+      var needAlign = dir === "rtl" && alignLeft;
+      if (!needBlock && !needAlign) continue;
+
+      var text = blockText(el, cache).trim();
+      if (text.length < 4) continue;
+
       var c = chars.counts(text);
       var total = c.rtl + c.ltr;
-      if (!total || c.rtl < 4) return;
+      if (!total || c.rtl < 4) continue;
       var ratio = c.rtl / total;
 
-      var blockFindings = skipBlockDirection ? [] : rules.evaluateBlock({
-        text: text,
-        dir: dir,
-        kind: "block",
-        explicitAncestor: hasExplicitDir(el)
-      });
-      for (var b = 0; b < blockFindings.length; b++) {
-        var bf = blockFindings[b];
-        pushFinding(list, bf.rule, el, bf.message, bf.suggestion, {
-          selector: describe(el),
-          fix: { kind: "dir", el: el }
+      if (needBlock) {
+        var blockFindings = rules.evaluateBlock({
+          text: text,
+          dir: dir,
+          kind: "block",
+          explicitAncestor: false,
+          counts: c
         });
+        for (var b = 0; b < blockFindings.length; b++) {
+          var bf = blockFindings[b];
+          pushFinding(list, bf.rule, el, bf.message, bf.suggestion, {
+            selector: describe(el),
+            fix: { kind: "dir", el: el }
+          });
+        }
       }
 
-      if (ratio >= 0.5 && dir === "rtl" && styleOf(el, cache).textAlign === "left") {
+      if (needAlign && ratio >= 0.5) {
         pushFinding(list, "rtl-text-align", el,
           "This right-to-left block is explicitly left-aligned, so its text starts on the wrong side.",
           "Use `text-align: start`, or remove the override so it follows the direction.",
           { selector: describe(el), fix: { kind: "text-align", el: el } });
       }
-    });
+    }
   }
 
   function scanDirections(elements, list) {
-    eachMatching(elements, "[dir]", function (el) {
+    for (var i = 0; i < elements.length; i++) {
+      var el = elements[i];
+      if (!el.hasAttribute("dir")) continue;
       var value = String(el.getAttribute("dir") || "").toLowerCase();
       if (value !== "ltr" && value !== "rtl" && value !== "auto") {
         pushFinding(list, "invalid-dir", el,
@@ -399,7 +563,7 @@
           "Use dir=\"ltr\", dir=\"rtl\", or dir=\"auto\".",
           { selector: describe(el), dirValue: el.getAttribute("dir"), fix: { kind: "remove-dir", el: el } });
       }
-    });
+    }
   }
 
   function scanPageDirection(list, cache) {
@@ -425,20 +589,42 @@
     "[data-bidi-lens='error']{outline:2px solid #ff5a5a!important;outline-offset:2px!important}" +
     "[data-bidi-lens='warning']{outline:2px solid #f0a33c!important;outline-offset:2px!important}";
 
+  // Marks and outline styles we painted, shared across re-injections of the
+  // core scripts so reopening the popup can clean up the previous scan without
+  // walking the whole DOM every time.
+  var hlState = NS.highlightState || (NS.highlightState = { marked: [], styles: [], swept: false });
+
   // Removes marks and outline styles from the document and every open shadow
-  // root. Document-level querySelectorAll cannot see into shadow trees, so
-  // cleanup walks the same scoped tree the scanner uses.
+  // root. The first run after a page load or extension update sweeps the whole
+  // scoped tree (in case an earlier injection left marks); after that only the
+  // nodes recorded by applyHighlights() are touched.
   function clearMarks() {
-    var elements = allElements();
-    for (var i = 0; i < elements.length; i++) {
-      var el = elements[i];
-      if (el.hasAttribute("data-bidi-lens")) el.removeAttribute("data-bidi-lens");
-      if (el.tagName === "STYLE" && el.hasAttribute("data-bidi-lens-style") && el.parentNode) {
-        el.parentNode.removeChild(el);
+    if (!hlState.swept) {
+      var elements = allElements();
+      for (var i = 0; i < elements.length; i++) {
+        var el = elements[i];
+        if (el.hasAttribute("data-bidi-lens")) el.removeAttribute("data-bidi-lens");
+        if (el.tagName === "STYLE" && el.hasAttribute("data-bidi-lens-style") && el.parentNode) {
+          el.parentNode.removeChild(el);
+        }
+      }
+      var legacy = document.getElementById("bidi-lens-style");
+      if (legacy && legacy.parentNode) legacy.parentNode.removeChild(legacy);
+      hlState.swept = true;
+      return;
+    }
+    for (var m = 0; m < hlState.marked.length; m++) {
+      var marked = hlState.marked[m];
+      if (marked && marked.hasAttribute && marked.hasAttribute("data-bidi-lens")) {
+        marked.removeAttribute("data-bidi-lens");
       }
     }
-    var legacy = document.getElementById("bidi-lens-style");
-    if (legacy && legacy.parentNode) legacy.parentNode.removeChild(legacy);
+    hlState.marked.length = 0;
+    for (var s = 0; s < hlState.styles.length; s++) {
+      var styleEl = hlState.styles[s];
+      if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
+    }
+    hlState.styles.length = 0;
   }
 
   function applyHighlights() {
@@ -457,7 +643,7 @@
       var errorHighlight = new global.Highlight();
       var warningHighlight = new global.Highlight();
       state.findings.forEach(function (finding) {
-        var range = state.ranges.get(finding.id);
+        var range = rangeOf(finding.id);
         if (!range) return;
         if (finding.severity === "error") errorHighlight.add(range);
         else warningHighlight.add(range);
@@ -473,6 +659,7 @@
       if (!el) return;
       if (!el.hasAttribute("data-bidi-lens")) {
         el.setAttribute("data-bidi-lens", finding.severity);
+        hlState.marked.push(el);
       }
       var root = rootOf(el);
       if (root && outlineRoots.indexOf(root) === -1) outlineRoots.push(root);
@@ -485,8 +672,10 @@
       style.textContent = OUTLINE_CSS;
       if (root.nodeType === 9) {
         (doc.head || doc.documentElement).appendChild(style);
+        hlState.styles.push(style);
       } else if (root.nodeType === 11) {
         root.appendChild(style);
+        hlState.styles.push(style);
       }
     }
   }
@@ -501,7 +690,7 @@
 
   function focusFinding(id) {
     var el = state.elements.get(id);
-    var range = state.ranges.get(id);
+    var range = rangeOf(id);
     if (range && el) {
       var rect = range.getBoundingClientRect();
       if (rect && (rect.top < 0 || rect.bottom > global.innerHeight)) {
@@ -734,7 +923,7 @@
     state.targets.clear();
     state.findings = [];
 
-    var cache = new Map();
+    var cache = makeCache();
     var list = [];
     var pageError = includePage ? scanPageDirection(list, cache) : false;
     var texts = [];
@@ -768,7 +957,7 @@
       var textNode = texts[t];
       if (!textNode.nodeValue || !textNode.nodeValue.trim()) continue;
       var parentEl = parentElementOf(textNode);
-      if (!parentEl || isSkipped(parentEl) || !isVisible(parentEl, cache)) continue;
+      if (!parentEl || isSkipped(parentEl, cache) || !isVisible(parentEl, cache)) continue;
       scanTextNode(textNode, list, cache);
     }
 
@@ -1024,7 +1213,8 @@
     var collectOpts = textOnly ? { textOnlyBlocks: true } : null;
 
     for (var pass = 0; pass < 5; pass++) {
-      collectFindings(roots, includePage, silent, collectOpts);
+      // Intermediate passes skip highlight painting; paint once at the end.
+      collectFindings(roots, includePage, true, collectOpts);
       fresh = true;
       if (!state.findings.length) break;
       if (pass === 0 && includePage && !textOnly && !layoutGuard) {
@@ -1046,6 +1236,7 @@
     }
 
     if (!fresh) collectFindings(roots, includePage, silent, collectOpts);
+    else if (!silent) applyHighlights();
     return { applied: applied, findings: publicFindings() };
   }
 
@@ -1084,7 +1275,7 @@
     var record = !options || options.record !== false;
     var log = record ? [] : null;
 
-    collectFindings([document.body || document.documentElement], true, false);
+    collectFindings([document.body || document.documentElement], true, true);
     var targetFinding = null;
     for (var i = 0; i < state.findings.length; i++) {
       if (state.findings[i].id === id) {
@@ -1093,6 +1284,7 @@
       }
     }
     if (!targetFinding || !state.targets.has(id)) {
+      applyHighlights();
       return { applied: 0, findings: publicFindings(), fix: getFixState() };
     }
 

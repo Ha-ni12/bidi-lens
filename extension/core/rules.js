@@ -173,19 +173,24 @@
     if (text.length < 4) return [];
     if (surface.explicitAncestor) return [];
 
-    var c = chars.counts(text);
+    var c = surface.counts || chars.counts(text);
     var total = c.rtl + c.ltr;
     if (c.rtl < 4 || !total || c.rtl / total < 0.5) return [];
     if (surface.dir !== "ltr") return [];
 
     // A block rule is about prose, not a lone label like a language switcher.
     // Require at least two RTL words, or one long RTL run.
-    var parts = text.split(/\s+/);
-    var rtlWords = 0;
-    for (var p = 0; p < parts.length; p++) {
-      if (chars.hasRTL(parts[p]) && chars.counts(parts[p]).rtl >= 2) rtlWords++;
+    if (c.rtl < 12) {
+      var parts = text.split(/\s+/);
+      var rtlWords = 0;
+      for (var p = 0; p < parts.length; p++) {
+        if (chars.counts(parts[p]).rtl >= 2) {
+          rtlWords++;
+          if (rtlWords >= 2) break;
+        }
+      }
+      if (rtlWords < 2) return [];
     }
-    if (rtlWords < 2 && c.rtl < 12) return [];
 
     return [make(
       "rtl-block-ltr",

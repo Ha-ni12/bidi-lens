@@ -472,6 +472,64 @@ async function phaseDomFixer(port, server, browser) {
     await closeTarget(browser, target.id);
   }
 
+  // Edge cases where content is visible but has no box of its own, or is
+  // marked hidden for assistive tech only: display:contents text, text slotted
+  // into a shadow root, hidden="" overridden by CSS, aria-hidden visible text,
+  // a non-leaf left-aligned RTL container, and a slotted RTL block in an LTR
+  // page. None of these may be skipped.
+  {
+    const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/dom-edge.html`);
+    try {
+      const before = await pageFindings(cdp);
+      assert.deepEqual(summarize(before), [
+        "unisolated-token:warning:contents@example.org",
+        "unisolated-token:warning:slot@example.org",
+        "unisolated-token:warning:hidden@example.org",
+        "unisolated-token:warning:aria@example.org",
+        "rtl-text-align:warning:div#align-nonleaf",
+        "rtl-block-ltr:warning:div.inner"
+      ], "edge-case findings");
+      assert.equal(before.every((f) => f.fixable), true, "edge-case findings are fixable");
+
+      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ record: false }))"));
+      assert.equal(fixed.applied, 6, "all edge-case findings fixed");
+      assert.deepEqual(fixed.findings, []);
+
+      const after = JSON.parse(await cdp.eval(`(() => {
+        const host = document.getElementById("slot-host");
+        const blockHost = document.getElementById("slot-block");
+        const inner = blockHost.shadowRoot.querySelector("div.inner");
+        const slot = inner.querySelector("slot");
+        return JSON.stringify({
+          contents: document.getElementById("contents-token").textContent,
+          slot: host.textContent,
+          hidden: document.getElementById("hidden-visible").textContent,
+          aria: document.getElementById("aria-visible").textContent,
+          align: document.getElementById("align-nonleaf").style.getPropertyValue("text-align"),
+          alignPriority: document.getElementById("align-nonleaf").style.getPropertyPriority("text-align"),
+          innerDir: inner.getAttribute("dir"),
+          innerDirection: getComputedStyle(inner).direction,
+          slotDirection: getComputedStyle(slot).direction,
+          marks: document.querySelectorAll("[data-bidi-lens]").length + host.shadowRoot.querySelectorAll("[data-bidi-lens]").length + blockHost.shadowRoot.querySelectorAll("[data-bidi-lens]").length
+        });
+      })()`));
+      assert.ok(after.contents.includes("\u2066contents@example.org\u2069"), "display:contents token isolated");
+      assert.ok(after.slot.includes("\u2066slot@example.org\u2069"), "slotted bare text token isolated");
+      assert.ok(after.hidden.includes("\u2066hidden@example.org\u2069"), "hidden attribute overridden by CSS is fixed");
+      assert.ok(after.aria.includes("\u2066aria@example.org\u2069"), "visible aria-hidden text is fixed");
+      assert.equal(after.align, "start");
+      assert.equal(after.alignPriority, "important");
+      assert.equal(after.innerDir, "rtl", "slotted RTL block gets dir=rtl");
+      assert.equal(after.innerDirection, "rtl");
+      assert.equal(after.slotDirection, "rtl", "slotted text follows the fixed block direction");
+      assert.equal(after.marks, 0, "highlights cleared after the fix");
+      console.log("  ok  DOM edge cases: display:contents, slotted text, visible hidden/aria-hidden, non-leaf alignment");
+    } finally {
+      cdp.close();
+      await closeTarget(browser, target.id);
+    }
+  }
+
   // Text-first default: Fix page leaves <html> direction alone on a page with
   // only a page-direction finding, because there is no RTL text block to
   // repair. The explicit flip still uncovers and isolates the lone digit
@@ -1433,6 +1491,38 @@ async function phaseAutoFix(port, sw, browser, extensionId, origin) {
       5000
     );
     assert.ok(attrFixed, "placeholder of added input was auto-fixed");
+
+    // Attribute mutations in place: a new placeholder value, an element
+    // revealed by removing hidden, and a dir flip that exposes tokens.
+    await page.cdp.eval(`window.changePlaceholderLater()`);
+    const placeholderChanged = await poll(
+      () => page.cdp.eval(`(() => {
+        const i = document.getElementById("later-input");
+        return !!i && i.placeholder.includes("\\u2066changed@example.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(placeholderChanged, "changed placeholder was auto-fixed");
+
+    await page.cdp.eval(`window.revealLater()`);
+    const revealFixed = await poll(
+      () => page.cdp.eval(`(() => {
+        const p = document.getElementById("reveal");
+        return !!p && p.textContent.includes("\\u2066reveal@example.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(revealFixed, "element revealed by removing hidden was auto-fixed");
+
+    await page.cdp.eval(`window.flipDirLater()`);
+    const dirFixed = await poll(
+      () => page.cdp.eval(`(() => {
+        const el = document.getElementById("dir-block");
+        return !!el && el.textContent.includes("\\u2066dir@example.com\\u2069");
+      })()`),
+      5000
+    );
+    assert.ok(dirFixed, "token exposed by a dir attribute flip was auto-fixed");
 
     // Shadow DOM: an added custom element's shadow root, a node appended
     // inside a shadow root, and an in-place text change in a shadow tree.

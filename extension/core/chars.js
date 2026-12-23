@@ -53,12 +53,35 @@
     return LETTER_RE.test(ch);
   }
 
+  function inRTLRange(code) {
+    for (var i = 0; i < RTL_RANGES.length; i++) {
+      if (code >= RTL_RANGES[i][0] && code <= RTL_RANGES[i][1]) return true;
+    }
+    return false;
+  }
+
   function counts(text) {
     var rtl = 0;
     var ltr = 0;
-    for (var ch of text) {
+    for (var i = 0; i < text.length; i++) {
+      var code = text.charCodeAt(i);
+      // Fast path for ASCII: most page text is spaces, digits, punctuation
+      // and Latin letters; only the letters count.
+      if (code < 0x80) {
+        if ((code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)) ltr++;
+        continue;
+      }
+      var cp = code;
+      if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+        var low = text.charCodeAt(i + 1);
+        if (low >= 0xdc00 && low <= 0xdfff) {
+          cp = ((code - 0xd800) << 10) + (low - 0xdc00) + 0x10000;
+          i++;
+        }
+      }
+      var ch = String.fromCodePoint(cp);
       if (!LETTER_RE.test(ch)) continue;
-      if (RTL_RE.test(ch)) rtl++;
+      if (inRTLRange(cp)) rtl++;
       else ltr++;
     }
     return { rtl: rtl, ltr: ltr };

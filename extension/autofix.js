@@ -98,6 +98,13 @@
             if (node.nodeType === 1) observeShadowTree(node);
           }
         }
+      } else if (mutation.type === "attributes") {
+        // A placeholder/title/alt update, a dir flip, or an element revealed
+        // by removing hidden can expose fixable content in place.
+        if (mutation.target && mutation.target.nodeType === 1) {
+          state.pending.push(mutation.target);
+          relevant = true;
+        }
       }
     }
 
@@ -133,7 +140,9 @@
     observer.observe(root, {
       childList: true,
       subtree: true,
-      characterData: true
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["placeholder", "title", "alt", "dir", "hidden"]
     });
     state.observedRoots.add(root);
     state.observers.push(observer);
