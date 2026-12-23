@@ -259,6 +259,7 @@ button { font: inherit; }
 .credit-note,
 .privacy-strip,
 details,
+.playground,
 .waybill {
   --bg: var(--paper);
   --bg-2: var(--paper-2);
@@ -1007,13 +1008,164 @@ h3 { color: var(--ink); }
 .precision-yes li::before { content: "✓"; color: var(--check); }
 .precision-no li::before { content: "–"; color: var(--subtle); }
 
-/* ----------------------------------------------------------------- steps */
+/* ------------------------------------------------------------ playground */
 
-.steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+.playground {
+  margin-top: 28px;
+  padding: 22px;
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-lift);
 }
+
+.pg-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.pg-head .kicker { margin-bottom: 4px; }
+.pg-head h3 {
+  margin: 0 0 6px;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -.015em;
+  color: var(--ink);
+}
+.pg-lead {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.62;
+}
+
+.pg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pg-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pg-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+
+.pg-label {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .075em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.pg-count {
+  color: var(--subtle);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.pg-input {
+  width: 100%;
+  min-height: 196px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font: 13px/1.7 var(--mono);
+  direction: ltr;
+  text-align: left;
+  resize: vertical;
+  tab-size: 2;
+}
+.pg-input:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+.pg-findings {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pg-empty {
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.pg-item {
+  min-width: 0;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--amber);
+  border-radius: 8px;
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.58;
+  overflow-wrap: anywhere;
+}
+.pg-item.sev-error { border-inline-start-color: var(--red); }
+
+.pg-item-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-bottom: 5px;
+}
+.pg-item-head .tag { margin-bottom: 0; }
+.pg-item-head code { font-weight: 700; }
+
+.pg-pos {
+  color: var(--subtle);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.pg-item p { margin: 0; color: var(--ink-2); }
+.pg-item p.pg-suggest { margin-top: 4px; color: var(--muted); }
+
+.pg-output { margin-top: 16px; }
+.pg-output .code-block { margin-top: 0; }
+
+.pg-status {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.pg-status:empty { display: none; }
+.pg-status code { font-size: .92em; }
+
+/* ----------------------------------------------------------------- steps */
 
 .step {
   min-width: 0;
@@ -1052,7 +1204,8 @@ h3 { color: var(--ink); }
   line-height: 1;
 }
 
-.step h3 {
+.step h3,
+.step h4 {
   margin: 0 0 8px;
   font-size: 18.5px;
   font-weight: 800;
@@ -1068,6 +1221,64 @@ h3 { color: var(--ink); }
   line-height: 1.64;
 }
 .step p strong { color: var(--ink); font-weight: 700; }
+
+/* Two equal tracks: editor + CI first, then the live browser extension. */
+.how-tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.how-track {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.how-track-head {
+  padding: 18px 20px 20px;
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--band);
+  color: var(--band-ink);
+  box-shadow: var(--shadow-sheet);
+}
+
+.how-badge {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: var(--go);
+  color: var(--go-ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  line-height: 1.45;
+  text-transform: uppercase;
+}
+
+.how-track-head h3 {
+  margin: 0 0 5px;
+  color: var(--band-ink);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.how-track-head p {
+  margin: 0;
+  color: rgba(255, 255, 255, .8);
+  font-size: 14px;
+  line-height: 1.58;
+}
+
+.how-steps { display: grid; gap: 14px; }
+.how-steps .step { padding: 20px 22px; }
+.how-steps .step-num { margin-bottom: 12px; }
 
 /* --------------------------------------------------------------- gallery */
 
@@ -1093,6 +1304,13 @@ h3 { color: var(--ink); }
   box-shadow: var(--shadow-sheet);
 }
 
+.shot picture {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+}
+.shot-wide picture { max-width: 900px; }
+
 .shot img {
   width: 100%;
   max-width: 320px;
@@ -1112,6 +1330,7 @@ h3 { color: var(--ink); }
 .gallery .shot-wide { grid-column: 1 / -1; padding: 14px 16px 18px; }
 .shot-wide img { max-width: 900px; }
 .shot-wide figcaption { max-width: 72ch; }
+.parcel-window picture { display: block; }
 
 /* ---------------------------------------------------------------- tables */
 
@@ -1358,6 +1577,46 @@ tbody tr:hover { background: var(--bg-2); }
 }
 
 .install-card .code-block { margin-top: 14px; }
+
+.install-card > p.install-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--tag-amber-line);
+  border-radius: 999px;
+  background: var(--tag-amber-bg);
+  color: var(--tag-amber-ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .05em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.install-badge .dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.install-card > p.install-sub {
+  margin: 14px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.install-card > p.install-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.58;
+}
 
 .code-block {
   position: relative;
@@ -1661,10 +1920,34 @@ html[lang="ar"] .footer-name { font-size: 14px; }
 html[lang="ar"] .card h3,
 html[lang="ar"] .card h2,
 html[lang="ar"] .step h3,
+html[lang="ar"] .step h4,
 html[lang="ar"] .install-card h3 {
   font-size: 19px;
   line-height: 1.5;
 }
+
+html[lang="ar"] .how-track-head h3,
+html[lang="ar"] .pg-head h3 {
+  font-size: 20px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+html[lang="ar"] .how-track-head p { font-size: 15px; line-height: 1.82; }
+html[lang="ar"] .how-badge,
+html[lang="ar"] .pg-label,
+html[lang="ar"] .install-card > p.install-badge {
+  font-family: var(--arabic);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[lang="ar"] .pg-lead { font-size: 15.5px; line-height: 1.82; }
+html[lang="ar"] .pg-item { font-size: 14.5px; line-height: 1.8; }
+html[lang="ar"] .pg-count { font-size: 13px; }
+html[lang="ar"] .pg-empty,
+html[lang="ar"] .pg-status { font-size: 14.5px; line-height: 1.8; }
+html[lang="ar"] .install-card > p.install-sub { font-size: 14.5px; }
+html[lang="ar"] .install-card > p.install-note { font-size: 13.5px; line-height: 1.75; }
 html[lang="ar"] summary { font-size: 17px; line-height: 1.6; }
 
 html[lang="ar"] .demo-panel { font-size: 19px; line-height: 2.05; }
@@ -1681,7 +1964,7 @@ html[lang="ar"] .shot figcaption { font-size: 13.5px; line-height: 1.8; }
 
 @media (max-width: 1040px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .steps, .gallery, .compare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gallery, .compare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .install-grid { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nav-links { gap: 0; }
@@ -1695,7 +1978,8 @@ html[lang="ar"] .shot figcaption { font-size: 13.5px; line-height: 1.8; }
   /* Stack the parcel: window, then the waybill overlapping its foot. */
   .parcel-inner { display: flex; flex-direction: column; }
   .parcel-window { display: contents; }
-  .parcel-window img { order: 1; width: 100%; border-radius: 8px; }
+  .parcel-window picture { order: 1; width: 100%; }
+  .parcel-window img { width: 100%; border-radius: 8px; }
   .parcel-window figcaption { order: 3; margin-top: 16px; text-align: start; }
   .waybill {
     order: 2;
@@ -1832,13 +2116,19 @@ html[lang="ar"] .shot figcaption { font-size: 13.5px; line-height: 1.8; }
   .waybill { margin-top: -36px; }
   main .section > .wrap { padding-top: 42px; }
   main .section-head { margin-bottom: 28px; }
-  .grid-2, .grid-3, .grid-4, .steps, .install-grid, .gallery, .compare-grid, .precision {
+  .grid-2, .grid-3, .grid-4, .install-grid, .gallery, .compare-grid, .precision,
+  .how-tracks, .pg-grid {
     grid-template-columns: 1fr;
   }
   .demo-panels { grid-template-columns: 1fr; }
   .demo-row { padding: 16px 14px; }
   .demo-head { padding: 12px 14px; }
   .install-card { padding: 20px; }
+  .playground { padding: 16px 14px 18px; }
+  .pg-head h3 { font-size: 19px; }
+  .pg-input { min-height: 176px; }
+  .how-track-head { padding: 16px 16px 18px; }
+  .how-steps .step { padding: 18px 16px; }
   details { padding-inline: 16px; }
   summary { padding-inline-end: 38px; }
   .footer-grid { grid-template-columns: 1fr; gap: 24px; }
@@ -1852,6 +2142,8 @@ html[lang="ar"] .shot figcaption { font-size: 13.5px; line-height: 1.8; }
   .site-header .btn-sm { height: 34px; padding-inline: 11px; font-size: 13px; }
   .nav-actions { gap: 4px; }
   .site-header .btn-lang { min-width: 36px; padding-inline: 8px; }
+  /* A nowrap URL would push the demo grid wider than a 280px screen. */
+  .demo-panel .mark { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* ------------------------------------------------------------------ motion */

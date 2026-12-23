@@ -20,6 +20,7 @@
   <meta property="og:image" content="https://ha-ni12.github.io/bidi-lens/assets/popup-findings-en.png">
   <meta name="twitter:card" content="summary_large_image">
   <script src="app.js" defer></script>
+  <script src="playground.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -50,8 +51,13 @@
     <section class="hero">
       <div class="wrap parcel-inner">
         <figure class="parcel-window">
-          <img src="assets/showcase/vscode-overview-en.png" width="1280" height="800"
-               alt="Bidi Lens in VS Code: Problems-panel diagnostics for unisolated tokens, flipped numbers and ranges in an Arabic HTML file, with Quick Fixes">
+          <picture>
+            <source type="image/webp"
+                    srcset="assets/showcase/vscode-overview-en-640.webp 640w, assets/showcase/vscode-overview-en-960.webp 960w, assets/showcase/vscode-overview-en.webp 1280w"
+                    sizes="(max-width: 720px) calc(100vw - 28px), (max-width: 860px) calc(100vw - 44px), (max-width: 1248px) 84vw, 991px">
+            <img src="assets/showcase/vscode-overview-en.png" width="1280" height="800" fetchpriority="high" decoding="async"
+                 alt="Bidi Lens in VS Code: Problems-panel diagnostics for unisolated tokens, flipped numbers and ranges in an Arabic HTML file, with Quick Fixes">
+          </picture>
           <figcaption>The real extension in VS Code · every screenshot on this site is unretouched.</figcaption>
         </figure>
 
@@ -102,11 +108,10 @@
           <p class="kicker">The problem</p>
           <h2>Mirrored layouts don't guarantee readable text.</h2>
           <p class="section-lead">
-            Unicode decides the visual order of mixed text with the Bidirectional Algorithm. Neutral
-            characters — dashes, punctuation, spaces, a leading plus — have no direction of their own, so
-            they take the direction of the paragraph around them. Inside RTL prose, that is where numbers
-            and Latin tokens quietly break. You cannot see the bug in the source; you see it in the
-            rendered page.
+            Mixed Arabic and Latin text is laid out by rules you cannot see in the source. Dashes,
+            punctuation, spaces and a leading plus take the direction of the paragraph around them — so
+            inside RTL prose, that is exactly where phone numbers, emails and links quietly break. You
+            see it in the rendered page, not in the source.
           </p>
         </div>
 
@@ -120,16 +125,18 @@
           </article>
           <article class="card">
             <span class="tag tag-amber">unisolated-token</span>
-            <h3>LTR tokens drift at the edges</h3>
-            <p>Emails, URLs and bare domains inside RTL prose can lose their punctuation or reorder when a
-              line wraps. Browsers resolve each run on its own; without an isolate, the paragraph decides.</p>
+            <h3>Links and emails drift at the edges</h3>
+            <p>An email or URL inside RTL prose can push its punctuation — a period, a parenthesis, a
+              trailing slash — to the wrong end, or reorder when the line wraps. Without isolation, the
+              paragraph decides.</p>
           </article>
           <article class="card">
             <span class="tag tag-red">bidi-controls · bidi-override</span>
             <h3>Invisible controls, visible damage</h3>
-            <p>An unclosed LRI, RLI or FSI — or a stray PDI or PDF — reorders everything after it.
-              RLO/LRO overrides can visually rewrite text without changing a character, the Trojan Source
-              class of bugs.</p>
+            <p>Hidden formatting characters can silently reorder or visually rewrite everything after
+              them — without changing a letter in the source. A stray or unclosed control is easy to
+              paste in by accident, and deliberate overrides are a known supply-chain risk (Trojan
+              Source). Bidi Lens names the exact control and offers to close or remove it.</p>
           </article>
           <article class="card">
             <span class="tag">page-direction · rtl-block-ltr</span>
@@ -152,11 +159,11 @@
           <div class="demo-row">
             <div class="demo-meta">
               <code class="tag tag-amber">unisolated-token</code>
-              <span>Often invisible on one line; without an isolate, punctuation and line breaks can reorder an email or domain.</span>
+              <span>The trailing slash jumps to the front of the URL (left, before), and the email beside it is at the paragraph's mercy. Isolated, both stay intact.</span>
             </div>
             <div class="demo-panels">
-              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="Before">راسلنا على <span class="mark">user@example.com</span> أو زر example.org.</div>
-              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="After">راسلنا على <bdi dir="ltr" class="mark">user@example.com</bdi> أو زر <bdi dir="ltr" class="mark">example.org</bdi>.</div>
+              <div class="demo-panel demo-before" dir="rtl" lang="ar" data-label="Before">راجع <span class="mark">https://example.org/docs/</span> أو راسلنا على <span class="mark">user@example.com</span> قبل النشر.</div>
+              <div class="demo-panel demo-after" dir="rtl" lang="ar" data-label="After">راجع <bdi dir="ltr" class="mark">https://example.org/docs/</bdi> أو راسلنا على <bdi dir="ltr" class="mark">user@example.com</bdi> قبل النشر.</div>
             </div>
           </div>
 
@@ -187,8 +194,8 @@
               <li>LTR tokens — emails, URLs, bare domains, phones — inside RTL prose</li>
               <li>Digit ranges split by a neutral dash — flagged so you can choose RTL flow or LTR isolation: <code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code></li>
               <li>Leading <code>+</code> and space-separated digit groups</li>
-              <li>Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO and stray PDI/PDF</li>
-              <li>LRO/RLO overrides, invalid <code>dir</code>, RTL blocks inheriting LTR</li>
+              <li>Unclosed, stray or hidden invisible formatting controls (isolates, embeddings and overrides)</li>
+              <li>Overrides that visually rewrite text, invalid <code>dir</code>, RTL blocks inheriting LTR</li>
               <li>Computed <code>text-align: left</code> on RTL blocks; physical CSS in explicit RTL scopes</li>
             </ul>
           </article>
@@ -196,7 +203,7 @@
             <span class="tag">What is deliberately left alone</span>
             <ul class="precision-list">
               <li>ASCII <code>1-9</code>: the hyphen joins the digits into one number run</li>
-              <li>Latin-led digits like <code>pp. 96–103</code> and <code>Tel. +90 555…</code> (UAX #9 W7)</li>
+              <li>Latin-led digits like <code>pp. 96–103</code> and <code>Tel. +90 555…</code>: they already read left-to-right in the Latin run</li>
               <li>Date/time groups like <code>05/03/2011 02:03</code></li>
               <li>Lone labels and one-word buttons</li>
               <li>Tokens inside <code>&lt;bdi&gt;</code>, isolates, code blocks and <code>contenteditable</code></li>
@@ -204,6 +211,48 @@
               <li>Explicit <code>dir="ltr"</code> on <code>&lt;html&gt;</code> and overrides: flagged, never auto-changed</li>
             </ul>
           </article>
+        </div>
+
+        <div class="playground" id="playground" data-locale="en">
+          <div class="pg-head">
+            <div>
+              <p class="kicker">Live playground</p>
+              <h3>Paste Arabic/RTL HTML. See findings and the fixed output.</h3>
+              <p class="pg-lead">The same zero-dependency engine as the CLI runs in this tab — nothing you paste leaves your browser.</p>
+            </div>
+            <button class="btn btn-sm" type="button" id="pg-reset">Reset example</button>
+          </div>
+          <div class="pg-grid">
+            <div class="pg-pane">
+              <div class="pg-bar">
+                <label class="pg-label" for="pg-input">Your HTML</label>
+              </div>
+              <textarea id="pg-input" class="pg-input" dir="ltr" lang="en" spellcheck="false" autocapitalize="off" autocomplete="off" rows="10">&lt;p dir="rtl" lang="ar"&gt;راجع https://example.org/docs/ قبل النشر.&lt;/p&gt;
+&lt;p dir="rtl" lang="ar"&gt;اتصل على +90 555 123 4567 للاستفسار.&lt;/p&gt;
+&lt;p dir="rtl" lang="ar"&gt;النطاق 1–9 مشمول.&lt;/p&gt;</textarea>
+            </div>
+            <div class="pg-pane">
+              <div class="pg-bar">
+                <span class="pg-label" id="pg-findings-label">Findings</span>
+                <span class="pg-count" id="pg-count" aria-live="polite"></span>
+              </div>
+              <ul class="pg-findings" id="pg-findings" aria-labelledby="pg-findings-label"></ul>
+            </div>
+          </div>
+          <div class="pg-output">
+            <div class="pg-bar">
+              <span class="pg-label" id="pg-output-label">Fixed output</span>
+              <span class="pg-count" id="pg-output-count"></span>
+            </div>
+            <div class="code-block">
+              <pre><code id="pg-output" dir="ltr"></code></pre>
+              <button class="copy-btn" type="button" data-copied="Copied" data-failed="Copy failed">Copy</button>
+            </div>
+          </div>
+          <p class="pg-status" id="pg-status" role="status"></p>
+          <noscript>
+            <p class="pg-status">The playground needs JavaScript. Run the same check from the CLI: <code>npx bidi-lens page.html</code>.</p>
+          </noscript>
         </div>
       </div>
     </section>
@@ -215,92 +264,141 @@
           <p class="kicker">How it works</p>
           <h2>Scan the page. Fix what is safe. Verify what changed.</h2>
           <p class="section-lead">
-            One shared rule engine powers all three front ends: a Manifest V3 browser extension that reads
-            the live DOM, a Node CLI that scans HTML and CSS files, and a VS Code extension that reports
-            findings in the Problems panel. No runtime dependencies, no build step.
+            One shared rule engine powers all three front ends. Two of them work on your source files before
+            anything reaches a browser; the browser extension checks and repairs the rendered page. No
+            runtime dependencies, no build step.
           </p>
         </div>
 
-        <div class="steps">
-          <article class="step">
-            <span class="step-num" aria-hidden="true">01</span>
-            <h3>Scan the rendered page</h3>
-            <p>The browser extension injects the shared core into the active tab, reads computed direction and
-              visibility, resolves <code>dir="auto"</code>, and reports only what actually renders — not
-              hidden nodes, scripts or styles. It follows same-origin and permitted cross-origin iframes and
-              descends into open shadow roots, so content rendered by custom elements and embedded frames is
-              scanned too.</p>
-          </article>
-          <article class="step">
-            <span class="step-num" aria-hidden="true">02</span>
-            <h3>Read findings you can act on</h3>
-            <p>Every finding carries a rule, severity, message, selector and the exact fix. Text is
-              highlighted in place; blocks get an outline. Click a finding to scroll to it, and copy the
-              JSON report when you need to share it.</p>
-          </article>
-          <article class="step">
-            <span class="step-num" aria-hidden="true">03</span>
-            <h3>Fix safely</h3>
-            <p>Fix page wraps tokens with U+2066/U+2069, adds <code>dir="rtl"</code> where it is missing,
-              sets inline <code>text-align: start</code>, closes unclosed controls and removes stray
-              closers. Neutral-dash ranges, overrides and an explicit <code>dir="ltr"</code> on
-              <code>&lt;html&gt;</code> stay for a human. Each fixable finding also has its own <strong>Fix</strong> button in the popup. Fixes are routed to the frame that owns each finding and reach open shadow roots; passes repeat until stable.</p>
-          </article>
-          <article class="step">
-            <span class="step-num" aria-hidden="true">04</span>
-            <h3>Compare Before / After</h3>
-            <p>Every manual fix is recorded. Flip between the original and fixed page in place, without
-              reloading, and see the findings that remain. The diff survives closing and reopening the
-              popup; reloading the page clears it.</p>
-          </article>
-          <article class="step">
-            <span class="step-num" aria-hidden="true">05</span>
-            <h3>Pick a site mode</h3>
-            <p><strong>Off</strong>, <strong>Auto-fix</strong> or <strong>Force RTL</strong> per origin.
-              Auto-fix runs on load and watches new content — including added nodes and open shadow roots — with a 250 ms debounce. Force RTL sets inline
-              direction through the CSSOM at <code>document_start</code>, so strict CSP cannot block it.
-              Auto-fix by default extends Auto-fix to new sites, opt-in.</p>
-          </article>
-          <article class="step">
-            <span class="step-num" aria-hidden="true">06</span>
-            <h3>Take the same engine to your editor and CI</h3>
-            <p>The CLI scans HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files with the same rules, previews fixes with
-              <code>--fix-dry-run</code>, rewrites with <code>--fix</code>, emits JSON, sets exit codes,
-              and prints in English or Arabic. The VS Code extension brings diagnostics, Quick Fixes,
-              Fix all and optional fix on save to open HTML, CSS, Markdown, Vue, Svelte and JSX/TSX files,
-              including literal <code>placeholder</code>, <code>title</code> and <code>alt</code> attribute strings.</p>
-          </article>
+        <div class="how-tracks">
+          <section class="how-track" aria-labelledby="how-editor">
+            <div class="how-track-head">
+              <span class="how-badge">In your editor and CI</span>
+              <h3 id="how-editor">VS Code + command line</h3>
+              <p>The same rules over source files, before anything reaches a browser.</p>
+            </div>
+            <div class="how-steps">
+              <article class="step">
+                <span class="step-num" aria-hidden="true">01</span>
+                <h4>VS Code: fix where you edit</h4>
+                <p>Diagnostics in the Problems panel for HTML, CSS, Markdown, Vue, Svelte and JSX/TSX,
+                  including literal <code>placeholder</code>, <code>title</code> and <code>alt</code> strings.
+                  Quick Fixes, <strong>Fix all</strong>, optional fix on save and an explicit
+                  range-convention Quick Fix.</p>
+              </article>
+              <article class="step">
+                <span class="step-num" aria-hidden="true">02</span>
+                <h4>CLI: scan and fix files</h4>
+                <p><code>npx bidi-lens .</code> needs only Node 20+. Preview with
+                  <code>--fix-dry-run</code>, rewrite with <code>--fix</code>, emit JSON or SARIF, print in
+                  English or Arabic, and ship the same language server to any LSP editor.</p>
+              </article>
+              <article class="step">
+                <span class="step-num" aria-hidden="true">03</span>
+                <h4>CI: gate pull requests</h4>
+                <p>Lint only changed files with <code>--changed-only --since origin/main</code>, or suppress
+                  existing debt with a baseline file. Upload SARIF to GitHub code scanning so new bidi bugs
+                  show up in the pull-request diff.</p>
+              </article>
+            </div>
+          </section>
+
+          <section class="how-track" aria-labelledby="how-browser">
+            <div class="how-track-head">
+              <span class="how-badge">In the browser</span>
+              <h3 id="how-browser">Browser extension</h3>
+              <p>Scan and repair a live page, then compare what changed.</p>
+            </div>
+            <div class="how-steps">
+              <article class="step">
+                <span class="step-num" aria-hidden="true">01</span>
+                <h4>Scan the rendered page</h4>
+                <p>Reads computed direction and visibility, resolves <code>dir="auto"</code>, and reports
+                  only what actually renders — not hidden nodes, scripts or styles. It follows same-origin
+                  and permitted cross-origin iframes and descends into open shadow roots, so content from
+                  custom elements and embedded frames is scanned too.</p>
+              </article>
+              <article class="step">
+                <span class="step-num" aria-hidden="true">02</span>
+                <h4>Fix safely, then compare Before / After</h4>
+                <p>Fix page repairs tokens, alignment, unclosed controls and missing <code>dir="rtl"</code>
+                  on leaf text blocks — never on layout containers, so a left-to-right site keeps its
+                  navbar and layout. Overrides, neutral-dash ranges and an explicit
+                  <code>dir="ltr"</code> on <code>&lt;html&gt;</code> stay for a human; flipping the page
+                  direction is the explicit <strong>Fix</strong> on the <code>page-direction</code> finding.
+                  Toggle Before / After in place without reloading.</p>
+              </article>
+              <article class="step">
+                <span class="step-num" aria-hidden="true">03</span>
+                <h4>Pick a site mode</h4>
+                <p><strong>Off</strong>, <strong>Auto-fix</strong> or <strong>Force RTL</strong> per
+                  origin. Auto-fix runs on load and watches added nodes and open shadow roots. Force RTL is
+                  a blunt page-direction switch that does not rewrite text; “Auto-fix by default” is
+                  opt-in.</p>
+              </article>
+            </div>
+          </section>
         </div>
 
         <div class="gallery">
           <figure class="shot">
-            <img src="assets/showcase/popup-website-en.png" width="475" height="720"
-                 alt="Bidi Lens popup scanning the Bidi Lens website: three warnings with rule, message, selector and fix">
+            <picture>
+              <source type="image/webp"
+                      srcset="assets/showcase/popup-website-en-320.webp 320w, assets/showcase/popup-website-en.webp 475w"
+                      sizes="320px">
+              <img src="assets/showcase/popup-website-en.png" width="475" height="720" loading="lazy" decoding="async"
+                   alt="Bidi Lens popup scanning the Bidi Lens website: three warnings with rule, message, selector and fix">
+            </picture>
             <figcaption>Scanning the Bidi Lens website itself: the popup finds three issues in the live demo panels and links to Help in the footer.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/showcase/popup-fix-page-en.gif" width="475" height="736"
-                 alt="Animated: Bidi Lens popup fixing the page, showing the clean state, then comparing Before and After">
+            <picture>
+              <source type="image/webp"
+                      srcset="assets/showcase/popup-fix-page-en-320.webp 320w, assets/showcase/popup-fix-page-en.webp 475w"
+                      sizes="320px">
+              <img src="assets/showcase/popup-fix-page-en.gif" width="475" height="736" loading="lazy" decoding="async"
+                   alt="Animated: Bidi Lens popup fixing the page, showing the clean state, then comparing Before and After">
+            </picture>
             <figcaption>Fix page, then compare Before / After without reloading: the clean state and the restored original findings.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/showcase/popup-website-ar.png" width="475" height="730"
-                 alt="Bidi Lens popup in Arabic with a right-to-left layout and isolated code fragments">
+            <picture>
+              <source type="image/webp"
+                      srcset="assets/showcase/popup-website-ar-320.webp 320w, assets/showcase/popup-website-ar.webp 475w"
+                      sizes="320px">
+              <img src="assets/showcase/popup-website-ar.png" width="475" height="730" loading="lazy" decoding="async"
+                   alt="Bidi Lens popup in Arabic with a right-to-left layout and isolated code fragments">
+            </picture>
             <figcaption>The popup in Arabic: RTL layout, Arabic typography, code fragments isolated with <code dir="ltr">&lt;bdi dir="ltr"&gt;</code>, and the Help link in Arabic.</figcaption>
           </figure>
           <figure class="shot shot-wide">
-            <img src="assets/showcase/vscode-overview-en.png" width="1280" height="800"
-                 alt="VS Code with the installed Bidi Lens extension: a demo HTML file with bidi squiggles in the editor and five findings in the Problems panel">
+            <picture>
+              <source type="image/webp"
+                      srcset="assets/showcase/vscode-overview-en-640.webp 640w, assets/showcase/vscode-overview-en-960.webp 960w, assets/showcase/vscode-overview-en.webp 1280w"
+                      sizes="(max-width: 760px) calc(100vw - 64px), 900px">
+              <img src="assets/showcase/vscode-overview-en.png" width="1280" height="800" loading="lazy" decoding="async"
+                   alt="VS Code with the installed Bidi Lens extension: a demo HTML file with bidi squiggles in the editor and five findings in the Problems panel">
+            </picture>
             <figcaption>Real VS Code running the installed extension: editor squiggles, Problems-panel diagnostics with rule, location and fix, the status bar count, and the small Docs button.</figcaption>
           </figure>
           <figure class="shot shot-wide">
-            <img src="assets/showcase/vscode-quickfix-en.png" width="1280" height="800"
-                 alt="VS Code Quick Fix menu offering Bidi Lens fixes for an email, a phone number and all safe issues in the file">
+            <picture>
+              <source type="image/webp"
+                      srcset="assets/showcase/vscode-quickfix-en-640.webp 640w, assets/showcase/vscode-quickfix-en-960.webp 960w, assets/showcase/vscode-quickfix-en.webp 1280w"
+                      sizes="(max-width: 760px) calc(100vw - 64px), 900px">
+              <img src="assets/showcase/vscode-quickfix-en.png" width="1280" height="800" loading="lazy" decoding="async"
+                   alt="VS Code Quick Fix menu offering Bidi Lens fixes for an email, a phone number and all safe issues in the file">
+            </picture>
             <figcaption>The Quick Fix menu on an email token: wrap the token, wrap the phone number, or fix all safe issues in the file.</figcaption>
           </figure>
           <figure class="shot shot-wide">
-            <img src="assets/showcase/vscode-fix-all-en.gif" width="960" height="600"
-                 alt="Animated: Bidi Lens Fix all safe issues in VS Code fixes three tokens and leaves the two neutral-dash ranges reported">
+            <picture>
+              <source type="image/webp"
+                      srcset="assets/showcase/vscode-fix-all-en-640.webp 640w, assets/showcase/vscode-fix-all-en.webp 960w"
+                      sizes="(max-width: 760px) calc(100vw - 64px), 900px">
+              <img src="assets/showcase/vscode-fix-all-en.gif" width="960" height="600" loading="lazy" decoding="async"
+                   alt="Animated: Bidi Lens Fix all safe issues in VS Code fixes three tokens and leaves the two neutral-dash ranges reported">
+            </picture>
             <figcaption>Fix all safe issues: five findings become two report-only neutral-dash ranges, with a confirmation toast and the updated file.</figcaption>
           </figure>
         </div>
@@ -533,31 +631,14 @@
       <div class="wrap">
         <div class="section-head">
           <p class="kicker">Get started</p>
-          <h2>Install for VS Code or the browser, or run the CLI in CI.</h2>
+          <h2>Install in VS Code or run the CLI in one command.</h2>
           <p class="section-lead">
-            Version 0.5.4 is available on npm, the VS Code Marketplace, and the GitHub repository and its
-            release assets. The Chrome Web Store listing is not published yet.
+            Version 0.5.4 is on npm and the VS Code Marketplace. The browser extension works today as an
+            unpacked build while the Chrome Web Store listing is pending.
           </p>
         </div>
 
         <div class="install-grid">
-          <article class="install-card">
-            <h3>
-              <img src="assets/icon64.png" width="28" height="28" alt="" style="border-radius:50%">
-              Browser extension
-            </h3>
-            <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install. A Firefox 142+ package (<code>bidi-lens-firefox-0.5.4.zip</code>) is attached to each release.</p>
-            <ol>
-              <li>Download <code>bidi-lens-extension-0.5.4.zip</code> and unzip it.</li>
-              <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and pick the folder that directly contains <code>manifest.json</code>.</li>
-              <li>Pin <strong>Bidi Lens</strong>, open any page, and click its icon. Choose a site mode — Chrome asks for access only when a mode needs it.</li>
-            </ol>
-            <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.4/bidi-lens-extension-0.5.4.zip">Download .zip</a>
-              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
-            </div>
-          </article>
-
           <article class="install-card">
             <h3>
               <span aria-hidden="true" style="font-family: var(--mono); color: var(--accent-hi);">&lt;/&gt;</span>
@@ -580,17 +661,51 @@
               <span aria-hidden="true" style="font-family: var(--mono); color: var(--accent-hi);">&gt;_</span>
               Command line
             </h3>
-            <p>Node 20+, zero runtime dependencies. Scans HTML, CSS, Markdown, Vue, Svelte and JSX/TSX; preview or rewrite fixes, emit JSON/SARIF, and gate pull requests with baselines and <code>--changed-only</code>. Also ships <code>bidi-lens-lsp</code> for any LSP editor.</p>
+            <p>Node 20+, zero runtime dependencies, nothing to install. Scans HTML, CSS, Markdown, Vue, Svelte and JSX/TSX; preview or rewrite fixes, emit JSON/SARIF, and gate pull requests with baselines and <code>--changed-only</code>. Also ships <code>bidi-lens-lsp</code> for any LSP editor.</p>
             <div class="code-block">
-              <pre><code>npm install -g bidi-lens
-bidi-lens path/to/site
-bidi-lens path/to/site --fix --lang ar
-npx bidi-lens path/to/site     # or run without installing</code></pre>
+              <pre><code>npx bidi-lens .
+npx bidi-lens . --fix --lang ar
+npm install -g bidi-lens     # optional: install globally</code></pre>
               <button class="copy-btn" type="button" data-copied="Copied" data-failed="Copy failed">Copy</button>
             </div>
+            <p class="install-sub">Pull-request check with GitHub Actions:</p>
+            <div class="code-block">
+              <pre><code># .github/workflows/bidi-lens.yml
+permissions: { security-events: write }
+on: [pull_request]
+jobs:
+  bidi-lens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: npx bidi-lens . --changed-only --since origin/main --sarif > bidi-lens.sarif || true
+      - uses: github/codeql-action/upload-sarif@v3
+        with: { sarif_file: bidi-lens.sarif }</code></pre>
+              <button class="copy-btn" type="button" data-copied="Copied" data-failed="Copy failed">Copy</button>
+            </div>
+            <p class="install-note">Prefer to suppress existing debt? Swap <code>--changed-only --since origin/main</code> for <code>--baseline bidi-lens.baseline.json</code>.</p>
             <div class="install-actions">
               <a class="btn btn-primary btn-sm" href="https://www.npmjs.com/package/bidi-lens">View on npm</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.4/bidi-lens-0.5.4.tgz">Download tarball</a>
+            </div>
+          </article>
+
+          <article class="install-card">
+            <p class="install-badge"><span class="dot" aria-hidden="true"></span>Chrome Web Store pending</p>
+            <h3>
+              <img src="assets/icon64.png" width="28" height="28" alt="" style="border-radius:50%">
+              Browser extension
+            </h3>
+            <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install. A Firefox 142+ package (<code>bidi-lens-firefox-0.5.4.zip</code>) is attached to each release.</p>
+            <ol>
+              <li>Download <code>bidi-lens-extension-0.5.4.zip</code> and unzip it.</li>
+              <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and pick the folder that directly contains <code>manifest.json</code>.</li>
+              <li>Pin <strong>Bidi Lens</strong>, open any page, and click its icon. Choose a site mode — Chrome asks for access only when a mode needs it.</li>
+            </ol>
+            <div class="install-actions">
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.4/bidi-lens-extension-0.5.4.zip">Download .zip</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
             </div>
           </article>
         </div>
@@ -643,8 +758,8 @@ npx bidi-lens path/to/site     # or run without installing</code></pre>
             <p>Only your own settings: the popup language in <code>localStorage</code>, and the per-site modes plus the Auto-fix by default flag in <code>chrome.storage.sync</code>. No page content, no URLs, no findings. The only thing that leaves the browser is what you explicitly copy with Copy JSON.</p>
           </details>
           <details>
-            <summary>What changed in 0.5.4?</summary>
-            <p>0.5.4 makes the browser extension's <strong>Fix page</strong> text-first: it fixes tokens, alignment and RTL text blocks (adding <code>dir="rtl"</code> to leaf text blocks, never layout containers) without changing the page's layout direction, so a site built left-to-right keeps its navbar, carousels and pagination intact. Flipping <code>&lt;html&gt;</code> to RTL is now the explicit <strong>Fix</strong> on the <code>page-direction</code> finding; that flip is guarded so LTR-positioned slider viewports, controls the flip would cover and split-pill corner radii stay in place, and Before / After restores everything. 0.5.4 added the standalone number-group rule and the first layout guard; 0.5.2 added the popup Help link; 0.5.1 brought Bidi Lens to the VS Code Marketplace; 0.5.0 added iframe and open-shadow-DOM scanning and fixing; 0.4.0 added settings export/import, the Firefox package and the accessibility check; 0.3.0 added the <code>bidi-lens-lsp</code> language server; 0.2.0 added Markdown/Vue/Svelte/JSX support, suppressions, baselines, SARIF and Trojan Source.</p>
+            <summary>Will U+2066/U+2069 isolates break my CMS, search, or copy-paste?</summary>
+            <p>U+2066 (LRI) and U+2069 (PDI) are standard Unicode format characters, designated default-ignorable since Unicode 6.3. They are invisible and do not change the stored characters — but they are still code points in your text. Modern browsers, editors, search engines and databases handle them, though a few naive pipelines may count them in string lengths, word counts or validation regexes, or keep them in copied text. HTML has a markup alternative that sidesteps the question: use <code>&lt;bdi dir="ltr"&gt;…&lt;/bdi&gt;</code> in HTML, and reserve isolates for plain text, attributes or places where markup is not allowed. Bidi Lens prefers <code>&lt;bdi&gt;</code> in HTML sources and isolates inside attributes. Whatever you choose, test one page on your own stack before rolling it out.</p>
           </details>
           <details>
             <summary>Is there a VS Code extension?</summary>
@@ -655,6 +770,12 @@ npx bidi-lens path/to/site     # or run without installing</code></pre>
             <p>The rule engine is plain classic scripts attached to one shared namespace, so the same files run in Node, inside the browser extension's content scripts, and in the VS Code extension without a bundler. The CLI needs Node 20+, the browser extension needs Chromium 105+, and the VS Code extension needs VS Code 1.85+. There is no build step and no runtime dependency to audit.</p>
           </details>
         </div>
+
+        <p class="table-note faq-releases">
+          <strong>What changed in 0.5.4?</strong> The release notes live on
+          <a href="https://github.com/Ha-ni12/bidi-lens/releases">GitHub Releases</a>; the full history is in
+          <a href="https://github.com/Ha-ni12/bidi-lens/blob/main/CHANGELOG.md">CHANGELOG.md</a>.
+        </p>
       </div>
     </section>
   </main>
