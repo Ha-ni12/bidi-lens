@@ -112,7 +112,7 @@ function __require(id) {
   parts.push(`var __html = __require("src/core/html.js");
 var __fix = __require("src/core/fix.js");
 global.BidiLensPlayground = {
-  version: "0.5.4",
+  version: "0.5.5",
   lintHtml: function (source) { return __html.lintHtml(String(source == null ? "" : source)); },
   fixHtml: function (source) { return __fix.fixSource(String(source == null ? "" : source), "html"); }
 };`);

@@ -65,7 +65,7 @@ Scanning the Bidi Lens website itself, fixing the page, and comparing Before / A
 | `rtl-block-ltr` | warning | CLI + DOM | A prose block that is majority RTL but inherits LTR | `dir="rtl"`, or `dir="auto"` for user content | Both, adds `dir="rtl"` |
 | `unisolated-token` | warning | CLI + DOM | Email, URL or bare domain inside RTL text with no isolate | `<bdi dir="ltr">` or LRI/PDI | Both |
 | `flipped-range` | warning | CLI + DOM | `1–9`, `10 — 20`, `3 - 5`, `1…9`: digits split by a neutral dash, so the range follows paragraph direction | `<bdi dir="ltr">1–9</bdi>` or LRI/PDI to pin LTR | No, report-only; isolate manually if LTR is intended (see note below) |
-| `flipped-number` | warning | CLI + DOM | `+90 555 123 4567` (leading `+`), space-separated digit groups | `<bdi dir="ltr">` or LRI/PDI | Both |
+| `flipped-number` | warning | CLI + DOM | `+90 555 123 4567` (leading `+`), space-separated digit groups, plus-separated groups (`7+1`), multi-digit hyphen ranges (`2026-2027`) | `<bdi dir="ltr">` or LRI/PDI | Both |
 | `bidi-controls` | error | CLI + DOM | Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF | Close or remove the control | Both (close unclosed controls at the end of the text, remove stray closers) |
 | `bidi-override` | warning | CLI + DOM | LRO/RLO in text (the Trojan Source class of visual reordering) | Remove it; use `<bdi>` or `dir` | No, manual review |
 | `invalid-dir` | warning | CLI + DOM | `dir="sideways"`, `dir=""` | `ltr`, `rtl` or `auto` | Both, removes the attribute (browsers ignore it anyway) |
@@ -80,7 +80,7 @@ Scanning the Bidi Lens website itself, fixing the page, and comparing Before / A
 
 The rules are deliberately narrow so that a clean report means something:
 
-- **`1-9` with an ASCII hyphen is safe** and is not reported. The hyphen is class ES, joins the digits into one number run, and does not flip. `1–9` (en dash), `1 — 9` (em dash), `3 - 5` (spaced hyphen), `1…9` and `1...9` are neutral between two numbers, so the runs order right-to-left. In Arabic reading that RTL flow is often what is intended; the rule flags it so the author can choose between RTL flow and an LTR isolate (see the note under the rules table).
+- **`1-9` with an ASCII hyphen is safe** and is not reported. The hyphen is class ES, joins the digits into one number run, and does not flip. Multi-digit hyphen ranges and dates (`2026-2027`, `2026-12-24`) are still isolated as `flipped-number` so adjacent punctuation and line breaks cannot reorder them. `1–9` (en dash), `1 — 9` (em dash), `3 - 5` (spaced hyphen), `1…9` and `1...9` are neutral between two numbers, so the runs order right-to-left. In Arabic reading that RTL flow is often what is intended; the rule flags it so the author can choose between RTL flow and an LTR isolate (see the note under the rules table).
 - **A lone email, URL or domain is not reported.** `user@example.com` on its own line in an RTL block is a single LTR run with nothing to reorder against; it is reported once the surface (or its block, across sibling text nodes) contains RTL text. DOM mode applies the same rule, so a link that is just a domain is not flagged. Number groups, phones and neutral-dash ranges differ: the RTL paragraph direction alone reorders them, so `444 22 28` in a phone-only `<p>` or `<a>` on an RTL page is reported as `flipped-number` and isolated even when no RTL character sits next to it.
 - **Digits led by Latin text in the same run are left alone.** By rule W7 of the Unicode bidi algorithm, digits that follow Latin letters join that LTR run: in an RTL paragraph, `Tel. +90 555 123 4567` and `Bateson, 2003, pp. 96–103` already render left-to-right and are not flagged. The Arabic-led versions (`اتصل +90 555 123 4567`, `صفحات 96–103 هنا`) are. A range with no earlier strong character takes the paragraph direction and is flagged.
 - **A space inside a date/time is not a digit group.** `05/03/2011 02:03GMT` does not produce a bogus `2011 02` group; digit groups touching `/`, `:` or `-` are ignored.
@@ -267,7 +267,7 @@ Arabic counts follow Arabic plural rules (`خطأ واحد`, `خطآن`, `3 أخ
 ```json
 {
   "tool": "bidi-lens",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "summary": { "files": 1, "errors": 0, "warnings": 6, "total": 6, "fixed": 0 },
   "results": [
     {

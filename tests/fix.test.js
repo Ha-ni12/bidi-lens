@@ -88,18 +88,18 @@ test("fixSource repairs a missing page dir, then the tokens it uncovers", () => 
 
 test("fixSource isolates lone numbers and adds the page dir first when both are missing", () => {
   const fixed = fixSource(fixture("rtl-lone-numbers.html"), ".html");
-  assert.equal(fixed.applied.length, 4);
+  assert.equal(fixed.applied.length, 5);
   assert.deepEqual(fixed.remaining.map((f) => [f.rule, f.token]), [["flipped-range", "1–9"]]);
   assert.match(fixed.source, /<p>اتصل <bdi dir="ltr">444 22 28<\/bdi><\/p>/);
   assert.match(fixed.source, /<p><bdi dir="ltr">444 22 28<\/bdi><\/p>/);
   assert.match(fixed.source, /<a href="tel:4442228"><bdi dir="ltr">444 22 28<\/bdi><\/a>/);
   assert.match(fixed.source, /<p><bdi dir="ltr">\+90 555 123 4567<\/bdi><\/p>/);
-  // Existing isolates, explicit LTR blocks, the safe hyphen range and the lone
-  // domain are untouched; the neutral-dash range stays report-only.
+  // Existing isolates, explicit LTR blocks and the lone domain are untouched;
+  // the neutral-dash range stays report-only and the date range is isolated.
   assert.match(fixed.source, /<p><bdi dir="ltr">444 22 28<\/bdi><\/p>\n  <p dir="ltr">444 22 28<\/p>/);
   assert.equal((fixed.source.match(/<bdi dir="ltr">444 22 28<\/bdi>/g) || []).length, 4);
   assert.match(fixed.source, /<p>المدة 1–9<\/p>/);
-  assert.match(fixed.source, /<p>الفترة 2026-2027<\/p>/);
+  assert.match(fixed.source, /<p>الفترة <bdi dir="ltr">2026-2027<\/bdi><\/p>/);
   assert.equal(fixSource(fixed.source, ".html").applied.length, 0);
 
   // The ankara-style flow: an RTL page without dir and a phone-only block.

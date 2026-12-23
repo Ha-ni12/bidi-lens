@@ -106,7 +106,7 @@ test("fix descriptions render in Arabic", () => {
 test("UI and CLI strings exist in both languages", () => {
   const keys = [
     "scan", "scanning", "checkingTab", "thisTab", "emptyInitial", "clean", "scanFailed",
-    "copy", "copied", "fixButton", "fixing", "fixDone", "fixRemaining", "fixCompare",
+    "copy", "copied", "fixButton", "fixWarningsButton", "fixErrorsButton", "fixing", "fixDone", "fixRemaining", "fixCompare",
     "fixViewBefore", "fixViewFailed", "fixNone", "fixFailed", "before", "after", "compareLabel",
     "siteLabel", "siteModeLabel", "modeOff", "modeAuto", "modeRtl",
     "autoDefaultLabel", "autoDefaultTitle", "autoOnHint", "autoOffHint", "rtlOnHint",

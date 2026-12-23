@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>Bidi Lens LTR layout</title>
+<style>
+  body { font-family: sans-serif; text-align: left; }
+  .nav-btn { display: flex; align-items: center; gap: 10px; }
+  .nav-btn i { font-style: normal; }
+  .owl-carousel { display: none; }
+</style>
+</head>
+<body>
+  <header id="site-header">
+    <button id="nav-btn" class="nav-btn" type="button">الوحدات الإدارية<i aria-hidden="true">v</i></button>
+  </header>
+  <div id="hero-col">
+    <div id="hero" class="owl-carousel">
+      <h1 id="hidden-heading">باب التقديم مفتوح الآن لبرامج الماجستير لفصل الربيع</h1>
+    </div>
+  </div>
+  <h1 id="hero-heading">باب التقديم مفتوح الآن لبرامج الماجستير</h1>
+  <p id="hero-text">سيتم قبول طلبات الالتحاق ببرامج الماجستير في الفترة ما بين 26 نوفمبر و12 فبراير.</p>
+  <div id="explicit-left" dir="rtl" style="text-align:left">هذا نص عربي طويل ومكتوب بالعربية بشكل واضح</div>
+  <div id="explicit-left-wrap" dir="rtl" style="text-align:left">
+    <div>هذا نص عربي طويل ومكتوب بالعربية</div>
+    <div>English child only</div>
+  </div>
+</body>
+</html>

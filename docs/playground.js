@@ -178,7 +178,9 @@
       "scanFailed": "Scan failed.",
       "copy": "Copy JSON",
       "copied": "Copied",
-      "fixButton": "Fix page",
+      "fixButton": "Fix all",
+      "fixWarningsButton": "Fix warnings",
+      "fixErrorsButton": "Fix errors",
       "fixOne": "Fix",
       "fixOneLabel": "Fix this finding",
       "exportSettings": "Export settings",
@@ -258,7 +260,7 @@
       "rule.unisolated-token": "\u201c{token}\u201d is an LTR token inside RTL text; punctuation and line breaks can reorder it.",
       "rule.flipped-range": "The range \u201c{token}\u201d uses a neutral dash, so it follows the paragraph direction and reads right-to-left in RTL text.",
       "rule.flipped-range.suggestion": "If you want left-to-right order, wrap it in <bdi dir=\"ltr\">{token}</bdi>, or put U+2066 before it and U+2069 after it; otherwise leave it to follow the paragraph.",
-      "rule.flipped-number": "\u201c{token}\u201d can display with its groups or leading + reversed in RTL text.",
+      "rule.flipped-number": "\u201c{token}\u201d can display with its groups, plus signs or hyphen reversed in RTL text.",
       "rule.token.suggestion": "Wrap it in <bdi dir=\"ltr\">{token}</bdi>, or put U+2066 before it and U+2069 after it.",
       "rule.bidi-controls.unclosed": "Unclosed {control}: the control never ends, so text after it can be reordered.",
       "rule.bidi-controls.unclosed.suggestion": "Close it with {close}.",
@@ -298,7 +300,9 @@
       "scanFailed": "فشل الفحص.",
       "copy": "نسخ JSON",
       "copied": "تم النسخ",
-      "fixButton": "إصلاح الصفحة",
+      "fixButton": "إصلاح الكل",
+      "fixWarningsButton": "إصلاح التحذيرات",
+      "fixErrorsButton": "إصلاح الأخطاء",
       "fixOne": "إصلاح",
       "fixOneLabel": "إصلاح هذه الملاحظة",
       "exportSettings": "تصدير الإعدادات",
@@ -378,7 +382,7 @@
       "rule.unisolated-token": "\u00ab{token}\u00bb رمز باتجاه من اليسار إلى اليمين داخل نص من اليمين إلى اليسار؛ قد تعيد علامات الترقيم وفواصل الأسطر ترتيبه.",
       "rule.flipped-range": "النطاق «{token}» يستخدم شرطة محايدة الاتجاه، لذا يتبع اتجاه الفقرة؛ في النص من اليمين إلى اليسار يُقرأ من اليمين إلى اليسار (البداية على اليمين).",
       "rule.flipped-range.suggestion": "إن أردت ترتيبه من اليسار إلى اليمين فضع حوله <bdi dir=\"ltr\">{token}</bdi>، أو ضع U+2066 قبله وU+2069 بعده؛ وإلا فاتركه ليتبع اتجاه الفقرة.",
-      "rule.flipped-number": "\u00ab{token}\u00bb قد تظهر مجموعاته أو إشارة + في أوله معكوسة داخل النص من اليمين إلى اليسار.",
+      "rule.flipped-number": "\u00ab{token}\u00bb قد تظهر مجموعاته أو إشارات + أو الشرطة فيه معكوسة داخل النص من اليمين إلى اليسار.",
       "rule.token.suggestion": "ضع حوله <bdi dir=\"ltr\">{token}</bdi>، أو ضع U+2066 قبله وU+2069 بعده.",
       "rule.bidi-controls.unclosed": "محرف التحكم {control} غير مغلق: لا ينتهي، لذا قد يُعاد ترتيب النص بعده.",
       "rule.bidi-controls.unclosed.suggestion": "أغلقه بـ {close}.",
@@ -603,6 +607,13 @@
   // Space-separated digit groups reorder as separate number runs in RTL.
   var DIGIT_GROUP_RE = /\b\d+(?:[ \t\u00a0]+\d+)+\b/g;
 
+  // Plus signs between digit groups ("7+1", "3+1") and multi-digit ASCII
+  // hyphen ranges ("2026-2027", "2026-12-24") are safe in isolation, but
+  // adjacent punctuation and line breaks can still reorder them. Short ASCII
+  // ranges like "1-9" stay untouched.
+  var PLUS_GROUP_RE = /\b\d+(?:[ \t\u00a0]*\+[ \t\u00a0]*\d+)+\b/g;
+  var HYPHEN_RANGE_RE = /\b\d{3,}(?:-\d{2,})+\b/g;
+
   // En/em dash, minus, tilde, ellipsis and spaced hyphen are neutral between
   // two numbers, so "1–9" displays as "9–1". An unspaced ASCII hyphen is
   // class ES and joins the numbers, so "1-9" is safe and is not reported.
@@ -643,6 +654,8 @@
     collect(text, RANGE_RE, "range", 4, out);
     collect(text, INTL_PHONE_RE, "phone", 5, out);
     collect(text, DIGIT_GROUP_RE, "number", 6, out);
+    collect(text, PLUS_GROUP_RE, "plus-group", 7, out);
+    collect(text, HYPHEN_RANGE_RE, "hyphen-range", 8, out);
 
     out.sort(function (a, b) {
       return a.start - b.start || a.priority - b.priority;
@@ -3030,7 +3043,7 @@ function fixSource(source, ext, ruleConfig = {}, options = {}) {
 var __html = __require("src/core/html.js");
 var __fix = __require("src/core/fix.js");
 global.BidiLensPlayground = {
-  version: "0.5.4",
+  version: "0.5.5",
   lintHtml: function (source) { return __html.lintHtml(String(source == null ? "" : source)); },
   fixHtml: function (source) { return __fix.fixSource(String(source == null ? "" : source), "html"); }
 };

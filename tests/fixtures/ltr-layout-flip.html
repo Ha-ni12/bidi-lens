@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>Bidi Lens LTR flip guard</title>
+<style>
+  body { margin: 0; font-family: sans-serif; text-align: left; }
+  #mainbar { display: flex; align-items: center; gap: 20px; }
+  #mainbar nav { display: flex; gap: 10px; margin-left: auto; }
+  .nav-btn { display: flex; align-items: center; gap: 8px; }
+  .nav-btn i { font-style: normal; }
+  .owl-stage-outer { position: relative; width: 400px; height: 100px; overflow: hidden; }
+  .owl-stage { width: 1200px; height: 100px; transform: translate3d(-400px, 0px, 0px); }
+  .owl-item { float: left; width: 400px; height: 100px; }
+  .owl-item .row { display: flex; }
+  .owl-item .pic { width: 200px; height: 100px; background: #ddd; }
+  .owl-item .txt { width: 200px; height: 100px; }
+</style>
+</head>
+<body>
+  <header id="mainbar">
+    <a id="logo" href="#">Logo</a>
+    <nav>
+      <button class="nav-btn" type="button">جامعتنا<i aria-hidden="true">v</i></button>
+      <button class="nav-btn" type="button">الوحدات الإدارية<i aria-hidden="true">v</i></button>
+    </nav>
+    <div id="actions">المعاملات</div>
+  </header>
+  <div class="owl-stage-outer" id="outer">
+    <div class="owl-stage" id="stage" style="transform: translate3d(-400px, 0px, 0px);">
+      <div class="owl-item"><div class="row"><div class="pic"></div><div class="txt">شريحة أولى</div></div></div>
+      <div class="owl-item active"><div class="row"><div class="pic"></div><div class="txt">الشريحة النشطة</div></div></div>
+      <div class="owl-item"><div class="row"><div class="pic"></div><div class="txt">شريحة ثالثة</div></div></div>
+    </div>
+  </div>
+  <footer><h4 id="footer-heading">مؤسسي</h4></footer>
+  <section id="hidden-menu" hidden><a id="hidden-menu-link" href="#" style="display:block">معلومات عنا</a></section>
+</body>
+</html>

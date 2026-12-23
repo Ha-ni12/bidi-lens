@@ -19,6 +19,8 @@ const GLOBAL_SCRIPT_ID = "bidi-lens-auto-default";
 const ui = {
   scan: document.getElementById("scan"),
   fix: document.getElementById("fix"),
+  fixWarnings: document.getElementById("fixWarnings"),
+  fixErrors: document.getElementById("fixErrors"),
   copy: document.getElementById("copy"),
   exportSettings: document.getElementById("exportSettings"),
   importSettings: document.getElementById("importSettings"),
@@ -491,6 +493,8 @@ function renderPhase() {
   ui.lang.setAttribute("aria-label", t("langSwitch"));
   ui.copy.textContent = t("copy");
   ui.fix.textContent = t("fixButton");
+  ui.fixWarnings.textContent = t("fixWarningsButton");
+  ui.fixErrors.textContent = t("fixErrorsButton");
   ui.helpLink.textContent = t("helpLabel");
   ui.helpLink.title = t("helpTooltip");
   ui.helpLink.setAttribute("aria-label", t("helpTooltip"));
@@ -527,6 +531,8 @@ function renderPhase() {
     ui.scan.disabled = phase === "loading";
     ui.scan.textContent = t(phase === "loading" ? "scanning" : "scan");
     ui.fix.disabled = true;
+    ui.fixWarnings.disabled = true;
+    ui.fixErrors.disabled = true;
     ui.copy.disabled = true;
     ui.counts.hidden = true;
     ui.list.hidden = true;
@@ -542,6 +548,8 @@ function renderPhase() {
 
   if (phase === "error") {
     ui.fix.disabled = true;
+    ui.fixWarnings.disabled = true;
+    ui.fixErrors.disabled = true;
     ui.copy.disabled = true;
     ui.counts.hidden = true;
     ui.list.hidden = true;
@@ -568,9 +576,12 @@ function renderPhase() {
   }
 
   // In the Before view the fixes are already applied in the After state;
-  // the toggle re-applies them, so Fix page is not offered there.
+  // the toggle re-applies them, so fixes are not offered there.
   const inBefore = !!lastFix && lastFix.view === "before";
-  ui.fix.disabled = inBefore || !findings.some((f) => f.fixable);
+  const fixable = findings.filter((f) => f.fixable);
+  ui.fix.disabled = inBefore || !fixable.length;
+  ui.fixWarnings.disabled = inBefore || !fixable.some((f) => f.severity === "warning");
+  ui.fixErrors.disabled = inBefore || !fixable.some((f) => f.severity === "error");
 
   if (lastFix) {
     setHint(buildFixHint(lastFix), "info");
@@ -711,17 +722,21 @@ async function runScan() {
   }
 }
 
-async function runFix() {
+async function runFix(scope) {
   if (!activeTab || phase !== "done") return;
+  const mode = scope === "warning" || scope === "error" ? scope : "all";
+  const activeButton = mode === "warning" ? ui.fixWarnings : mode === "error" ? ui.fixErrors : ui.fix;
 
   ui.fix.disabled = true;
-  ui.fix.textContent = t("fixing");
+  ui.fixWarnings.disabled = true;
+  ui.fixErrors.disabled = true;
+  activeButton.textContent = t("fixing");
 
   try {
-    const settled = await runInFrames(activeTab.id, activeFrames, () => {
-      const result = globalThis.BidiLens.dom.fixPage();
+    const settled = await runInFrames(activeTab.id, activeFrames, (fixScope) => {
+      const result = globalThis.BidiLens.dom.fixPage({ severity: fixScope });
       return { applied: result.applied, findings: result.findings };
-    });
+    }, [mode]);
     const responded = settled.filter((entry) => !entry.error && entry.value && typeof entry.value.applied === "number");
     if (!responded.length) throw new Error("fix failed");
 
@@ -1161,7 +1176,9 @@ async function copyReport() {
 }
 
 ui.scan.addEventListener("click", runScan);
-ui.fix.addEventListener("click", runFix);
+ui.fix.addEventListener("click", () => runFix("all"));
+ui.fixWarnings.addEventListener("click", () => runFix("warning"));
+ui.fixErrors.addEventListener("click", () => runFix("error"));
 ui.viewBefore.addEventListener("click", () => onViewChange("before"));
 ui.viewAfter.addEventListener("click", () => onViewChange("after"));
 ui.modeOff.addEventListener("click", () => onSiteModeChange("off"));

@@ -138,11 +138,12 @@ test("lone numbers and ranges follow the paragraph direction without RTL sibling
     [6, "flipped-number", "444 22 28"],
     [7, "flipped-number", "444 22 28"],
     [8, "flipped-number", "+90 555 123 4567"],
-    [9, "flipped-range", "1–9"]
+    [9, "flipped-range", "1–9"],
+    [10, "flipped-number", "2026-2027"]
   ]);
-  // The ASCII-hyphen range, the lone domain, the <bdi dir="ltr"> and the
-  // dir="ltr" block on lines 10–13 stay clean.
-  assert.equal(findings.every((f) => f.line <= 9), true);
+  // The short ASCII range 1–9 stays report-only; the lone domain, the
+  // <bdi dir="ltr"> and the dir="ltr" block on lines 11–13 stay clean.
+  assert.equal(findings.every((f) => f.line <= 10), true);
 });
 
 test("digit tokens led by Latin text or inside a date/time are not flagged", () => {

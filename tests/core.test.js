@@ -48,6 +48,9 @@ test("findTokens detects emails, URLs, domains, ranges, phones, groups", () => {
   assert.deepEqual(types("+90 555 123 4567"), [["phone", "+90 555 123 4567"]]);
   assert.deepEqual(types("123 456 789"), [["number", "123 456 789"]]);
   assert.deepEqual(types("555 123 4567"), [["number", "555 123 4567"]]);
+  assert.deepEqual(types("7+1 و 3+1"), [["plus-group", "7+1"], ["plus-group", "3+1"]]);
+  assert.deepEqual(types("2026-2027"), [["hyphen-range", "2026-2027"]]);
+  assert.deepEqual(types("2026-12-24"), [["hyphen-range", "2026-12-24"]]);
   // Too few digits to be a suspicious group.
   assert.deepEqual(types("12 34"), []);
   // A space inside a date/time expression is not a phone-like group.
@@ -125,8 +128,13 @@ test("evaluateTextSurface checks numbers and ranges that flip from paragraph dir
   assert.deepEqual(rulesOf("1–9"), ["flipped-range"]);
   assert.deepEqual(rulesOf("(2020–2024)", { blockHasRTL: false }), ["flipped-range"]);
 
-  // An ASCII hyphen joins the digits into one LTR run, so it stays clean.
-  assert.deepEqual(rulesOf("2026-2027"), []);
+  // Short ASCII hyphen ranges stay clean; multi-digit/date ranges are isolated
+  // so adjacent punctuation and line breaks cannot reorder them.
+  assert.deepEqual(rulesOf("1-9"), []);
+  assert.deepEqual(rulesOf("2026-2027"), ["flipped-number"]);
+  assert.deepEqual(rulesOf("2026-12-24"), ["flipped-number"]);
+  assert.deepEqual(rulesOf("برامج التدريب الداخلي 7+1 و 3+1"), ["flipped-number", "flipped-number"]);
+  assert.deepEqual(rulesOf("7+1", { dir: "ltr" }), []);
   // Lone LTR-script tokens are a single LTR run and still need RTL context.
   assert.deepEqual(rulesOf("user@example.com"), []);
   assert.deepEqual(rulesOf("https://example.org/pricing"), []);

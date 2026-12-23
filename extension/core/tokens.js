@@ -25,6 +25,13 @@
   // Space-separated digit groups reorder as separate number runs in RTL.
   var DIGIT_GROUP_RE = /\b\d+(?:[ \t\u00a0]+\d+)+\b/g;
 
+  // Plus signs between digit groups ("7+1", "3+1") and multi-digit ASCII
+  // hyphen ranges ("2026-2027", "2026-12-24") are safe in isolation, but
+  // adjacent punctuation and line breaks can still reorder them. Short ASCII
+  // ranges like "1-9" stay untouched.
+  var PLUS_GROUP_RE = /\b\d+(?:[ \t\u00a0]*\+[ \t\u00a0]*\d+)+\b/g;
+  var HYPHEN_RANGE_RE = /\b\d{3,}(?:-\d{2,})+\b/g;
+
   // En/em dash, minus, tilde, ellipsis and spaced hyphen are neutral between
   // two numbers, so "1–9" displays as "9–1". An unspaced ASCII hyphen is
   // class ES and joins the numbers, so "1-9" is safe and is not reported.
@@ -65,6 +72,8 @@
     collect(text, RANGE_RE, "range", 4, out);
     collect(text, INTL_PHONE_RE, "phone", 5, out);
     collect(text, DIGIT_GROUP_RE, "number", 6, out);
+    collect(text, PLUS_GROUP_RE, "plus-group", 7, out);
+    collect(text, HYPHEN_RANGE_RE, "hyphen-range", 8, out);
 
     out.sort(function (a, b) {
       return a.start - b.start || a.priority - b.priority;

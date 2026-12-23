@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.5
+
+- **Browser extension: LTR-built Arabic pages keep their alignment.** `rtl-text-align` now fires only on an actual per-block override (inline `text-align: left`, or computed alignment differing from the parent), not on `left` inherited from `body`/Bootstrap. Fix page no longer adds inline `text-align: start !important` to hero headings and paragraphs it just gave `dir="rtl"`. Hidden subtrees (`display: none` / `visibility: hidden`) are ignored by `blockText()` and `isTextBlock()`, so a hidden Owl Carousel cannot mark its whole hero column RTL.
+- **Explicit page-direction flip guards the active slide and repairs RTL alignment.** The layout guard records the active slide (`.owl-item.active`, Swiper/Slick equivalents) alongside the transformed stage and pins the clipping ancestor to LTR when either loses overlap. While the page is still LTR, inherited left alignment is preserved; once the page is RTL (native `dir="rtl"` or the explicit flip / Fix all), inherited `text-align: left` on RTL blocks is repaired to `start`, including hidden mega-menu content, so footer headings, menu columns and hero text align right.
+- **Fix page repairs container alignment warnings too.** `leafOnly` now restricts only `dir="rtl"` block fixes; non-leaf `rtl-text-align` overrides are fixed by Fix page the same way the per-element Fix button fixes them, while layout containers are still not flipped.
+- **Severity buttons in the popup.** Added **Fix warnings**, **Fix errors** and **Fix all**. Warning fixes repair only warning findings and never flip `<html>`; error fixes repair `bidi-controls` and the explicit `page-direction` flip with its layout guard; Fix all applies both. `fixPage({ severity: "warning" | "error" | "all" })` is available programmatically; default `fixPage()` behavior is unchanged.
+- **Plus-separated digit groups and multi-digit hyphen ranges.** `7+1` / `3+1` and date/year ranges such as `2026-2027` or `2026-12-24` are now detected as `flipped-number` and isolated (LRI/PDI in the DOM, `<bdi dir="ltr">` in source fixes). Short ASCII ranges like `1-9` remain untouched.
+- **Tests and version alignment.** Added LTR-layout fixtures (inherited alignment, hidden carousel, flex nav button, active-slide guard), a warnings/errors fixture, severity-scoped DOM and popup tests, and aligned the version at 0.5.5 across the CLI, browser extension and VS Code extension.
+
 ## 0.5.4
 
 - **Browser extension: Fix page is text-first.** `Fix page` and Auto-fix no longer flip `<html>` to RTL by default. They repair text in place: tokens and digit groups are isolated, bidi controls are balanced, and RTL text blocks get `dir="rtl"` (leaf text blocks only — headings, paragraphs, buttons — never layout containers), so the site's layout direction, navbar, carousels and pagination stay exactly as designed. On an LTR-built Arabic site the only finding left after Fix page is the page-direction finding itself.

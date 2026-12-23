@@ -115,6 +115,13 @@
     return el.getClientRects().length > 0;
   }
 
+  function isSkippedTag(el) {
+    for (var n = el; n && n.nodeType === 1; n = parentElementOf(n)) {
+      if (SKIP_TAGS[n.tagName]) return true;
+    }
+    return false;
+  }
+
   function isSkipped(el) {
     for (var n = el; n && n.nodeType === 1; n = parentElementOf(n)) {
       if (SKIP_TAGS[n.tagName]) return true;
@@ -311,10 +318,11 @@
     });
   }
 
-  // The block's own text, ignoring subtrees that set their own direction.
-  // Counting those would judge a container (say, a row of buttons) by text
-  // that already renders under an explicit dir of its own.
-  function blockText(el) {
+  // The block's own text, ignoring subtrees that set their own direction and
+  // subtrees that are not rendered. Counting hidden slides (for example an
+  // Owl Carousel before it initializes) would judge the layout container by
+  // text nobody can see.
+  function blockText(el, cache) {
     function collectChildren(parent) {
       var out = "";
       for (var c = parent.firstChild; c; c = c.nextSibling) out += collect(c);
@@ -327,6 +335,8 @@
       if (node !== el) {
         if (node.hasAttribute("dir") || SKIP_TAGS[node.tagName]) return "";
         if (node.hasAttribute("hidden")) return "";
+        var style = styleOf(node, cache);
+        if (style.display === "none" || style.visibility === "hidden") return "";
       }
       var out = node.shadowRoot ? collectChildren(node.shadowRoot) : "";
       out += collectChildren(node);
@@ -340,9 +350,25 @@
   // paragraphs and buttons, never on layout containers (flex/grid sections).
   function isTextBlock(el, cache) {
     for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
-      if (BLOCK_DISPLAY[styleOf(c, cache).display]) return false;
+      var display = styleOf(c, cache).display;
+      if (display === "none") continue;
+      if (BLOCK_DISPLAY[display]) return false;
     }
     return true;
+  }
+
+  // A left-aligned RTL block is a bug when the alignment is an override on
+  // the block itself, or when the page itself is RTL and the block inherits
+  // an LTR `text-align: left` from body/Bootstrap. While the page is still
+  // LTR, inherited left is the site's layout choice and is left alone (so
+  // text-only Fix page does not shift LTR-built layouts).
+  function hasExplicitLeftAlign(el, cache) {
+    if (styleOf(el, cache).textAlign !== "left") return false;
+    if (el.style && el.style.textAlign === "left") return true;
+    var parent = parentElementOf(el);
+    if (!parent || parent.nodeType !== 1) return true;
+    if (styleOf(parent, cache).textAlign !== "left") return true;
+    return dirOf(document.documentElement, cache) === "rtl";
   }
 
   function scanBlocks(elements, list, cache, skipBlockDirection, leafOnly) {
@@ -351,37 +377,49 @@
       // them would turn a single Arabic paragraph on an English page into a
       // page-level finding.
       if (el === document.body || el === document.documentElement) return;
-      if (isSkipped(el) || !isVisible(el, cache)) return;
-      if (isCodeLike(el)) return;
-      if (leafOnly && !isTextBlock(el, cache)) return;
+      if (isSkippedTag(el) || isCodeLike(el)) return;
+      var visible = isVisible(el, cache);
+      if (visible && isSkipped(el)) return;
 
       var display = styleOf(el, cache).display;
       if (!BLOCK_DISPLAY[display]) return;
 
-      var text = blockText(el).trim();
+      // Leaf-only restricts adding dir="rtl" (which changes a layout
+      // container's direction). A left-alignment repair is safe on any block
+      // and must not be dropped when Fix page scans a container warning.
+      var leaf = !leafOnly || isTextBlock(el, cache);
+      var dir = dirOf(el, cache);
+      var needAlign = dir === "rtl" && hasExplicitLeftAlign(el, cache);
+      // Hidden RTL blocks (for example a mega menu closed with hidden) still
+      // need inherited left alignment repaired so they open correctly.
+      if (!visible && !needAlign) return;
+      if (!leaf && !needAlign) return;
+
+      var text = blockText(el, cache).trim();
       if (text.length < 4) return;
 
-      var dir = dirOf(el, cache);
       var c = chars.counts(text);
       var total = c.rtl + c.ltr;
       if (!total || c.rtl < 4) return;
       var ratio = c.rtl / total;
 
-      var blockFindings = skipBlockDirection ? [] : rules.evaluateBlock({
-        text: text,
-        dir: dir,
-        kind: "block",
-        explicitAncestor: hasExplicitDir(el)
-      });
-      for (var b = 0; b < blockFindings.length; b++) {
-        var bf = blockFindings[b];
-        pushFinding(list, bf.rule, el, bf.message, bf.suggestion, {
-          selector: describe(el),
-          fix: { kind: "dir", el: el }
+      if (leaf) {
+        var blockFindings = skipBlockDirection ? [] : rules.evaluateBlock({
+          text: text,
+          dir: dir,
+          kind: "block",
+          explicitAncestor: hasExplicitDir(el)
         });
+        for (var b = 0; b < blockFindings.length; b++) {
+          var bf = blockFindings[b];
+          pushFinding(list, bf.rule, el, bf.message, bf.suggestion, {
+            selector: describe(el),
+            fix: { kind: "dir", el: el }
+          });
+        }
       }
 
-      if (ratio >= 0.5 && dir === "rtl" && styleOf(el, cache).textAlign === "left") {
+      if (needAlign && ratio >= 0.5) {
         pushFinding(list, "rtl-text-align", el,
           "This right-to-left block is explicitly left-aligned, so its text starts on the wrong side.",
           "Use `text-align: start`, or remove the override so it follows the direction.",
@@ -596,6 +634,7 @@
     var applied = 0;
     var order = 0;
     var skipPageDirection = !!(opts && opts.skipPageDirection);
+    var severity = (opts && opts.severity) || null;
 
     function queueText(node, start, end, replacement) {
       if (!textEdits.has(node)) textEdits.set(node, []);
@@ -612,6 +651,7 @@
     state.findings.forEach(function (finding) {
       if (onlyId && finding.id !== onlyId) return;
       if (skipPageDirection && finding.rule === "page-direction") return;
+      if (severity && finding.severity !== severity) return;
       var target = state.targets.get(finding.id);
       if (!target) return;
 
@@ -788,11 +828,12 @@
 
   // Page-direction layout guard. When the page-direction fix flips <html> from
   // LTR to RTL, widgets that position a wide stage with LTR pixel offsets
-  // (Owl Carousel, Slick, Swiper, ...) can be pushed completely outside their
-  // overflow-clipped viewport. Record visible transformed stages before the
-  // flip; afterwards, if one is now fully clipped, pin its clipping ancestor
-  // to direction: ltr when that restores the visible area. The pin is logged
-  // like any other style fix, so Before / After round-trips it.
+  // (Owl Carousel, Slick, Swiper, ...) can be pushed outside their
+  // overflow-clipped viewport. Record visible transformed stages and their
+  // active slide before the flip; afterwards, if the stage or its active slide
+  // is clipped, pin the clipping ancestor to direction: ltr when that restores
+  // the visible area. The pin is logged like any other style fix, so Before /
+  // After round-trips it.
   function layoutClipAncestor(el) {
     for (var p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
       var style = viewOf(p).getComputedStyle(p);
@@ -872,7 +913,13 @@
       if (el.namespaceURI && el.namespaceURI !== "http://www.w3.org/1999/xhtml") continue;
       var clip = layoutClipAncestor(el);
       if (!clip) continue;
-      if (layoutOverlap(el, clip) > 0) stages.push({ el: el, clip: clip });
+      if (layoutOverlap(el, clip) > 0) {
+        // A wide stage can still overlap its viewport while the active slide
+        // has moved out of view, so remember the active slide as well.
+        var focus = el.querySelector(".owl-item.active, .swiper-slide-active, .slick-slide.slick-active, [data-active='true']");
+        if (!focus || focus === el || layoutOverlap(focus, clip) <= 0) focus = el;
+        stages.push({ el: el, clip: clip, focus: focus });
+      }
     }
     // Interactive controls that are visible and clickable before the flip.
     // If the flip leaves one covered (for example slider dots landing under a
@@ -940,12 +987,14 @@
       var el = stages[i].el;
       var clip = stages[i].clip;
       if (!el.isConnected || !clip.isConnected || seen.has(clip)) continue;
-      if (layoutOverlap(el, clip) > 0) continue;
+      var focus = stages[i].focus;
+      if (!focus || !focus.isConnected) focus = el;
+      if (layoutOverlap(el, clip) > 0 && layoutOverlap(focus, clip) > 0) continue;
       seen.add(clip);
       var beforeValue = clip.style.getPropertyValue("direction");
       var beforePriority = clip.style.getPropertyPriority("direction");
       clip.style.setProperty("direction", "ltr");
-      if (layoutOverlap(el, clip) > 0) {
+      if (layoutOverlap(el, clip) > 0 && layoutOverlap(focus, clip) > 0) {
         if (log) {
           log.push({
             kind: "style",
@@ -1021,13 +1070,17 @@
     var fresh = false;
     var layoutGuard = null;
     var textOnly = !!(opts && opts.textOnly);
+    var flip = !!(opts && opts.flipPageDirection) || !textOnly;
+    var severity = (opts && opts.severity) || null;
     var collectOpts = textOnly ? { textOnlyBlocks: true } : null;
+    var passOpts = { skipPageDirection: !flip };
+    if (severity) passOpts.severity = severity;
 
     for (var pass = 0; pass < 5; pass++) {
       collectFindings(roots, includePage, silent, collectOpts);
       fresh = true;
       if (!state.findings.length) break;
-      if (pass === 0 && includePage && !textOnly && !layoutGuard) {
+      if (pass === 0 && includePage && flip && !layoutGuard) {
         for (var fi = 0; fi < state.findings.length; fi++) {
           if (state.findings[fi].rule === "page-direction" && state.targets.has(state.findings[fi].id)) {
             layoutGuard = captureLayoutGuard();
@@ -1035,7 +1088,7 @@
           }
         }
       }
-      var count = applyFixPass(log, null, textOnly ? { skipPageDirection: true } : null);
+      var count = applyFixPass(log, null, passOpts);
       if (!count) break;
       applied += count;
       fresh = false;
@@ -1056,10 +1109,26 @@
   // repairs text without changing the site's layout direction.
   function fixPage(options) {
     var record = !options || options.record !== false;
+    var severity = options && (options.severity === "warning" || options.severity === "error" || options.severity === "all")
+      ? options.severity
+      : null;
     var flip = !!(options && options.flipPageDirection);
+    var textOnly = !flip;
+    var flipAllowed = flip;
+    if (severity === "warning") {
+      textOnly = true;
+      flipAllowed = false;
+    } else if (severity === "error" || severity === "all") {
+      textOnly = true;
+      flipAllowed = true;
+    }
     var log = record ? [] : null;
 
-    var result = fixRoots([document.body || document.documentElement], true, false, log, { textOnly: !flip });
+    var result = fixRoots([document.body || document.documentElement], true, false, log, {
+      textOnly: textOnly,
+      flipPageDirection: flipAllowed,
+      severity: severity === "warning" || severity === "error" ? severity : null
+    });
 
     if (record && log && log.length) {
       if (history.view === "after" && history.entries.length) {

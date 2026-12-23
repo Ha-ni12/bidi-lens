@@ -472,6 +472,168 @@ async function phaseDomFixer(port, server, browser) {
     await closeTarget(browser, target.id);
   }
 
+  // LTR-built Arabic page: body text-align:left is inherited, not an explicit
+  // per-block override. Fix page must not turn that into inline
+  // text-align:start (which would align hero text to the right), hidden
+  // carousel content must not make its parent a leaf block, and a flex nav
+  // button with an icon child must keep its layout.
+  {
+    const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/ltr-layout.html`);
+    try {
+      const before = await pageFindings(cdp);
+      assert.deepEqual(summarize(before), [
+        "page-direction:error:html",
+        "rtl-text-align:warning:div#explicit-left",
+        "rtl-text-align:warning:div#explicit-left-wrap"
+      ], "LTR layout findings");
+
+      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ record: false }))"));
+      assert.equal(fixed.applied, 4, "explicit alignments + two hero text blocks fixed");
+      assert.deepEqual(fixed.findings.map((f) => f.rule), ["page-direction"]);
+
+      const after = JSON.parse(await cdp.eval(`JSON.stringify({
+        headingDir: document.getElementById("hero-heading").getAttribute("dir"),
+        headingAlign: document.getElementById("hero-heading").style.getPropertyValue("text-align"),
+        textDir: document.getElementById("hero-text").getAttribute("dir"),
+        textAlign: document.getElementById("hero-text").style.getPropertyValue("text-align"),
+        explicitAlign: document.getElementById("explicit-left").style.getPropertyValue("text-align"),
+        explicitPriority: document.getElementById("explicit-left").style.getPropertyPriority("text-align"),
+        wrapAlign: document.getElementById("explicit-left-wrap").style.getPropertyValue("text-align"),
+        wrapPriority: document.getElementById("explicit-left-wrap").style.getPropertyPriority("text-align"),
+        heroColDir: document.getElementById("hero-col").getAttribute("dir"),
+        heroColAlign: document.getElementById("hero-col").style.getPropertyValue("text-align"),
+        hiddenHeadingDir: document.getElementById("hidden-heading").getAttribute("dir"),
+        navDir: document.getElementById("nav-btn").getAttribute("dir"),
+        navAlign: document.getElementById("nav-btn").style.getPropertyValue("text-align")
+      })`));
+      assert.equal(after.headingDir, "rtl", "hero heading gets RTL direction");
+      assert.equal(after.headingAlign, "", "inherited left alignment is not overridden on the heading");
+      assert.equal(after.textDir, "rtl");
+      assert.equal(after.textAlign, "", "inherited left alignment is not overridden on the paragraph");
+      assert.equal(after.explicitAlign, "start");
+      assert.equal(after.explicitPriority, "important");
+      assert.equal(after.wrapAlign, "start", "non-leaf left-aligned RTL container fixed by Fix page");
+      assert.equal(after.wrapPriority, "important");
+      assert.equal(after.heroColDir, null, "hidden carousel content does not mark the hero column RTL");
+      assert.equal(after.heroColAlign, "");
+      assert.equal(after.hiddenHeadingDir, null, "hidden carousel content is not fixed");
+      assert.equal(after.navDir, null, "flex nav button is not turned RTL");
+      assert.equal(after.navAlign, "");
+      console.log("  ok  DOM LTR layout: inherited left alignment, hidden carousel, flex nav button");
+    } finally {
+      cdp.close();
+      await closeTarget(browser, target.id);
+    }
+  }
+
+  // Explicit page-direction flip on an LTR-built layout: the Owl-like stage
+  // must be pinned LTR when its active slide would be clipped, and inherited
+  // left alignment must not add text-align overrides to header containers.
+  {
+    const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/ltr-layout-flip.html`);
+    try {
+      const initial = await pageFindings(cdp);
+      assert.deepEqual(summarize(initial), ["page-direction:error:html"]);
+      const measure = `JSON.stringify((() => {
+        const outer = document.getElementById("outer");
+        const active = document.querySelector(".owl-item.active");
+        const or = outer.getBoundingClientRect();
+        const ar = active.getBoundingClientRect();
+        const w = Math.min(ar.right, or.right) - Math.max(ar.left, or.left);
+        const h = Math.min(ar.bottom, or.bottom) - Math.max(ar.top, or.top);
+        const row = active.querySelector(".row");
+        const pic = row.children[0].getBoundingClientRect();
+        const txt = row.children[1].getBoundingClientRect();
+        return {
+          outerDir: outer.getAttribute("dir"),
+          outerInline: outer.style.getPropertyValue("direction"),
+          overlap: w > 1 && h > 1 ? Math.round(w * h) : 0,
+          picLeftOfText: pic.left < txt.left,
+          headerAlign: document.getElementById("mainbar").style.getPropertyValue("text-align"),
+          navAlign: document.querySelector("#mainbar nav").style.getPropertyValue("text-align"),
+          actionAlign: document.getElementById("actions").style.getPropertyValue("text-align"),
+          footerAlign: document.getElementById("footer-heading").style.getPropertyValue("text-align"),
+          hiddenMenuAlign: document.getElementById("hidden-menu-link").style.getPropertyValue("text-align")
+        };
+      })())`;
+      const before = JSON.parse(await cdp.eval(measure));
+      assert.ok(before.overlap > 0, "active slide visible before the flip");
+
+      const fixed = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ flipPageDirection: true, record: false }))"));
+      assert.equal(fixed.applied >= 1, true);
+      assert.equal(await cdp.eval("document.documentElement.getAttribute('dir')"), "rtl");
+      const after = JSON.parse(await cdp.eval(measure));
+      assert.equal(after.outerDir, "ltr", "carousel viewport pinned LTR");
+      assert.equal(after.outerInline, "ltr");
+      assert.ok(after.overlap > 0, "active slide stays visible after the flip");
+      assert.equal(after.picLeftOfText, true, "slide row order is preserved");
+      assert.equal(after.headerAlign, "start", "RTL page fixes inherited left alignment on the header");
+      assert.equal(after.navAlign, "start", "RTL page fixes inherited left alignment on the nav");
+      assert.equal(after.actionAlign, "start", "RTL page fixes inherited left alignment on the header actions");
+      assert.equal(after.footerAlign, "start", "RTL page fixes inherited left alignment on footer headings");
+      assert.equal(after.hiddenMenuAlign, "start", "hidden RTL menu content gets alignment fixed for when it opens");
+      console.log("  ok  DOM LTR flip guard: active slide pinned visible, RTL inherited alignment fixed");
+    } finally {
+      cdp.close();
+      await closeTarget(browser, target.id);
+    }
+  }
+
+  // Severity-scoped fixes: warning mode fixes warnings only, error mode fixes
+  // errors only, all mode fixes both (including the explicit page-direction
+  // flip with its layout guard).
+  {
+    const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/warnings-errors.html`);
+    try {
+      const before = await pageFindings(cdp);
+      assert.deepEqual(summarize(before), [
+        "unisolated-token:warning:user@example.com",
+        "bidi-controls:error:p#err"
+      ]);
+      const warnOnly = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ severity: 'warning', record: false }))"));
+      assert.equal(warnOnly.applied, 1);
+      assert.deepEqual(warnOnly.findings.map((f) => f.rule), ["bidi-controls"]);
+      const afterWarn = JSON.parse(await cdp.eval(`JSON.stringify({
+        warn: document.getElementById("warn").textContent,
+        err: document.getElementById("err").textContent
+      })`));
+      assert.ok(afterWarn.warn.includes("\u2066user@example.com\u2069"));
+      assert.equal(afterWarn.err.includes("\u2069"), false, "warning mode leaves the control error alone");
+
+      const errOnly = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ severity: 'error', record: false }))"));
+      assert.equal(errOnly.applied, 1);
+      assert.deepEqual(errOnly.findings, []);
+      const afterErr = JSON.parse(await cdp.eval(`JSON.stringify({
+        warn: document.getElementById("warn").textContent,
+        err: document.getElementById("err").textContent
+      })`));
+      assert.ok(afterErr.err.endsWith("\u2069"), "error mode closes the unclosed control");
+      console.log("  ok  DOM severity fixes: warnings-only, errors-only");
+    } finally {
+      cdp.close();
+      await closeTarget(browser, target.id);
+    }
+  }
+  {
+    const { target, cdp } = await newPage(port, `${origin}/bidi-lens/tests/fixtures/bad-page.html`);
+    try {
+      const before = await pageFindings(cdp);
+      assert.deepEqual(summarize(before), ["page-direction:error:html"]);
+      const all = JSON.parse(await cdp.eval("JSON.stringify(globalThis.BidiLens.dom.fixPage({ severity: 'all', record: false }))"));
+      assert.equal(all.findings.length, 0, "all mode fixes errors and the warnings they uncover");
+      const after = JSON.parse(await cdp.eval(`JSON.stringify({
+        dir: document.documentElement.getAttribute("dir"),
+        body: document.body.textContent
+      })`));
+      assert.equal(after.dir, "rtl");
+      assert.ok(after.body.includes("\u2066user@example.com\u2069"), "token uncovered by the flip is fixed in the same run");
+      console.log("  ok  DOM severity fixes: all (errors + uncovered warnings)");
+    } finally {
+      cdp.close();
+      await closeTarget(browser, target.id);
+    }
+  }
+
   // Text-first default: Fix page leaves <html> direction alone on a page with
   // only a page-direction finding, because there is no RTL text block to
   // repair. The explicit flip still uncovers and isolates the lone digit
@@ -1146,7 +1308,84 @@ async function phasePopup(port, sw, browser, extensionId, origin) {
     }
   }
 
-  // 3. A restricted page: clear error instead of a crash or empty state.
+  // 3. Severity buttons: Fix warnings, Fix errors and Fix all.
+  {
+    const { page, popup, state } = await runPopupOnUrl(
+      sw, browser, port, extensionId, `${origin}/bidi-lens/tests/fixtures/warnings-errors.html`
+    );
+    try {
+      assert.equal(state.findings, 2);
+      const initial = await popup.cdp.eval(`({
+        fix: document.getElementById("fix").disabled,
+        warnings: document.getElementById("fixWarnings").disabled,
+        errors: document.getElementById("fixErrors").disabled,
+        labels: [document.getElementById("fixWarnings").textContent, document.getElementById("fixErrors").textContent, document.getElementById("fix").textContent]
+      })`);
+      assert.deepEqual(initial, { fix: false, warnings: false, errors: false, labels: ["Fix warnings", "Fix errors", "Fix all"] });
+
+      await popup.cdp.eval(`document.getElementById("fixWarnings").click()`);
+      const warnDone = await poll(async () => {
+        const warn = await page.cdp.eval(`document.getElementById("warn").textContent`);
+        const err = await page.cdp.eval(`document.getElementById("err").textContent`);
+        const s = await popup.cdp.eval(`({
+          findings: document.querySelectorAll("#findings .finding").length,
+          warnings: document.getElementById("fixWarnings").disabled,
+          errors: document.getElementById("fixErrors").disabled,
+          fix: document.getElementById("fix").disabled
+        })`);
+        return warn.includes("\u2066user@example.com\u2069") && !err.includes("\u2069") && s.findings === 1 && s.warnings === true && s.errors === false && s.fix === false ? s : null;
+      }, 8000);
+      assert.ok(warnDone, "Fix warnings fixes only warnings");
+
+      await popup.cdp.eval(`document.getElementById("fixErrors").click()`);
+      const errDone = await poll(async () => {
+        const err = await page.cdp.eval(`document.getElementById("err").textContent`);
+        const s = await popup.cdp.eval(`({
+          findings: document.querySelectorAll("#findings .finding").length,
+          warnings: document.getElementById("fixWarnings").disabled,
+          errors: document.getElementById("fixErrors").disabled,
+          fix: document.getElementById("fix").disabled
+        })`);
+        return err.endsWith("\u2069") && s.findings === 0 && s.warnings === true && s.errors === true && s.fix === true ? s : null;
+      }, 8000);
+      assert.ok(errDone, "Fix errors fixes the remaining error");
+      console.log("  ok  popup severity buttons: Fix warnings then Fix errors");
+    } finally {
+      popup.cdp.close();
+      page.cdp.close();
+      await closeTarget(browser, popup.target.id);
+      await closeTarget(browser, page.target.id);
+    }
+  }
+
+  // 4. Fix all handles warnings + errors (including page-direction) in one click.
+  {
+    const { page, popup, state } = await runPopupOnUrl(
+      sw, browser, port, extensionId, `${origin}/bidi-lens/tests/fixtures/bad-page.html`
+    );
+    try {
+      assert.equal(state.findings, 1);
+      await popup.cdp.eval(`document.getElementById("fix").click()`);
+      const allDone = await poll(async () => {
+        const dir = await page.cdp.eval(`document.documentElement.getAttribute("dir")`);
+        const body = await page.cdp.eval(`document.body.textContent`);
+        const s = await popup.cdp.eval(`({
+          findings: document.querySelectorAll("#findings .finding").length,
+          hint: document.getElementById("hint").textContent
+        })`);
+        return dir === "rtl" && body.includes("\u2066user@example.com\u2069") && s.findings === 0 && /Fixed \d+ issue/.test(s.hint) ? s : null;
+      }, 8000);
+      assert.ok(allDone, "Fix all fixes page-direction and uncovered token in one click");
+      console.log("  ok  popup Fix all: page-direction error + uncovered warning in one click");
+    } finally {
+      popup.cdp.close();
+      page.cdp.close();
+      await closeTarget(browser, popup.target.id);
+      await closeTarget(browser, page.target.id);
+    }
+  }
+
+  // 5. A restricted page: clear error instead of a crash or empty state.
   {
     const { page, popup, state } = await runPopupOnUrl(
       sw, browser, port, extensionId, "chrome://version/"

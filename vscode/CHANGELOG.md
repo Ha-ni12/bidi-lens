@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5
+
+- Shared 0.5.5 core: browser-only DOM scanner/fixer changes (LTR-layout alignment handling, hidden subtree detection, carousel active-slide guard, container alignment fixes, severity-scoped fixes). No VS Code UI changes.
+
 ## 0.5.4
 
 - Shared 0.5.4 version alignment. The browser-only text-first Fix page and layout guard do not change VS Code behaviour.
