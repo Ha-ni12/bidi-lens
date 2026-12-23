@@ -89,7 +89,7 @@
           <article class="card" id="flipped-number">
             <span class="tag tag-amber">flipped-number</span>
             <p><strong>الخطورة:</strong> تحذير · <strong>المكان:</strong> <bdi dir="ltr">CLI</bdi> و<bdi dir="ltr">VS Code</bdi> وإضافة المتصفح.</p>
-            <p>أرقام الهواتف التي تبدأ بعلامة <code>+</code> ومجموعات الأرقام المفصولة بمسافات قد تفقد شكلها في النص من اليمين إلى اليسار.</p>
+            <p>أرقام الهواتف التي تبدأ بعلامة <code>+</code> ومجموعات الأرقام المفصولة بمسافات أو بعلامة <code>+</code> مثل <code>7+1</code> ونطاقات التاريخ متعددة الخانات مثل <code>2026-2027</code> قد تفقد شكلها في النص من اليمين إلى اليسار.</p>
             <pre><code>&lt;p&gt;اتصل +90 555 123 4567&lt;/p&gt;</code></pre>
             <p><strong>الإصلاح:</strong> يغلّف الرقم بـ <code>&lt;bdi dir="ltr"&gt;…&lt;/bdi&gt;</code> أو <bdi dir="ltr">U+2066/U+2069</bdi>.</p>
           </article>

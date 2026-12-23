@@ -633,7 +633,7 @@
           <p class="kicker">Get started</p>
           <h2>Install in VS Code or run the CLI in one command.</h2>
           <p class="section-lead">
-            Version 0.5.4 is on npm and the VS Code Marketplace. The browser extension works today as an
+            Version 0.5.5 is on npm and the VS Code Marketplace. The browser extension works today as an
             unpacked build while the Chrome Web Store listing is pending.
           </p>
         </div>
@@ -647,12 +647,12 @@
             <p>VS Code 1.85+. Problems-panel diagnostics and Quick Fixes for HTML, CSS, Markdown, Vue, Svelte and JSX/TSX, Fix all, fix on save, workspace scan, and an explicit range-convention Quick Fix.</p>
             <ol>
               <li>Open <strong>Extensions</strong> in VS Code (<code>Ctrl+Shift+X</code>), search for <strong>Bidi Lens</strong>, and click <strong>Install</strong> — or run <code>code --install-extension ha-ni12.bidi-lens</code>.</li>
-              <li>Offline or from a release, download <code>bidi-lens-0.5.4.vsix</code> and run <code>code --install-extension bidi-lens-0.5.4.vsix</code> (or <strong>Extensions → … → Install from VSIX…</strong>).</li>
+              <li>Offline or from a release, download <code>bidi-lens-0.5.5.vsix</code> and run <code>code --install-extension bidi-lens-0.5.5.vsix</code> (or <strong>Extensions → … → Install from VSIX…</strong>).</li>
               <li>Open an HTML or CSS file. Use the lightbulb for Quick Fixes, or run <strong>Bidi Lens: Fix all safe issues in this file</strong>. For fix on save, set <code>editor.codeActionsOnSave</code> to <code>source.fixAll.bidiLens</code>.</li>
             </ol>
             <div class="install-actions">
               <a class="btn btn-primary btn-sm" href="https://marketplace.visualstudio.com/items?itemName=ha-ni12.bidi-lens">Install from Marketplace</a>
-              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.4/bidi-lens-0.5.4.vsix">Download .vsix</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.5/bidi-lens-0.5.5.vsix">Download .vsix</a>
             </div>
           </article>
 
@@ -687,7 +687,7 @@ jobs:
             <p class="install-note">Prefer to suppress existing debt? Swap <code>--changed-only --since origin/main</code> for <code>--baseline bidi-lens.baseline.json</code>.</p>
             <div class="install-actions">
               <a class="btn btn-primary btn-sm" href="https://www.npmjs.com/package/bidi-lens">View on npm</a>
-              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.4/bidi-lens-0.5.4.tgz">Download tarball</a>
+              <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.5/bidi-lens-0.5.5.tgz">Download tarball</a>
             </div>
           </article>
 
@@ -697,14 +697,14 @@ jobs:
               <img src="assets/icon64.png" width="28" height="28" alt="" style="border-radius:50%">
               Browser extension
             </h3>
-            <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install. A Firefox 142+ package (<code>bidi-lens-firefox-0.5.4.zip</code>) is attached to each release.</p>
+            <p>Manifest V3 for Chromium 105+ (Chrome, Edge, Brave). The Chrome Web Store listing is in preparation; the unpacked build is the current install. A Firefox 142+ package (<code>bidi-lens-firefox-0.5.5.zip</code>) is attached to each release.</p>
             <ol>
-              <li>Download <code>bidi-lens-extension-0.5.4.zip</code> and unzip it.</li>
+              <li>Download <code>bidi-lens-extension-0.5.5.zip</code> and unzip it.</li>
               <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and pick the folder that directly contains <code>manifest.json</code>.</li>
               <li>Pin <strong>Bidi Lens</strong>, open any page, and click its icon. Choose a site mode — Chrome asks for access only when a mode needs it.</li>
             </ol>
             <div class="install-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.4/bidi-lens-extension-0.5.4.zip">Download .zip</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases/download/v0.5.5/bidi-lens-extension-0.5.5.zip">Download .zip</a>
               <a class="btn btn-sm" href="https://github.com/Ha-ni12/bidi-lens/releases">All releases</a>
             </div>
           </article>
@@ -737,7 +737,7 @@ jobs:
           </details>
           <details>
             <summary>Why didn't it flag an LTR token I expected?</summary>
-            <p>The rules are intentionally conservative so a clean report means something. Digits led by Latin text in the same run are left alone (UAX #9 W7, e.g. <code>pp. 96–103</code>), ASCII hyphen ranges like <code>1-9</code> are safe, date/time groups such as <code>05/03/2011 02:03</code> are ignored, a lone label is not treated as prose, and tokens inside <code>&lt;bdi&gt;</code>, isolates, code blocks, <code>contenteditable</code> or explicit <code>dir</code> scopes are respected.</p>
+            <p>The rules are intentionally conservative so a clean report means something. Digits led by Latin text in the same run are left alone (UAX #9 W7, e.g. <code>pp. 96–103</code>), short ASCII hyphen ranges like <code>1-9</code> are safe (multi-digit ranges such as <code>2026-2027</code> are isolated as <code>flipped-number</code>), date/time groups such as <code>05/03/2011 02:03</code> are ignored, a lone label is not treated as prose, and tokens inside <code>&lt;bdi&gt;</code>, isolates, code blocks, <code>contenteditable</code> or explicit <code>dir</code> scopes are respected.</p>
           </details>
           <details>
             <summary>Is Force RTL the same as Auto-fix?</summary>
@@ -771,8 +771,16 @@ jobs:
           </details>
         </div>
 
+          <details>
+            <summary>What changed in 0.5.5?</summary>
+            <p><strong>RTL alignment is fixed without shifting LTR layouts.</strong> The Ankara Bilim page is authored as an LTR layout with <code>&lt;html lang="ar"&gt;</code> and no <code>dir</code>, so Bootstrap sets <code>body { text-align: left }</code>. Previously <code>rtl-text-align</code> either injected <code>text-align: start !important</code> everywhere (shifting the hero) or, after that was suppressed, left footer headings, mega-menu columns and hero text left-aligned. Now inherited left is preserved while the page is LTR, and repaired to <code>start</code> once the page is RTL (native <code>dir="rtl"</code> or the explicit page-direction flip / Fix all), including hidden mega-menu content.</p>
+            <p><strong>Hidden carousels and active slides.</strong> Owl CSS hides <code>.owl-carousel</code> with <code>display: none</code> until <code>.owl-loaded</code>; hidden text no longer makes the hero column look like a text block. The layout guard now records the active slide as well as the transformed stage and pins the clipping wrapper to LTR when either loses overlap. Header/nav mirroring is the site's own physical LTR CSS, not a missed bidi fix.</p>
+            <p><strong>Fix page and the new buttons.</strong> <code>leafOnly</code> now restricts only <code>dir="rtl"</code> block fixes, so non-leaf <code>rtl-text-align</code> warnings are repaired by Fix page like per-element Fix. The popup now has <strong>Fix warnings</strong>, <strong>Fix errors</strong> and <strong>Fix all</strong>: warnings-only never flips <code>&lt;html&gt;</code>; errors-only repairs <code>bidi-controls</code> and the explicit page-direction flip with its layout guard; Fix all does both.</p>
+            <p><strong>New token coverage.</strong> <code>7+1</code> / <code>3+1</code> and multi-digit hyphen ranges/dates (<code>2026-2027</code>, <code>2026-12-24</code>) are now <code>flipped-number</code> and isolated; short ASCII ranges like <code>1-9</code> stay untouched.</p>
+            <p><strong>What is intentionally left alone.</strong> Duplicated text such as <code>التدريب العمليالتدريب العملي</code> is duplicated in the site DOM itself, not a bidi issue; rewriting it would corrupt content. A <code>2026-</code> / <code>2027!</code> split across lines is CSS wrapping at the hyphen; isolation does not forbid a line break and forcing <code>nowrap</code> risks overflow. Hidden/closed shadow roots and unpermitted frames are skipped by design.</p>
+          </details>
         <p class="table-note faq-releases">
-          <strong>What changed in 0.5.4?</strong> The release notes live on
+          <strong>What changed in 0.5.5?</strong> The release notes live on
           <a href="https://github.com/Ha-ni12/bidi-lens/releases">GitHub Releases</a>; the full history is in
           <a href="https://github.com/Ha-ni12/bidi-lens/blob/main/CHANGELOG.md">CHANGELOG.md</a>.
         </p>

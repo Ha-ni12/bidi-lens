@@ -303,10 +303,10 @@ Install **Bidi Lens** from the [Visual Studio Marketplace](https://marketplace.v
 code --install-extension ha-ni12.bidi-lens
 ```
 
-Offline or from a release, download `bidi-lens-0.5.4.vsix` from the [v0.5.4 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.4) and install it:
+Offline or from a release, download `bidi-lens-0.5.5.vsix` from the [v0.5.5 release](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.5) and install it:
 
 ```sh
-code --install-extension bidi-lens-0.5.4.vsix
+code --install-extension bidi-lens-0.5.5.vsix
 ```
 
 Or run **Extensions → … → Install from VSIX…** in VS Code. From a checkout, `npm run pack:vscode` builds `release/bidi-lens-<version>.vsix`.

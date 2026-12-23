@@ -89,7 +89,7 @@
           <article class="card" id="flipped-number">
             <span class="tag tag-amber">flipped-number</span>
             <p><strong>Severity:</strong> warning · <strong>Where:</strong> CLI, VS Code, browser extension.</p>
-            <p>Phone numbers with a leading <code>+</code> and space-separated digit groups can lose their shape in RTL text.</p>
+            <p>Phone numbers with a leading <code>+</code>, space-separated digit groups, plus-separated groups such as <code>7+1</code>, and multi-digit hyphen ranges such as <code>2026-2027</code> can lose their shape in RTL text.</p>
             <pre><code>&lt;p&gt;اتصل +90 555 123 4567&lt;/p&gt;</code></pre>
             <p><strong>Fix:</strong> wraps the number in <code>&lt;bdi dir="ltr"&gt;…&lt;/bdi&gt;</code> or U+2066/U+2069.</p>
           </article>

@@ -353,12 +353,12 @@ code --install-extension ha-ni12.bidi-lens
 
 </div>
 
-أو دون اتصال أو من أحد الإصدارات، نزّل `bidi-lens-0.5.4.vsix` من [إصدار v0.5.4](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.4) وثبّته:
+أو دون اتصال أو من أحد الإصدارات، نزّل `bidi-lens-0.5.5.vsix` من [إصدار v0.5.5](https://github.com/Ha-ni12/bidi-lens/releases/tag/v0.5.5) وثبّته:
 
 <div dir="ltr" align="left">
 
 ```sh
-code --install-extension bidi-lens-0.5.4.vsix
+code --install-extension bidi-lens-0.5.5.vsix
 ```
 
 </div>
