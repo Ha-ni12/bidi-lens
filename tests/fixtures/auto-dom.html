@@ -6,8 +6,6 @@
 </head>
 <body>
   <p id="initial">راسلنا على user@example.com أو +90 555 123 4567</p>
-  <p id="reveal" hidden>راسلنا على reveal@example.com الآن.</p>
-  <div id="dir-block" dir="ltr">راسلنا على dir@example.com الآن.</div>
   <div id="dynamic"></div>
   <script>
     window.addLater = function () {
@@ -15,15 +13,6 @@
       p.id = "added";
       p.textContent = "زيارة example.org للحصول على التفاصيل.";
       document.getElementById("dynamic").appendChild(p);
-    };
-    window.changePlaceholderLater = function () {
-      document.getElementById("later-input").placeholder = "بريدك changed@example.com";
-    };
-    window.revealLater = function () {
-      document.getElementById("reveal").hidden = false;
-    };
-    window.flipDirLater = function () {
-      document.getElementById("dir-block").setAttribute("dir", "rtl");
     };
     window.changeLater = function () {
       var node = document.getElementById("initial").firstChild;

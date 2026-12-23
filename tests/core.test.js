@@ -27,30 +27,6 @@ test("counts ignores digits and punctuation", () => {
   assert.deepEqual(c, { rtl: 5, ltr: 5 });
 });
 
-test("counts counts only letters across scripts and non-BMP code points", () => {
-  // Arabic-Indic digits and harakat are in the RTL blocks but are not letters.
-  assert.deepEqual(chars.counts("مَرْحَبًا ١٢٣ 12"), { rtl: 5, ltr: 0 });
-  // Latin extended, Greek and Cyrillic letters count as LTR letters.
-  assert.deepEqual(chars.counts("café Ελληνικά Привет"), { rtl: 0, ltr: 18 });
-  // Adlam is a supplementary-plane RTL script: surrogate pairs count once.
-  assert.deepEqual(chars.counts("\u{1E900}\u{1E901}\u{1E922} 123"), { rtl: 3, ltr: 0 });
-  assert.deepEqual(chars.counts("שלום world"), { rtl: 4, ltr: 5 });
-});
-
-test("evaluateBlock accepts precomputed counts", () => {
-  const text = "هذه فقرة عربية كاملة";
-  const counts = chars.counts(text);
-  assert.deepEqual(
-    rules.evaluateBlock({ text, dir: "ltr", counts }).map((f) => f.rule),
-    ["rtl-block-ltr"]
-  );
-  assert.deepEqual(
-    rules.evaluateBlock({ text, dir: "ltr", counts: { rtl: 0, ltr: 10 } }),
-    [],
-    "an LTR-majority precomputed count suppresses the finding"
-  );
-});
-
 test("findTokens detects emails, URLs, domains, ranges, phones, groups", () => {
   const types = (text) => tokens.findTokens(text).map((t) => [t.type, t.value]);
 

@@ -62,35 +62,12 @@
     return LETTER_RE.test(ch);
   }
 
-  function inRTLRange(code) {
-    for (var i = 0; i < RTL_RANGES.length; i++) {
-      if (code >= RTL_RANGES[i][0] && code <= RTL_RANGES[i][1]) return true;
-    }
-    return false;
-  }
-
   function counts(text) {
     var rtl = 0;
     var ltr = 0;
-    for (var i = 0; i < text.length; i++) {
-      var code = text.charCodeAt(i);
-      // Fast path for ASCII: most page text is spaces, digits, punctuation
-      // and Latin letters; only the letters count.
-      if (code < 0x80) {
-        if ((code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)) ltr++;
-        continue;
-      }
-      var cp = code;
-      if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
-        var low = text.charCodeAt(i + 1);
-        if (low >= 0xdc00 && low <= 0xdfff) {
-          cp = ((code - 0xd800) << 10) + (low - 0xdc00) + 0x10000;
-          i++;
-        }
-      }
-      var ch = String.fromCodePoint(cp);
+    for (var ch of text) {
       if (!LETTER_RE.test(ch)) continue;
-      if (inRTLRange(cp)) rtl++;
+      if (RTL_RE.test(ch)) rtl++;
       else ltr++;
     }
     return { rtl: rtl, ltr: ltr };
@@ -983,24 +960,19 @@
     if (text.length < 4) return [];
     if (surface.explicitAncestor) return [];
 
-    var c = surface.counts || chars.counts(text);
+    var c = chars.counts(text);
     var total = c.rtl + c.ltr;
     if (c.rtl < 4 || !total || c.rtl / total < 0.5) return [];
     if (surface.dir !== "ltr") return [];
 
     // A block rule is about prose, not a lone label like a language switcher.
     // Require at least two RTL words, or one long RTL run.
-    if (c.rtl < 12) {
-      var parts = text.split(/\s+/);
-      var rtlWords = 0;
-      for (var p = 0; p < parts.length; p++) {
-        if (chars.counts(parts[p]).rtl >= 2) {
-          rtlWords++;
-          if (rtlWords >= 2) break;
-        }
-      }
-      if (rtlWords < 2) return [];
+    var parts = text.split(/\s+/);
+    var rtlWords = 0;
+    for (var p = 0; p < parts.length; p++) {
+      if (chars.hasRTL(parts[p]) && chars.counts(parts[p]).rtl >= 2) rtlWords++;
     }
+    if (rtlWords < 2 && c.rtl < 12) return [];
 
     return [make(
       "rtl-block-ltr",
