@@ -332,74 +332,74 @@
             </thead>
             <tbody>
               <tr>
-                <td><code>page-direction</code></td>
-                <td><span class="sev sev-error">error</span></td>
-                <td>CLI + DOM</td>
-                <td><code>&lt;html lang="ar"&gt;</code> (or <code>fa</code>, <code>ur</code>…) without <code>dir="rtl"</code> or <code>dir="auto"</code></td>
-                <td>Adds <code>dir="rtl"</code> when <code>dir</code> is missing; an explicit <code>dir="ltr"</code> is left for review</td>
+                <td data-label="Rule"><code>page-direction</code></td>
+                <td data-label="Severity"><span class="sev sev-error">error</span></td>
+                <td data-label="Where">CLI + DOM</td>
+                <td data-label="What it catches"><code>&lt;html lang="ar"&gt;</code> (or <code>fa</code>, <code>ur</code>…) without <code>dir="rtl"</code> or <code>dir="auto"</code></td>
+                <td data-label="Auto-fix">Adds <code>dir="rtl"</code> when <code>dir</code> is missing; an explicit <code>dir="ltr"</code> is left for review</td>
               </tr>
               <tr>
-                <td><code>rtl-block-ltr</code></td>
-                <td><span class="sev sev-warning">warning</span></td>
-                <td>CLI + DOM</td>
-                <td>A prose block that is majority RTL but inherits LTR</td>
-                <td>Adds <code>dir="rtl"</code> (use <code>dir="auto"</code> for user content)</td>
+                <td data-label="Rule"><code>rtl-block-ltr</code></td>
+                <td data-label="Severity"><span class="sev sev-warning">warning</span></td>
+                <td data-label="Where">CLI + DOM</td>
+                <td data-label="What it catches">A prose block that is majority RTL but inherits LTR</td>
+                <td data-label="Auto-fix">Adds <code>dir="rtl"</code> (use <code>dir="auto"</code> for user content)</td>
               </tr>
               <tr>
-                <td><code>unisolated-token</code></td>
-                <td><span class="sev sev-warning">warning</span></td>
-                <td>CLI + DOM</td>
-                <td>Email, URL or bare domain inside RTL text with no isolate</td>
-                <td>Wrap in <code>&lt;bdi dir="ltr"&gt;</code> or U+2066/U+2069</td>
+                <td data-label="Rule"><code>unisolated-token</code></td>
+                <td data-label="Severity"><span class="sev sev-warning">warning</span></td>
+                <td data-label="Where">CLI + DOM</td>
+                <td data-label="What it catches">Email, URL or bare domain inside RTL text with no isolate</td>
+                <td data-label="Auto-fix">Wrap in <code>&lt;bdi dir="ltr"&gt;</code> or U+2066/U+2069</td>
               </tr>
               <tr>
-                <td><code>flipped-range</code></td>
-                <td><span class="sev sev-warning">warning</span></td>
-                <td>CLI + DOM</td>
-                <td><code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code>: digits split by a neutral dash, so the range follows paragraph direction</td>
-                <td>No: reported only. Isolate it manually if you want LTR order</td>
+                <td data-label="Rule"><code>flipped-range</code></td>
+                <td data-label="Severity"><span class="sev sev-warning">warning</span></td>
+                <td data-label="Where">CLI + DOM</td>
+                <td data-label="What it catches"><code>1–9</code>, <code>10 — 20</code>, <code>3 - 5</code>, <code>1…9</code>: digits split by a neutral dash, so the range follows paragraph direction</td>
+                <td data-label="Auto-fix">No: reported only. Isolate it manually if you want LTR order</td>
               </tr>
               <tr>
-                <td><code>flipped-number</code></td>
-                <td><span class="sev sev-warning">warning</span></td>
-                <td>CLI + DOM</td>
-                <td><code>+90 555 123 4567</code> (leading <code>+</code>), space-separated digit groups</td>
-                <td>Wrap in an isolate</td>
+                <td data-label="Rule"><code>flipped-number</code></td>
+                <td data-label="Severity"><span class="sev sev-warning">warning</span></td>
+                <td data-label="Where">CLI + DOM</td>
+                <td data-label="What it catches"><code>+90 555 123 4567</code> (leading <code>+</code>), space-separated digit groups</td>
+                <td data-label="Auto-fix">Wrap in an isolate</td>
               </tr>
               <tr>
-                <td><code>bidi-controls</code></td>
-                <td><span class="sev sev-error">error</span></td>
-                <td>CLI + DOM</td>
-                <td>Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF</td>
-                <td>Close unclosed controls at the end of the text; remove stray closers</td>
+                <td data-label="Rule"><code>bidi-controls</code></td>
+                <td data-label="Severity"><span class="sev sev-error">error</span></td>
+                <td data-label="Where">CLI + DOM</td>
+                <td data-label="What it catches">Unclosed LRI/RLI/FSI/LRE/RLE/LRO/RLO, or a stray PDI/PDF</td>
+                <td data-label="Auto-fix">Close unclosed controls at the end of the text; remove stray closers</td>
               </tr>
               <tr>
-                <td><code>bidi-override</code></td>
-                <td><span class="sev sev-warning">warning</span></td>
-                <td>CLI + DOM</td>
-                <td>LRO/RLO in text — visual reordering, the Trojan Source class</td>
-                <td>No: manual review</td>
+                <td data-label="Rule"><code>bidi-override</code></td>
+                <td data-label="Severity"><span class="sev sev-warning">warning</span></td>
+                <td data-label="Where">CLI + DOM</td>
+                <td data-label="What it catches">LRO/RLO in text — visual reordering, the Trojan Source class</td>
+                <td data-label="Auto-fix">No: manual review</td>
               </tr>
               <tr>
-                <td><code>invalid-dir</code></td>
-                <td><span class="sev sev-warning">warning</span></td>
-                <td>CLI + DOM</td>
-                <td><code>dir="sideways"</code>, <code>dir=""</code></td>
-                <td>Removes the invalid attribute</td>
+                <td data-label="Rule"><code>invalid-dir</code></td>
+                <td data-label="Severity"><span class="sev sev-warning">warning</span></td>
+                <td data-label="Where">CLI + DOM</td>
+                <td data-label="What it catches"><code>dir="sideways"</code>, <code>dir=""</code></td>
+                <td data-label="Auto-fix">Removes the invalid attribute</td>
               </tr>
               <tr>
-                <td><code>physical-css</code></td>
-                <td><span class="sev sev-warning">warning</span></td>
-                <td>CLI + VS Code</td>
-                <td>Physical <code>left</code>/<code>right</code> properties in an explicit RTL scope</td>
-                <td>Logical equivalent, e.g. <code>margin-inline-end</code> (CLI <code>--fix</code>, VS Code)</td>
+                <td data-label="Rule"><code>physical-css</code></td>
+                <td data-label="Severity"><span class="sev sev-warning">warning</span></td>
+                <td data-label="Where">CLI + VS Code</td>
+                <td data-label="What it catches">Physical <code>left</code>/<code>right</code> properties in an explicit RTL scope</td>
+                <td data-label="Auto-fix">Logical equivalent, e.g. <code>margin-inline-end</code> (CLI <code>--fix</code>, VS Code)</td>
               </tr>
               <tr>
-                <td><code>rtl-text-align</code></td>
-                <td><span class="sev sev-warning">warning</span></td>
-                <td>Browser extension</td>
-                <td>Computed <code>text-align: left</code> on an RTL-majority block</td>
-                <td>Inline <code>text-align: start</code></td>
+                <td data-label="Rule"><code>rtl-text-align</code></td>
+                <td data-label="Severity"><span class="sev sev-warning">warning</span></td>
+                <td data-label="Where">Browser extension</td>
+                <td data-label="What it catches">Computed <code>text-align: left</code> on an RTL-majority block</td>
+                <td data-label="Auto-fix">Inline <code>text-align: start</code></td>
               </tr>
             </tbody>
           </table>
@@ -466,52 +466,52 @@
             </thead>
             <tbody>
               <tr>
-                <td>Rendered-text bidi findings (ranges, tokens, controls)</td>
-                <td><span class="no">No</span></td>
-                <td><span class="no">No</span></td>
-                <td class="ours"><span class="yes">Yes</span> — 10 rules, severity, selector, fix</td>
+                <td data-label="Capability">Rendered-text bidi findings (ranges, tokens, controls)</td>
+                <td data-label="Direction switchers"><span class="no">No</span></td>
+                <td data-label="CSS linters"><span class="no">No</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">Yes</span> — 10 rules, severity, selector, fix</td>
               </tr>
               <tr>
-                <td>Token-level safe fixes (isolates, <code>dir</code>, controls)</td>
-                <td><span class="no">No</span></td>
-                <td><span class="no">No</span></td>
-                <td class="ours"><span class="yes">Yes</span> — multi-pass, overrides left alone</td>
+                <td data-label="Capability">Token-level safe fixes (isolates, <code>dir</code>, controls)</td>
+                <td data-label="Direction switchers"><span class="no">No</span></td>
+                <td data-label="CSS linters"><span class="no">No</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">Yes</span> — multi-pass, overrides left alone</td>
               </tr>
               <tr>
-                <td>Before / After comparison in the live page</td>
-                <td><span class="no">No</span></td>
-                <td><span class="no">No</span></td>
-                <td class="ours"><span class="yes">Yes</span> — in place, survives popup reopen</td>
+                <td data-label="Capability">Before / After comparison in the live page</td>
+                <td data-label="Direction switchers"><span class="no">No</span></td>
+                <td data-label="CSS linters"><span class="no">No</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">Yes</span> — in place, survives popup reopen</td>
               </tr>
               <tr>
-                <td>Per-site direction control</td>
-                <td><span class="yes">Yes</span> — Auto / Full RTL</td>
-                <td><span class="no">No</span></td>
-                <td class="ours"><span class="yes">Yes</span> — Off / Auto-fix / Force RTL, by default opt-in</td>
+                <td data-label="Capability">Per-site direction control</td>
+                <td data-label="Direction switchers"><span class="yes">Yes</span> — Auto / Full RTL</td>
+                <td data-label="CSS linters"><span class="no">No</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">Yes</span> — Off / Auto-fix / Force RTL, by default opt-in</td>
               </tr>
               <tr>
-                <td>Physical CSS in RTL scopes</td>
-                <td><span class="no">No</span></td>
-                <td><span class="yes">Yes</span></td>
-                <td class="ours"><span class="yes">Yes</span> — CLI and VS Code</td>
+                <td data-label="Capability">Physical CSS in RTL scopes</td>
+                <td data-label="Direction switchers"><span class="no">No</span></td>
+                <td data-label="CSS linters"><span class="yes">Yes</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">Yes</span> — CLI and VS Code</td>
               </tr>
               <tr>
-                <td>CLI + JSON + CI exit codes</td>
-                <td><span class="no">No</span></td>
-                <td><span class="part">Varies</span></td>
-                <td class="ours"><span class="yes">Yes</span> — HTML, CSS, <code>--fix</code>, <code>--json</code></td>
+                <td data-label="Capability">CLI + JSON + CI exit codes</td>
+                <td data-label="Direction switchers"><span class="no">No</span></td>
+                <td data-label="CSS linters"><span class="part">Varies</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">Yes</span> — HTML, CSS, <code>--fix</code>, <code>--json</code></td>
               </tr>
               <tr>
-                <td>Arabic interface and Arabic output</td>
-                <td><span class="no">Not its focus</span></td>
-                <td><span class="no">Not its focus</span></td>
-                <td class="ours"><span class="yes">Yes</span> — popup, CLI and VS Code, RTL layout</td>
+                <td data-label="Capability">Arabic interface and Arabic output</td>
+                <td data-label="Direction switchers"><span class="no">Not its focus</span></td>
+                <td data-label="CSS linters"><span class="no">Not its focus</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">Yes</span> — popup, CLI and VS Code, RTL layout</td>
               </tr>
               <tr>
-                <td>No host access at install</td>
-                <td><span class="part">Usually broad access</span></td>
-                <td><span class="yes">n/a</span></td>
-                <td class="ours"><span class="yes">Yes</span> — access requested per mode</td>
+                <td data-label="Capability">No host access at install</td>
+                <td data-label="Direction switchers"><span class="part">Usually broad access</span></td>
+                <td data-label="CSS linters"><span class="yes">n/a</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">Yes</span> — access requested per mode</td>
               </tr>
             </tbody>
           </table>

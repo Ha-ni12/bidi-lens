@@ -334,74 +334,74 @@
             </thead>
             <tbody>
               <tr>
-                <td><code>page-direction</code></td>
-                <td><span class="sev sev-error">خطأ</span></td>
-                <td><bdi dir="ltr">CLI + DOM</bdi></td>
-                <td><code>&lt;html lang="ar"&gt;</code> (أو <code>fa</code> و<code>ur</code>…) بلا <code>dir="rtl"</code> أو <code>dir="auto"</code></td>
-                <td>يضيف <code>dir="rtl"</code> عند غياب <code>dir</code>؛ ويُترك <code>dir="ltr"</code> الصريح للمراجعة</td>
+                <td data-label="القاعدة"><code>page-direction</code></td>
+                <td data-label="الخطورة"><span class="sev sev-error">خطأ</span></td>
+                <td data-label="المكان"><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td data-label="ما تكشفه"><code>&lt;html lang="ar"&gt;</code> (أو <code>fa</code> و<code>ur</code>…) بلا <code>dir="rtl"</code> أو <code>dir="auto"</code></td>
+                <td data-label="الإصلاح التلقائي">يضيف <code>dir="rtl"</code> عند غياب <code>dir</code>؛ ويُترك <code>dir="ltr"</code> الصريح للمراجعة</td>
               </tr>
               <tr>
-                <td><code>rtl-block-ltr</code></td>
-                <td><span class="sev sev-warning">تحذير</span></td>
-                <td><bdi dir="ltr">CLI + DOM</bdi></td>
-                <td>كتلة نصية معظمها <bdi dir="ltr">RTL</bdi> لكنها ترث <bdi dir="ltr">LTR</bdi></td>
-                <td>يضيف <code>dir="rtl"</code> (استخدم <code>dir="auto"</code> لمحتوى المستخدمين)</td>
+                <td data-label="القاعدة"><code>rtl-block-ltr</code></td>
+                <td data-label="الخطورة"><span class="sev sev-warning">تحذير</span></td>
+                <td data-label="المكان"><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td data-label="ما تكشفه">كتلة نصية معظمها <bdi dir="ltr">RTL</bdi> لكنها ترث <bdi dir="ltr">LTR</bdi></td>
+                <td data-label="الإصلاح التلقائي">يضيف <code>dir="rtl"</code> (استخدم <code>dir="auto"</code> لمحتوى المستخدمين)</td>
               </tr>
               <tr>
-                <td><code>unisolated-token</code></td>
-                <td><span class="sev sev-warning">تحذير</span></td>
-                <td><bdi dir="ltr">CLI + DOM</bdi></td>
-                <td>بريد أو رابط أو نطاق داخل نص <bdi dir="ltr">RTL</bdi> بلا عزل</td>
-                <td>تغليف بـ <code>&lt;bdi dir="ltr"&gt;</code> أو <bdi dir="ltr">U+2066/U+2069</bdi></td>
+                <td data-label="القاعدة"><code>unisolated-token</code></td>
+                <td data-label="الخطورة"><span class="sev sev-warning">تحذير</span></td>
+                <td data-label="المكان"><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td data-label="ما تكشفه">بريد أو رابط أو نطاق داخل نص <bdi dir="ltr">RTL</bdi> بلا عزل</td>
+                <td data-label="الإصلاح التلقائي">تغليف بـ <code>&lt;bdi dir="ltr"&gt;</code> أو <bdi dir="ltr">U+2066/U+2069</bdi></td>
               </tr>
               <tr>
-                <td><code>flipped-range</code></td>
-                <td><span class="sev sev-warning">تحذير</span></td>
-                <td><bdi dir="ltr">CLI + DOM</bdi></td>
-                <td><code>1–9</code>، <code>10 — 20</code>، <code>3 - 5</code>، <code>1…9</code>: أرقام يفصل بينها محرف محايد، فيتبع النطاق اتجاه الفقرة</td>
-                <td>لا: يُبلَّغ عنه فقط. اعزله بنفسك إن أردت ترتيبه من اليسار إلى اليمين</td>
+                <td data-label="القاعدة"><code>flipped-range</code></td>
+                <td data-label="الخطورة"><span class="sev sev-warning">تحذير</span></td>
+                <td data-label="المكان"><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td data-label="ما تكشفه"><code>1–9</code>، <code>10 — 20</code>، <code>3 - 5</code>، <code>1…9</code>: أرقام يفصل بينها محرف محايد، فيتبع النطاق اتجاه الفقرة</td>
+                <td data-label="الإصلاح التلقائي">لا: يُبلَّغ عنه فقط. اعزله بنفسك إن أردت ترتيبه من اليسار إلى اليمين</td>
               </tr>
               <tr>
-                <td><code>flipped-number</code></td>
-                <td><span class="sev sev-warning">تحذير</span></td>
-                <td><bdi dir="ltr">CLI + DOM</bdi></td>
-                <td><code>+90 555 123 4567</code> (زائد في البداية)، مجموعات أرقام مفصولة بمسافات</td>
-                <td>تغليف بعزل</td>
+                <td data-label="القاعدة"><code>flipped-number</code></td>
+                <td data-label="الخطورة"><span class="sev sev-warning">تحذير</span></td>
+                <td data-label="المكان"><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td data-label="ما تكشفه"><code>+90 555 123 4567</code> (زائد في البداية)، مجموعات أرقام مفصولة بمسافات</td>
+                <td data-label="الإصلاح التلقائي">تغليف بعزل</td>
               </tr>
               <tr>
-                <td><code>bidi-controls</code></td>
-                <td><span class="sev sev-error">خطأ</span></td>
-                <td><bdi dir="ltr">CLI + DOM</bdi></td>
-                <td>محارف <bdi dir="ltr">LRI/RLI/FSI/LRE/RLE/LRO/RLO</bdi> غير مغلقة، أو <bdi dir="ltr">PDI/PDF</bdi> زائد</td>
-                <td>إغلاق غير المغلق في نهاية النص وإزالة الإغلاق الزائد</td>
+                <td data-label="القاعدة"><code>bidi-controls</code></td>
+                <td data-label="الخطورة"><span class="sev sev-error">خطأ</span></td>
+                <td data-label="المكان"><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td data-label="ما تكشفه">محارف <bdi dir="ltr">LRI/RLI/FSI/LRE/RLE/LRO/RLO</bdi> غير مغلقة، أو <bdi dir="ltr">PDI/PDF</bdi> زائد</td>
+                <td data-label="الإصلاح التلقائي">إغلاق غير المغلق في نهاية النص وإزالة الإغلاق الزائد</td>
               </tr>
               <tr>
-                <td><code>bidi-override</code></td>
-                <td><span class="sev sev-warning">تحذير</span></td>
-                <td><bdi dir="ltr">CLI + DOM</bdi></td>
-                <td><bdi dir="ltr">LRO/RLO</bdi> في النص — إعادة ترتيب بصري من فئة <bdi dir="ltr">Trojan Source</bdi></td>
-                <td>لا: مراجعة يدوية</td>
+                <td data-label="القاعدة"><code>bidi-override</code></td>
+                <td data-label="الخطورة"><span class="sev sev-warning">تحذير</span></td>
+                <td data-label="المكان"><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td data-label="ما تكشفه"><bdi dir="ltr">LRO/RLO</bdi> في النص — إعادة ترتيب بصري من فئة <bdi dir="ltr">Trojan Source</bdi></td>
+                <td data-label="الإصلاح التلقائي">لا: مراجعة يدوية</td>
               </tr>
               <tr>
-                <td><code>invalid-dir</code></td>
-                <td><span class="sev sev-warning">تحذير</span></td>
-                <td><bdi dir="ltr">CLI + DOM</bdi></td>
-                <td><code>dir="sideways"</code>، <code>dir=""</code></td>
-                <td>إزالة السمة غير الصالحة</td>
+                <td data-label="القاعدة"><code>invalid-dir</code></td>
+                <td data-label="الخطورة"><span class="sev sev-warning">تحذير</span></td>
+                <td data-label="المكان"><bdi dir="ltr">CLI + DOM</bdi></td>
+                <td data-label="ما تكشفه"><code>dir="sideways"</code>، <code>dir=""</code></td>
+                <td data-label="الإصلاح التلقائي">إزالة السمة غير الصالحة</td>
               </tr>
               <tr>
-                <td><code>physical-css</code></td>
-                <td><span class="sev sev-warning">تحذير</span></td>
-                <td><bdi dir="ltr">CLI + VS Code</bdi></td>
-                <td>خصائص <code>left</code>/<code>right</code> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi> صريح</td>
-                <td>مقابل منطقي مثل <code>margin-inline-end</code> (في <bdi dir="ltr">CLI</bdi> وإضافة <bdi dir="ltr">VS Code</bdi>)</td>
+                <td data-label="القاعدة"><code>physical-css</code></td>
+                <td data-label="الخطورة"><span class="sev sev-warning">تحذير</span></td>
+                <td data-label="المكان"><bdi dir="ltr">CLI + VS Code</bdi></td>
+                <td data-label="ما تكشفه">خصائص <code>left</code>/<code>right</code> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi> صريح</td>
+                <td data-label="الإصلاح التلقائي">مقابل منطقي مثل <code>margin-inline-end</code> (في <bdi dir="ltr">CLI</bdi> وإضافة <bdi dir="ltr">VS Code</bdi>)</td>
               </tr>
               <tr>
-                <td><code>rtl-text-align</code></td>
-                <td><span class="sev sev-warning">تحذير</span></td>
-                <td>إضافة المتصفح</td>
-                <td><code>text-align: left</code> المحسوبة على كتلة معظمها <bdi dir="ltr">RTL</bdi></td>
-                <td><code>text-align: start</code> ضمنياً</td>
+                <td data-label="القاعدة"><code>rtl-text-align</code></td>
+                <td data-label="الخطورة"><span class="sev sev-warning">تحذير</span></td>
+                <td data-label="المكان">إضافة المتصفح</td>
+                <td data-label="ما تكشفه"><code>text-align: left</code> المحسوبة على كتلة معظمها <bdi dir="ltr">RTL</bdi></td>
+                <td data-label="الإصلاح التلقائي"><code>text-align: start</code> ضمنياً</td>
               </tr>
             </tbody>
           </table>
@@ -469,52 +469,52 @@
             </thead>
             <tbody>
               <tr>
-                <td>ملاحظات <bdi dir="ltr">bidi</bdi> على النص المعروض (نطاقات، رموز، محارف تحكم)</td>
-                <td><span class="no">لا</span></td>
-                <td><span class="no">لا</span></td>
-                <td class="ours"><span class="yes">نعم</span> — 10 قواعد، خطورة، محدد، إصلاح</td>
+                <td data-label="القدرة">ملاحظات <bdi dir="ltr">bidi</bdi> على النص المعروض (نطاقات، رموز، محارف تحكم)</td>
+                <td data-label="مبدّلات الاتجاه"><span class="no">لا</span></td>
+                <td data-label="مدققات CSS"><span class="no">لا</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">نعم</span> — 10 قواعد، خطورة، محدد، إصلاح</td>
               </tr>
               <tr>
-                <td>إصلاحات آمنة على مستوى الرموز (عزل، <code>dir</code>، محارف تحكم)</td>
-                <td><span class="no">لا</span></td>
-                <td><span class="no">لا</span></td>
-                <td class="ours"><span class="yes">نعم</span> — تمريرات متعددة، والتجاوزات تُترك للمراجعة</td>
+                <td data-label="القدرة">إصلاحات آمنة على مستوى الرموز (عزل، <code>dir</code>، محارف تحكم)</td>
+                <td data-label="مبدّلات الاتجاه"><span class="no">لا</span></td>
+                <td data-label="مدققات CSS"><span class="no">لا</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">نعم</span> — تمريرات متعددة، والتجاوزات تُترك للمراجعة</td>
               </tr>
               <tr>
-                <td>مقارنة قبل / بعد في الصفحة الحية</td>
-                <td><span class="no">لا</span></td>
-                <td><span class="no">لا</span></td>
-                <td class="ours"><span class="yes">نعم</span> — في المكان، وتبقى بعد إعادة فتح النافذة</td>
+                <td data-label="القدرة">مقارنة قبل / بعد في الصفحة الحية</td>
+                <td data-label="مبدّلات الاتجاه"><span class="no">لا</span></td>
+                <td data-label="مدققات CSS"><span class="no">لا</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">نعم</span> — في المكان، وتبقى بعد إعادة فتح النافذة</td>
               </tr>
               <tr>
-                <td>تحكم باتجاه الموقع</td>
-                <td><span class="yes">نعم</span> — تلقائي / <bdi dir="ltr">RTL</bdi> كامل</td>
-                <td><span class="no">لا</span></td>
-                <td class="ours"><span class="yes">نعم</span> — إيقاف / إصلاح تلقائي / فرض <bdi dir="ltr">RTL</bdi>، والافتراضي اختياري</td>
+                <td data-label="القدرة">تحكم باتجاه الموقع</td>
+                <td data-label="مبدّلات الاتجاه"><span class="yes">نعم</span> — تلقائي / <bdi dir="ltr">RTL</bdi> كامل</td>
+                <td data-label="مدققات CSS"><span class="no">لا</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">نعم</span> — إيقاف / إصلاح تلقائي / فرض <bdi dir="ltr">RTL</bdi>، والافتراضي اختياري</td>
               </tr>
               <tr>
-                <td>خصائص <bdi dir="ltr">CSS</bdi> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi></td>
-                <td><span class="no">لا</span></td>
-                <td><span class="yes">نعم</span></td>
-                <td class="ours"><span class="yes">نعم</span> — في <bdi dir="ltr">CLI</bdi> وإضافة <bdi dir="ltr">VS Code</bdi></td>
+                <td data-label="القدرة">خصائص <bdi dir="ltr">CSS</bdi> الفيزيائية داخل نطاق <bdi dir="ltr">RTL</bdi></td>
+                <td data-label="مبدّلات الاتجاه"><span class="no">لا</span></td>
+                <td data-label="مدققات CSS"><span class="yes">نعم</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">نعم</span> — في <bdi dir="ltr">CLI</bdi> وإضافة <bdi dir="ltr">VS Code</bdi></td>
               </tr>
               <tr>
-                <td>أداة <bdi dir="ltr">CLI</bdi> + <bdi dir="ltr">JSON</bdi> + رموز خروج لـ <bdi dir="ltr">CI</bdi></td>
-                <td><span class="no">لا</span></td>
-                <td><span class="part">يختلف</span></td>
-                <td class="ours"><span class="yes">نعم</span> — <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> و<code>--fix</code> و<code>--json</code></td>
+                <td data-label="القدرة">أداة <bdi dir="ltr">CLI</bdi> + <bdi dir="ltr">JSON</bdi> + رموز خروج لـ <bdi dir="ltr">CI</bdi></td>
+                <td data-label="مبدّلات الاتجاه"><span class="no">لا</span></td>
+                <td data-label="مدققات CSS"><span class="part">يختلف</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">نعم</span> — <bdi dir="ltr">HTML</bdi> و<bdi dir="ltr">CSS</bdi> و<code>--fix</code> و<code>--json</code></td>
               </tr>
               <tr>
-                <td>واجهة ومخرجات بالعربية</td>
-                <td><span class="no">ليست أولويتها</span></td>
-                <td><span class="no">ليست أولويتها</span></td>
-                <td class="ours"><span class="yes">نعم</span> — النافذة و<bdi dir="ltr">CLI</bdi> ورسائل <bdi dir="ltr">VS Code</bdi>، بتخطيط <bdi dir="ltr">RTL</bdi></td>
+                <td data-label="القدرة">واجهة ومخرجات بالعربية</td>
+                <td data-label="مبدّلات الاتجاه"><span class="no">ليست أولويتها</span></td>
+                <td data-label="مدققات CSS"><span class="no">ليست أولويتها</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">نعم</span> — النافذة و<bdi dir="ltr">CLI</bdi> ورسائل <bdi dir="ltr">VS Code</bdi>، بتخطيط <bdi dir="ltr">RTL</bdi></td>
               </tr>
               <tr>
-                <td>لا وصول للمواقع عند التثبيت</td>
-                <td><span class="part">غالباً وصول واسع</span></td>
-                <td><span class="yes">لا ينطبق</span></td>
-                <td class="ours"><span class="yes">نعم</span> — الوصول يُطلب حسب الوضع</td>
+                <td data-label="القدرة">لا وصول للمواقع عند التثبيت</td>
+                <td data-label="مبدّلات الاتجاه"><span class="part">غالباً وصول واسع</span></td>
+                <td data-label="مدققات CSS"><span class="yes">لا ينطبق</span></td>
+                <td class="ours" data-label="Bidi Lens"><span class="yes">نعم</span> — الوصول يُطلب حسب الوضع</td>
               </tr>
             </tbody>
           </table>
