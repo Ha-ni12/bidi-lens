@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -85,3 +86,8 @@ jobs:
             release/bidi-lens-screenshot.png \
             release/SHA256SUMS.txt \
             --clobber
+
+      - name: Publish to npm (OIDC trusted publishing)
+        run: |
+          npm install -g npm@latest
+          npm publish --access public --provenance
